@@ -79,6 +79,25 @@ public sealed partial class FirestoreFixture
     }
 
     [Fact]
+    public async Task reads_no_value_when_a_document_is_read_as_a_nullable_number()
+    {
+        var sut = CrossFirebaseFirestore.Current;
+        var document = GetTestingDocument(sut, "typed-nullable-number-root");
+        await document.SetDataAsync(new Dictionary<object, object?> {
+            { "count", 7L }
+        });
+
+        var snapshot = await document.GetDocumentSnapshotAsync<int?>();
+
+        // A document isn't a number. Until whole-document targets are validated (#784), Android fails to create
+        // the target and iOS reads null. Neither may make up a value such as 0.
+        int? data = null;
+        var error = Record.Exception(() => data = snapshot.Data);
+        Assert.Null(data);
+        Assert.True(error is null or InvalidOperationException, $"Unexpected error: {error}");
+    }
+
+    [Fact]
     public async Task reads_a_map_into_a_model_property_that_can_be_enumerated()
     {
         var sut = CrossFirebaseFirestore.Current;

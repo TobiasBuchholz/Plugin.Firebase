@@ -221,8 +221,12 @@ public static class JavaObjectExtensions
 
     private static object Cast(this IDictionary @this, Type targetType, string? documentId = null)
     {
-        // a nullable struct model is created as its underlying type: Activator.CreateInstance returns null for a Nullable<T>
-        targetType = Nullable.GetUnderlyingType(targetType) ?? targetType;
+        // A nullable struct model is created as its underlying type: Activator.CreateInstance returns null for a
+        // Nullable<T>. Other nullable targets, such as int?, aren't models and stay as they are, so a document
+        // read into one doesn't come back as a default value.
+        if(Nullable.GetUnderlyingType(targetType) is { } underlyingType && typeof(IFirestoreObject).IsAssignableFrom(underlyingType)) {
+            targetType = underlyingType;
+        }
         if(targetType == typeof(object) || IsDictionaryType(targetType)) {
             return @this.ToDictionaryObject(targetType);
         }

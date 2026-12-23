@@ -147,6 +147,8 @@ public class ClaimValueConverterTests
         { Text("12345678901234567890.5"), typeof(decimal), 12345678901234567890.5m },
         { Text("0.30000000000000000000000001"), typeof(decimal), 0.30000000000000000000000001m },
         { Text("79228162514264337593543950335"), typeof(decimal), decimal.MaxValue },
+        { Text("-79228162514264337593543950335.0"), typeof(decimal), decimal.MinValue },
+        { Text("79228162514264337593543950334.1"), typeof(decimal), 79228162514264337593543950334m },
 
         // enums convert through their underlying type, and fractions truncate
         { 0L, typeof(ByteLevel), ByteLevel.None },
@@ -258,6 +260,9 @@ public class ClaimValueConverterTests
         { Text("NaN"), typeof(int) },
         { Text("NaN"), typeof(decimal) },
         { Text("79228162514264337593543950336"), typeof(decimal) },
+        // a decimal parse would round these to the bound
+        { Text("79228162514264337593543950335.1"), typeof(decimal) },
+        { Text("-79228162514264337593543950335.1"), typeof(decimal) },
         { Text("1" + new string('0', 165)), typeof(float) },
         { Text("1" + new string('0', 165)), typeof(long) },
 
@@ -334,23 +339,27 @@ public class ClaimValueConverterTests
         { 1.5, null },
     };
 
-    public static TheoryData<object, Type?> MatchingContainers => new() {
+    public static TheoryData<object, Type?> MatchingDictionaries => new() {
         { new Dictionary<string, object>(), null },
         { new Dictionary<string, object>(), typeof(object) },
         { new Dictionary<string, object>(), typeof(IDictionary<string, object>) },
         { new Dictionary<string, object>(), typeof(IReadOnlyDictionary<string, object>) },
         { new Dictionary<string, long>(), typeof(Dictionary<string, long>) },
-        { new List<object>(), typeof(IList<object>) },
-        { new List<long>(), typeof(List<long>) },
     };
 
-    public static TheoryData<object, Type> MismatchedContainers => new() {
-        // a nested object or array read as a value, for example a dictionary value requested as string
+    public static TheoryData<object, Type> MismatchedDictionaries => new() {
+        // a nested object read as a value, for example a dictionary value requested as string
         { new Dictionary<string, object>(), typeof(string) },
         { new Dictionary<string, object>(), typeof(long) },
         { new Dictionary<string, object>(), typeof(long?) },
-        { new List<object>(), typeof(string) },
-        { new List<object>(), typeof(bool) },
+    };
+
+    public static TheoryData<Type?, Type> ListTargets => new() {
+        { null, typeof(object) },
+        { typeof(object), typeof(object) },
+        { typeof(IList<object>), typeof(object) },
+        { typeof(List<long>), typeof(long) },
+        { typeof(IReadOnlyList<byte?>), typeof(byte?) },
     };
 
     private static ClaimValueConverter.DecimalText Text(string text) => new(text);
@@ -409,21 +418,53 @@ public class ClaimValueConverterTests
     }
 
     [Theory]
-    [MemberData(nameof(MatchingContainers))]
-    public void returns_container_that_has_the_requested_type(object container, Type? targetType)
+    [MemberData(nameof(MatchingDictionaries))]
+    public void returns_dictionary_that_has_the_requested_type(object dictionary, Type? targetType)
     {
-        Assert.Same(container, ClaimValueConverter.ToRequestedContainer(container, targetType));
+        Assert.Same(dictionary, ClaimValueConverter.ToRequestedDictionary(dictionary, targetType));
     }
 
     [Theory]
-    [MemberData(nameof(MismatchedContainers))]
-    public void throws_invalid_cast_for_container_read_as_another_type(object container, Type targetType)
+    [MemberData(nameof(MismatchedDictionaries))]
+    public void throws_invalid_cast_for_dictionary_read_as_another_type(object dictionary, Type targetType)
     {
-        Assert.Throws<InvalidCastException>(() => ClaimValueConverter.ToRequestedContainer(container, targetType));
+        Assert.Throws<InvalidCastException>(() => ClaimValueConverter.ToRequestedDictionary(dictionary, targetType));
+    }
+
+    [Theory]
+    [MemberData(nameof(ListTargets))]
+    public void returns_element_type_of_list_target(Type? targetType, Type expected)
+    {
+        Assert.Equal(expected, ClaimValueConverter.GetListElementType(targetType));
+    }
+
+    [Theory]
+    [InlineData(typeof(string))]
+    [InlineData(typeof(bool))]
+    [InlineData(typeof(byte?))]
+    [InlineData(typeof(Dictionary<string, long>))]
+    public void throws_invalid_cast_for_list_read_as_another_type(Type targetType)
+    {
+        Assert.Throws<InvalidCastException>(() => ClaimValueConverter.GetListElementType(targetType));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(typeof(object))]
+    [InlineData(typeof(ValueType))]
+    [InlineData(typeof(IComparable))]
+    [InlineData(typeof(IConvertible))]
+    [InlineData(typeof(IFormattable))]
+    public void reads_decimal_text_as_double_for_a_non_numeric_type(Type? targetType)
+    {
+        Assert.Equal(
+            9223372036854775808000.0,
+            Assert.IsType<double>(ClaimValueConverter.ToRequestedType(Text("9223372036854775808000"), targetType))
+        );
     }
 
     [Fact]
-    public void decimal_text_messages_name_the_value_and_decimal_type()
+    public void decimal_text_messages_name_the_value_and_double_type()
     {
         var overflow = Assert.Throws<OverflowException>(
             () => ClaimValueConverter.ToRequestedType(Text("-9223372036854775809"), typeof(long))
@@ -433,6 +474,6 @@ public class ClaimValueConverterTests
         );
 
         Assert.Contains("-9223372036854775809", overflow.Message);
-        Assert.Contains(typeof(decimal).FullName!, mismatch.Message);
+        Assert.Contains(typeof(double).FullName!, mismatch.Message);
     }
 }

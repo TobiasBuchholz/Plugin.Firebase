@@ -36,9 +36,9 @@ public static class NSObjectExtensions
             case NSDate x:
                 return x.ToDateTimeOffset();
             case NSDictionary x:
-                return ClaimValueConverter.ToRequestedContainer(x.ToDictionaryObject(targetType), targetType);
+                return ClaimValueConverter.ToRequestedDictionary(x.ToDictionaryObject(targetType), targetType);
             case NSArray x:
-                return ClaimValueConverter.ToRequestedContainer(x.ToList(GetGenericListType(targetType)!), targetType);
+                return x.ToList(ClaimValueConverter.GetListElementType(targetType));
             case NSNull:
                 return null;
             default:
@@ -156,10 +156,5 @@ public static class NSObjectExtensions
             default:
                 return @this.Int64Value;
         }
-    }
-
-    private static Type GetGenericListType(Type? targetType)
-    {
-        return targetType?.GenericTypeArguments?.FirstOrDefault() ?? typeof(object);
     }
 }

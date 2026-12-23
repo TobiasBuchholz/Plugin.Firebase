@@ -217,10 +217,11 @@ On Android, `VerifyPhoneNumberAsync` now completes once the verification code ha
   - A number in a list requested with `string` or `bool` elements, or in a dictionary requested with `string` or `bool` values, now throws `InvalidCastException`. Previously Android converted dictionary values requested as `string` with `ToString()`, so `GetClaim<Dictionary<string, string>>` returned `"7"` for a numeric value.
   - An object or array read as a type that isn't a dictionary or list, for example a nested object in a dictionary requested with `string` values, throws `InvalidCastException`. Previously it threw `ArgumentException`, or on Android became the object's `ToString()` text when it was a dictionary value requested as `string`.
 - A numeric claim read as `decimal` keeps every digit of the `double` it was parsed into. Previously only 15 significant digits were kept, so 9007199254740994 read as `decimal` became 9007199254740990.
-- On iOS, the native JSON parser keeps integers outside the 64-bit range, and numbers written with more significant digits than a `double` holds, as `NSDecimalNumber`. A typed numeric read now converts these from their exact value instead of from a rounded `double`:
+- On iOS, the native JSON parser stores some numbers that don't fit a 64-bit integer or a `double`, such as integers outside the 64-bit range, as `NSDecimalNumber`. A typed numeric read now converts and range checks these from the digits the parser stored, instead of from a rounded `double`:
   - -9223372036854775809 read as `long` throws `OverflowException`. Previously it rounded to -2^63 and returned `long.MinValue`.
   - 9223372036854775806.9 read as `long` returns 9223372036854775806. Previously it rounded to 2^63 and threw `OverflowException`.
-  - Read as `float` or `double`, the value is correctly rounded from its digits. Read as `decimal`, it is rounded to the 28 or 29 significant digits a `decimal` holds.
+  - Read as `float` or `double`, the value is correctly rounded from its stored digits. Read as `decimal`, it is range checked and then rounded to the 28 or 29 significant digits a `decimal` holds, so 79228162514264337593543950335.1 throws `OverflowException`.
+  - Digits the parser has already rounded away can't be recovered. For example, it parses 1.0000000000000001 as 1, and 255.00000000000000000000000000000000000000000001 as 255, which then fits a `byte`.
   - Android parses such numbers as `double`, so there they keep only `double` precision, and the same claim can convert differently on the two platforms. Untyped reads (`Claims`, or `GetClaim<object>`) still return these numbers as `double` on iOS.
 
 On iOS, read each claim as its JSON type and convert it in your own code if you relied on the old coercions.

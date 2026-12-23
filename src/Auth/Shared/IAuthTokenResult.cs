@@ -43,9 +43,10 @@ public interface IAuthTokenResult
     /// <see cref="InvalidCastException"/>.
     /// </para>
     /// <para>
-    /// Numbers are converted from the value the native JSON parser produces. On iOS, an integer outside the 64-bit range
-    /// or a number written with more significant digits than a <see cref="double"/> holds keeps its exact value until
-    /// the range check. Android parses such numbers as <see cref="double"/>, so there they keep only
+    /// Numbers are converted, and range checked, from the value the native JSON parser stores. Digits the parser has
+    /// already rounded away can't be recovered. On iOS, the parser stores some numbers that don't fit a 64-bit integer
+    /// or a <see cref="double"/>, such as integers outside the 64-bit range, as a decimal number with more digits, and
+    /// those stored digits are used. Android parses such numbers as <see cref="double"/>, so there they keep only
     /// <see cref="double"/> precision and can convert differently.
     /// </para>
     /// <para>

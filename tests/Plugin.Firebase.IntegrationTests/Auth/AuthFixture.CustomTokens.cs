@@ -115,6 +115,9 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             // an object read as a plain value doesn't fit either
             Assert.Throws<InvalidCastException>(() => result.GetClaim<List<string>>("limit_list"));
             Assert.Throws<InvalidCastException>(() => result.GetClaim<string>("limits"));
+            // nor does an array, whether or not its elements would fit the type argument of byte?
+            Assert.Throws<InvalidCastException>(() => result.GetClaim<byte?>("single_level"));
+            Assert.Throws<InvalidCastException>(() => result.GetClaim<byte?>("levels"));
         }
 
 
@@ -124,18 +127,22 @@ namespace Plugin.Firebase.IntegrationTests.Auth
         {
             // NSJSONSerialization, which parses iOS ID token claims, keeps integers outside the 64-bit range and numbers
             // with more digits than a double holds as NSDecimalNumber; the emulator can't mint such a claim
-            var json = NSData.FromString("[-9223372036854775809, 9223372036854775806.9, -0.000000000000000000000000000001]");
+            var json = NSData.FromString("[-9223372036854775809, 9223372036854775806.9, -0.000000000000000000000000000001, 79228162514264337593543950335.1]");
             var values = (NSArray) NSJsonSerialization.Deserialize(json, default, out var error);
             Assert.Null(error);
             var belowLong = values.GetItem<NSObject>(0)!;
             var nearLongMax = values.GetItem<NSObject>(1)!;
             var tinyNegative = values.GetItem<NSObject>(2)!;
+            var aboveDecimal = values.GetItem<NSObject>(3)!;
 
             Assert.IsType<NSDecimalNumber>(belowLong);
             Assert.Throws<OverflowException>(() => NSObjectExtensions.ToObject(belowLong, typeof(long)));
             Assert.Equal(9223372036854775806L, NSObjectExtensions.ToObject(nearLongMax, typeof(long)));
             Assert.Throws<OverflowException>(() => NSObjectExtensions.ToObject(tinyNegative, typeof(uint)));
             Assert.Equal(-1e-30, NSObjectExtensions.ToObject(tinyNegative, typeof(double)));
+            Assert.Throws<OverflowException>(() => NSObjectExtensions.ToObject(aboveDecimal, typeof(decimal)));
+            // a type that isn't numeric gets the same double as an untyped read
+            Assert.Equal(-9223372036854775808.0, NSObjectExtensions.ToObject(belowLong, typeof(IComparable)));
         }
 #endif
 

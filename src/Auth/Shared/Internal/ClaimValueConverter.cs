@@ -29,7 +29,8 @@ internal static class ClaimValueConverter
     /// <summary>
     /// Converts <paramref name="value"/> to <paramref name="targetType"/>. A numeric, enum or <see cref="char"/>
     /// target, or a nullable one, gets a converted number. Any other target gets <paramref name="value"/> itself when
-    /// the value is already of that type.
+    /// the value is already of that type; a <see cref="DecimalText"/> is a <see cref="double"/> there, as in an untyped
+    /// read.
     /// </summary>
     /// <param name="value">
     /// The claim value: a string, a bool, a CLR integral, floating-point or <see cref="decimal"/> number, or a
@@ -48,7 +49,7 @@ internal static class ClaimValueConverter
     public static object ToRequestedType(object value, Type? targetType)
     {
         if(targetType is null) {
-            return value;
+            return ToNaturalValue(value);
         }
 
         var conversionType = Nullable.GetUnderlyingType(targetType) ?? targetType;
@@ -63,19 +64,46 @@ internal static class ClaimValueConverter
         }
 
         // checked here rather than left to the caller's cast, so list elements and dictionary values fail the same way
-        return conversionType.IsInstanceOfType(value) ? value : throw Mismatch(value, targetType);
+        var naturalValue = ToNaturalValue(value);
+        return conversionType.IsInstanceOfType(naturalValue)
+            ? naturalValue
+            : throw Mismatch(naturalValue.GetType(), targetType);
     }
 
     /// <summary>
-    /// Returns a list or dictionary built for <paramref name="targetType"/>, or throws
-    /// <see cref="InvalidCastException"/> when the claim is an array or object but the target isn't a list or
-    /// dictionary type, for example a nested object in a dictionary read with <see cref="string"/> values.
+    /// Returns the element type to convert an array claim's elements to, or throws <see cref="InvalidCastException"/>
+    /// when a list of that type doesn't fit <paramref name="targetType"/>. Call it before converting any element, so an
+    /// array read as another type, such as [300] as a nullable <see cref="byte"/>, doesn't fail on an element first.
     /// </summary>
-    public static object ToRequestedContainer(object container, Type? targetType)
+    public static Type GetListElementType(Type? targetType)
     {
-        return targetType is null || targetType.IsInstanceOfType(container)
-            ? container
-            : throw Mismatch(container, targetType);
+        var elementType = targetType?.GenericTypeArguments.FirstOrDefault() ?? typeof(object);
+        var listType = typeof(List<>).MakeGenericType(elementType);
+        return targetType is null || targetType.IsAssignableFrom(listType)
+            ? elementType
+            : throw Mismatch(typeof(List<object>), targetType);
+    }
+
+    /// <summary>
+    /// Returns a dictionary built for <paramref name="targetType"/>, or throws <see cref="InvalidCastException"/> when
+    /// the claim is an object but the target isn't a dictionary type, for example a nested object in a dictionary read
+    /// with <see cref="string"/> values.
+    /// </summary>
+    public static object ToRequestedDictionary(object dictionary, Type? targetType)
+    {
+        return targetType is null || targetType.IsInstanceOfType(dictionary)
+            ? dictionary
+            : throw Mismatch(dictionary.GetType(), targetType);
+    }
+
+    private static object ToNaturalValue(object value)
+    {
+        return value is DecimalText number ? ToDouble(number.Text) : value;
+    }
+
+    private static double ToDouble(string text)
+    {
+        return double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
     }
 
     private static bool IsNumeric(Type type)
@@ -117,7 +145,7 @@ internal static class ClaimValueConverter
                 case DecimalText number:
                     return FromDecimalText(number.Text, typeCode);
                 default:
-                    throw Mismatch(value, targetType);
+                    throw Mismatch(value.GetType(), targetType);
             }
         } catch(OverflowException e) {
             throw new OverflowException(
@@ -242,7 +270,7 @@ internal static class ClaimValueConverter
 
     private static object FromDecimalText(string text, TypeCode target)
     {
-        var approximation = double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
+        var approximation = ToDouble(text);
         if(double.IsNaN(approximation)) {
             return FromDouble(approximation, target);
         }
@@ -255,10 +283,10 @@ internal static class ClaimValueConverter
             case TypeCode.Double:
                 return approximation;
             case TypeCode.Decimal:
-                // rounds to the 28 or 29 significant digits a decimal holds, like any decimal parse
-                return decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
-                    ? value
-                    : throw new OverflowException();
+                // Range checked first, because the parse rounds max + 0.1 to max instead of throwing. In range, it
+                // rounds to the 28 or 29 significant digits a decimal holds.
+                ToIntegerInRange(text, (BigInteger) decimal.MinValue, (BigInteger) decimal.MaxValue);
+                return decimal.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
             default:
                 return FromIntegralText(text, target);
         }
@@ -266,23 +294,8 @@ internal static class ClaimValueConverter
 
     private static object FromIntegralText(string text, TypeCode target)
     {
-        // Split the exact value into its integer part and whether it has a fraction, without rounding either.
-        var point = text.IndexOf('.');
-        var integerText = point < 0 ? text : text[..point];
-        var hasFraction = point >= 0 && text.AsSpan(point + 1).IndexOfAnyExcept('0') >= 0;
-        var integer = integerText is "" or "-" or "+"
-            ? BigInteger.Zero
-            : BigInteger.Parse(integerText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
-
-        // Range check before truncating: an integer part at a bound only fits without a fraction past that bound, so
-        // max + 0.5 and min - 0.5 (including -0.5 for an unsigned type) throw.
         var (min, max) = IntegralRange(target);
-        var isNegative = text.StartsWith('-');
-        var fits = integer >= min && integer <= max && !(hasFraction && integer == (isNegative ? min : max));
-        if(!fits) {
-            throw new OverflowException();
-        }
-
+        var integer = ToIntegerInRange(text, min, max);
         switch(target) {
             case TypeCode.SByte:
                 return (sbyte) integer;
@@ -303,6 +316,26 @@ internal static class ClaimValueConverter
             default:
                 throw new ArgumentOutOfRangeException(nameof(target), target, null);
         }
+    }
+
+    /// <summary>
+    /// Range checks the exact value of <paramref name="text"/> and returns it truncated toward zero.
+    /// </summary>
+    private static BigInteger ToIntegerInRange(string text, BigInteger min, BigInteger max)
+    {
+        // Split the exact value into its integer part and whether it has a fraction, without rounding either.
+        var point = text.IndexOf('.');
+        var integerText = point < 0 ? text : text[..point];
+        var hasFraction = point >= 0 && text.AsSpan(point + 1).IndexOfAnyExcept('0') >= 0;
+        var integer = integerText is "" or "-" or "+"
+            ? BigInteger.Zero
+            : BigInteger.Parse(integerText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+
+        // Range check before truncating: an integer part at a bound only fits without a fraction past that bound, so
+        // max + 0.5 and min - 0.5 (including -0.5 for an unsigned type) throw.
+        var isNegative = text.StartsWith('-');
+        var fits = integer >= min && integer <= max && !(hasFraction && integer == (isNegative ? min : max));
+        return fits ? integer : throw new OverflowException();
     }
 
     private static (BigInteger Min, BigInteger Max) IntegralRange(TypeCode target)
@@ -346,9 +379,8 @@ internal static class ClaimValueConverter
         return value;
     }
 
-    private static InvalidCastException Mismatch(object value, Type targetType)
+    private static InvalidCastException Mismatch(Type valueType, Type targetType)
     {
-        var valueType = value is DecimalText ? typeof(decimal) : value.GetType();
         return new InvalidCastException($"Can't read a claim of type {valueType} as {targetType}.");
     }
 }

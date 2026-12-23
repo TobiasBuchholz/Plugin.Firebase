@@ -27,15 +27,15 @@ public static class JavaObjectExtensions
             case Date x:
                 return x.ToDateTimeOffset();
             case ArrayMap x:
-                return ClaimValueConverter.ToRequestedContainer(x.ToDictionaryObject(targetType), targetType);
+                return ClaimValueConverter.ToRequestedDictionary(x.ToDictionaryObject(targetType), targetType);
             case IMap x:
-                return ClaimValueConverter.ToRequestedContainer(x.ToDictionaryObject(targetType), targetType);
+                return ClaimValueConverter.ToRequestedDictionary(x.ToDictionaryObject(targetType), targetType);
             case IDictionary x:
-                return ClaimValueConverter.ToRequestedContainer(x.ToDictionaryObject(targetType), targetType);
+                return ClaimValueConverter.ToRequestedDictionary(x.ToDictionaryObject(targetType), targetType);
             case Java.Util.IList x:
-                return ClaimValueConverter.ToRequestedContainer(x.ToList(GetGenericListType(targetType)), targetType);
+                return x.ToList(ClaimValueConverter.GetListElementType(targetType));
             case JavaList x:
-                return ClaimValueConverter.ToRequestedContainer(x.ToList(GetGenericListType(targetType)), targetType);
+                return x.ToList(ClaimValueConverter.GetListElementType(targetType));
             case Java.Lang.Object x when x.GetType() == typeof(Java.Lang.Object):
                 return null;
             default:
@@ -93,10 +93,5 @@ public static class JavaObjectExtensions
                     $"Could not convert object of type {@this.GetType()} to Java.Lang.Object"
                 );
         }
-    }
-
-    private static Type GetGenericListType(Type? targetType)
-    {
-        return targetType?.GenericTypeArguments?.FirstOrDefault() ?? typeof(object);
     }
 }

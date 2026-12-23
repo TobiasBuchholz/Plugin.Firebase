@@ -385,8 +385,7 @@ with Plugin.Firebase.Firestore 4.0.0:
 
 Typed reads no longer convert between types other than numbers (see [Usage](#usage)). A value of
 the wrong type now throws `InvalidCastException` on both platforms, in model properties, list
-elements, dictionary keys and values, and `RunTransactionAsync<T>` results. Compared with
-Plugin.Firebase.Firestore 4.0.0:
+elements, and dictionary keys and values. Compared with Plugin.Firebase.Firestore 4.0.0:
 
 - On iOS, a number read into a `string` gave `null`, and a number read into a `DateTime` or another
   type that isn't numeric gave the type's default value. Booleans and numbers converted into each
@@ -404,8 +403,6 @@ Plugin.Firebase.Firestore 4.0.0:
   a `string`, an interface such as `IList<T>`, an array or a `GeoPoint` it threw
   `MissingMethodException`. An array read into a single value, a model or a dictionary threw an
   exception that didn't name the mismatch. These now throw `InvalidCastException`.
-- `RunTransactionAsync<T>` converts the update function's result back to `T` with the same rules,
-  so a result that doesn't come back as `T` throws `InvalidCastException` with the same message.
 - Earlier iOS versions stored the values of `byte`- and `sbyte`-backed enums as booleans, so every
   value other than `0` read back as `1`. Reading such a field into the enum now throws
   `InvalidCastException`. Rewrite the affected fields with this release, which stores the actual

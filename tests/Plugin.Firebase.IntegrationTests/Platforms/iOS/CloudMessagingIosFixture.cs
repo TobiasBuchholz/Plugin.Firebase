@@ -289,6 +289,32 @@ public sealed class CloudMessagingIosFixture
         Assert.Equal("orders/42", notification.Data["route"]);
     }
 
+    [IosFact]
+    public void converts_request_with_alertless_aps_from_sibling_notification_dictionary()
+    {
+        var request = CreateLocalNotificationRequest(new NSDictionary(
+            "aps", new NSDictionary("content-available", NSNumber.FromInt32(1)),
+            "notification", new NSDictionary("title", "Payload title"),
+            "fcm_options", new NSDictionary("image", "https://example.com/image.png"),
+            "route", "orders/42"));
+
+        var notification = request.ToFCMNotification();
+
+        Assert.Equal(("", "Payload title"), (notification.Body, notification.Title));
+        Assert.Equal("https://example.com/image.png", notification.ImageUrl);
+        Assert.Equal("orders/42", notification.Data["route"]);
+    }
+
+    [IosFact]
+    public void converts_local_notification_request_replacing_empty_data_title()
+    {
+        var request = CreateLocalNotificationRequest(new NSDictionary("title", ""));
+
+        var notification = request.ToFCMNotification();
+
+        Assert.Equal(("Local body", "Local title"), (notification.Body, notification.Title));
+    }
+
     private static UNNotificationRequest CreateLocalNotificationRequest(NSDictionary? userInfo = null)
     {
         var content = new UNMutableNotificationContent {

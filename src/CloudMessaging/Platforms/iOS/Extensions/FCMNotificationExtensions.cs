@@ -48,9 +48,8 @@ public static class FCMNotificationExtension
 
     private static bool HasAlert(NSDictionary userInfo)
     {
-        return userInfo["aps"] is NSDictionary apsDict
-            ? apsDict["alert"] != null
-            : userInfo["notification"] is NSDictionary;
+        return (userInfo["aps"] as NSDictionary)?["alert"] != null
+            || userInfo["notification"] is NSDictionary;
     }
 
     // null keeps the converted value, which may still come from the body or title data key
@@ -72,28 +71,26 @@ public static class FCMNotificationExtension
     /// </returns>
     public static FCMNotification ToFCMNotification(this NSDictionary userInfo)
     {
-        if(userInfo["aps"] is NSDictionary apsDict) {
-            var alert = apsDict["alert"];
-            if(alert is NSDictionary dict) {
-                return new FCMNotification(
-                    GetBody(dict),
-                    GetTitle(dict),
-                    GetImageUrl(userInfo),
-                    userInfo.ToDictionary()
-                );
-            } else if(alert != null) {
-                return new FCMNotification(alert.ToString(), "", "", userInfo.ToDictionary());
-            }
-        } else {
-            var notification = userInfo["notification"];
-            if(notification is NSDictionary dict) {
-                return new FCMNotification(
-                    GetBody(dict),
-                    GetTitle(dict),
-                    GetImageUrl(dict),
-                    userInfo.ToDictionary()
-                );
-            }
+        var alert = (userInfo["aps"] as NSDictionary)?["alert"];
+        if(alert is NSDictionary alertDict) {
+            return new FCMNotification(
+                GetBody(alertDict),
+                GetTitle(alertDict),
+                GetImageUrl(userInfo),
+                userInfo.ToDictionary()
+            );
+        }
+        if(alert != null) {
+            return new FCMNotification(alert.ToString(), "", "", userInfo.ToDictionary());
+        }
+        // an aps dictionary without an alert must not hide a sibling notification dictionary
+        if(userInfo["notification"] is NSDictionary notificationDict) {
+            return new FCMNotification(
+                GetBody(notificationDict),
+                GetTitle(notificationDict),
+                GetImageUrl(notificationDict) ?? GetImageUrl(userInfo),
+                userInfo.ToDictionary()
+            );
         }
         // no alert or notification dictionary: keep the user info so custom keys aren't dropped
         return new FCMNotification(imageUrl: GetImageUrl(userInfo), data: userInfo.ToDictionary());

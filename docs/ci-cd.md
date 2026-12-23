@@ -31,8 +31,10 @@ lightweight by building `net10.0` only, and optionally adding Android/iOS builds
 ```
 
 ## Publishing
-Use `docs/packaging-github-packages.md` for packaging and push steps.
+There is no publish workflow in this repository. To pack the component packages locally, see
+[Publishing a local debug pack](BUILDING.md#publishing-a-local-debug-pack--local).
 
 ## Repository workflows
 - CI (build + unit tests): `.github/workflows/ci.yml`
-- Publish to GitHub Packages (manual): `.github/workflows/publish-github-packages.yml`
+- Emulator integration tests (pull requests and manual): `.github/workflows/integration-emulators.yml`
+- Sample app builds (manual): `.github/workflows/sample-android.yml`, `.github/workflows/sample-ios.yml`

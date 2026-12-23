@@ -37,6 +37,8 @@ public static class NSObjectExtensions
     /// <returns>The converted object.</returns>
     public static object? Cast(this NSDictionary @this, Type targetType, string? documentId = null)
     {
+        // a nullable struct model is created as its underlying type: Activator.CreateInstance returns null for a Nullable<T>
+        targetType = Nullable.GetUnderlyingType(targetType) ?? targetType;
         if(targetType == typeof(object) || IsDictionaryType(targetType)) {
             return @this.ToDictionaryObject(targetType);
         }

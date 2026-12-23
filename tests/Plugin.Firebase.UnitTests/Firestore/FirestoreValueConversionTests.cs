@@ -1,3 +1,4 @@
+using System.Collections;
 using Plugin.Firebase.Firestore;
 using Plugin.Firebase.Firestore.Internal;
 
@@ -10,6 +11,15 @@ public class FirestoreValueConversionTests
     public sealed class Model { }
 
     public abstract class AbstractModel { }
+
+    public abstract class AbstractFirestoreModel : IFirestoreObject { }
+
+    public sealed class EnumerableModel : IFirestoreObject, IEnumerable<string>
+    {
+        public IEnumerator<string> GetEnumerator() => Enumerable.Empty<string>().GetEnumerator();
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
 
     public struct StructModel : IFirestoreObject { }
 
@@ -128,7 +138,9 @@ public class FirestoreValueConversionTests
         typeof(Dictionary<string, Model>),
         typeof(Model),
         typeof(StructModel),
-        typeof(StructModel?)
+        typeof(StructModel?),
+        // A model that can be enumerated is still a model.
+        typeof(EnumerableModel)
     };
 
     public static TheoryData<Type> NonMapTargets => new() {
@@ -165,6 +177,7 @@ public class FirestoreValueConversionTests
         typeof(SortedDictionary<string, object>),
         typeof(IFirestoreObject),
         typeof(AbstractModel),
+        typeof(AbstractFirestoreModel),
         typeof(PlainStruct),
         typeof(KeyValuePair<string, object>)
     };

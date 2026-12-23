@@ -113,7 +113,11 @@ public static class JavaObjectExtensions
     {
         // the rules are shared with iOS: the value has to match the target type, except that numbers
         // convert between numeric and enum types, so a mismatch throws InvalidCastException
-        return FirestoreValueConversion.ToTargetType(@this.Unwrap(targetType, field), targetType, field);
+        var value = @this.Unwrap(targetType, field);
+        // Like NSDate on iOS, a java.util.Date passed in directly ignores targetType and stays a DateTimeOffset.
+        return @this is Date
+            ? value
+            : FirestoreValueConversion.ToTargetType(value, targetType, field);
     }
 
     private static object? Unwrap(this Java.Lang.Object? @this, Type? targetType, string? field)
@@ -217,6 +221,8 @@ public static class JavaObjectExtensions
 
     private static object Cast(this IDictionary @this, Type targetType, string? documentId = null)
     {
+        // a nullable struct model is created as its underlying type: Activator.CreateInstance returns null for a Nullable<T>
+        targetType = Nullable.GetUnderlyingType(targetType) ?? targetType;
         if(targetType == typeof(object) || IsDictionaryType(targetType)) {
             return @this.ToDictionaryObject(targetType);
         }

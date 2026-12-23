@@ -99,8 +99,8 @@ internal static class FirestoreValueConversion
     /// <summary>
     /// Throws if a map can't be read into <paramref name="targetType"/>. A map reads into
     /// <see cref="object"/>, an <c>IDictionary&lt;TKey, TValue&gt;</c> or
-    /// <c>Dictionary&lt;TKey, TValue&gt;</c>, or a model: a concrete class, or a struct that
-    /// implements <see cref="IFirestoreObject"/>.
+    /// <c>Dictionary&lt;TKey, TValue&gt;</c>, or a model: a concrete type that implements
+    /// <see cref="IFirestoreObject"/>, or any other concrete class that isn't a collection.
     /// </summary>
     /// <param name="targetType">The requested type, or <see langword="null"/> for an untyped read.</param>
     /// <param name="field">The Firestore field the map was read from, if known.</param>
@@ -151,14 +151,21 @@ internal static class FirestoreValueConversion
         }
 
         // The platforms create a model with Activator.CreateInstance and fill its properties. An
-        // interface or abstract class can't be created, and a collection, a string, or a value such
-        // as an int or a GeoPoint would come back empty or fail. A struct is only a model if it says so.
-        if(conversionType.IsAbstract
-           || conversionType == typeof(GeoPoint)
-           || typeof(IEnumerable).IsAssignableFrom(conversionType)) {
+        // interface or abstract class can't be created.
+        if(conversionType.IsAbstract) {
             return false;
         }
-        return conversionType.IsClass || typeof(IFirestoreObject).IsAssignableFrom(conversionType);
+
+        // A type that says it is a model is one, even if it is a struct or can be enumerated.
+        if(typeof(IFirestoreObject).IsAssignableFrom(conversionType)) {
+            return true;
+        }
+
+        // Any other class is read as a model too, except a collection, a string or a GeoPoint,
+        // which would come back empty or fail. Any other struct, such as an int, isn't a model.
+        return conversionType.IsClass
+               && conversionType != typeof(GeoPoint)
+               && !typeof(IEnumerable).IsAssignableFrom(conversionType);
     }
 
     private static bool CanHoldArray(Type conversionType)

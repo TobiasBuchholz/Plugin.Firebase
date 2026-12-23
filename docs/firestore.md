@@ -209,7 +209,7 @@ numbers. For example, these throw:
   number or a list
 - an array read into anything other than `object` or a list, such as a `string`, a number, a
   dictionary or a model
-- a field name or map key read into a dictionary whose keys aren't `string` or `object`
+- a field name or map key read into a dictionary whose key type can't hold text, such as `int`
 - any value read into a `char`, because `char` isn't a Firestore type
 
 Text reads into `string`, booleans into `bool`, numbers into numeric and enum types as described

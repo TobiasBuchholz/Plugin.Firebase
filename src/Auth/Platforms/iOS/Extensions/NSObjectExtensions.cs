@@ -130,6 +130,11 @@ public static class NSObjectExtensions
 
     private static object ToUntypedObject(NSNumber @this, string? objCType)
     {
+        if(@this is NSDecimalNumber decimalNumber) {
+            // the double parsed from the exact text, as in a typed read; DoubleValue can be off in the last digits
+            return ClaimValueConverter.ToRequestedType(ToWidenedValue(decimalNumber), null);
+        }
+
         switch(objCType) {
             case "c":
                 return @this.SByteValue;

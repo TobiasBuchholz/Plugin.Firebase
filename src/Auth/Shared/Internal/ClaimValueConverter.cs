@@ -284,7 +284,7 @@ internal static class ClaimValueConverter
                 return approximation;
             case TypeCode.Decimal:
                 // Range checked first, because the parse rounds max + 0.1 to max instead of throwing. In range, it
-                // rounds to the 28 or 29 significant digits a decimal holds.
+                // rounds to the 28 or 29 significant digits, and at most 28 decimal places, a decimal holds.
                 ToIntegerInRange(text, (BigInteger) decimal.MinValue, (BigInteger) decimal.MaxValue);
                 return decimal.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
             default:

@@ -127,13 +127,14 @@ namespace Plugin.Firebase.IntegrationTests.Auth
         {
             // NSJSONSerialization, which parses iOS ID token claims, keeps integers outside the 64-bit range and numbers
             // with more digits than a double holds as NSDecimalNumber; the emulator can't mint such a claim
-            var json = NSData.FromString("[-9223372036854775809, 9223372036854775806.9, -0.000000000000000000000000000001, 79228162514264337593543950335.1]");
+            var json = NSData.FromString("[-9223372036854775809, 9223372036854775806.9, -0.000000000000000000000000000001, 79228162514264337593543950335.1, 0.12345678901234567890123]");
             var values = (NSArray) NSJsonSerialization.Deserialize(json, default, out var error);
             Assert.Null(error);
             var belowLong = values.GetItem<NSObject>(0)!;
             var nearLongMax = values.GetItem<NSObject>(1)!;
             var tinyNegative = values.GetItem<NSObject>(2)!;
             var aboveDecimal = values.GetItem<NSObject>(3)!;
+            var manyDigits = values.GetItem<NSObject>(4)!;
 
             Assert.IsType<NSDecimalNumber>(belowLong);
             Assert.Throws<OverflowException>(() => NSObjectExtensions.ToObject(belowLong, typeof(long)));
@@ -141,6 +142,11 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             Assert.Throws<OverflowException>(() => NSObjectExtensions.ToObject(tinyNegative, typeof(uint)));
             Assert.Equal(-1e-30, NSObjectExtensions.ToObject(tinyNegative, typeof(double)));
             Assert.Throws<OverflowException>(() => NSObjectExtensions.ToObject(aboveDecimal, typeof(decimal)));
+            // typed and untyped reads give the same correctly rounded double, which DoubleValue doesn't here
+            Assert.IsType<NSDecimalNumber>(manyDigits);
+            Assert.Equal(0.12345678901234568, NSObjectExtensions.ToObject(manyDigits, typeof(double)));
+            Assert.Equal(0.12345678901234568, NSObjectExtensions.ToObject(manyDigits, typeof(object)));
+            Assert.Equal(0.12345678901234568, NSObjectExtensions.ToObject(manyDigits));
             // a type that isn't numeric gets the same double as an untyped read
             Assert.Equal(-9223372036854775808.0, NSObjectExtensions.ToObject(belowLong, typeof(IComparable)));
         }

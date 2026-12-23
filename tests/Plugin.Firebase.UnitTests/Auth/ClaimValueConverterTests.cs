@@ -102,10 +102,13 @@ public class ClaimValueConverterTests
         { double.PositiveInfinity, typeof(double), double.PositiveInfinity },
         { double.NegativeInfinity, typeof(float), float.NegativeInfinity },
 
-        // decimal targets keep every digit a double holds, not just the 15 the decimal cast keeps
+        // decimal targets convert the double's shortest round-trip text, not just the 15 digits the decimal cast keeps
         // 2^53 + 2
         { 9007199254740994.0, typeof(decimal), 9007199254740994m },
         { 0.1, typeof(decimal), 0.1m },
+        // a decimal has at most 28 decimal places, so small values lose digits or become zero
+        { 1.2345678901234568e-22, typeof(decimal), 0.0000000000000000000001234568m },
+        { 1e-30, typeof(decimal), 0m },
 
         // decimals, which iOS reads NSDecimalNumber claims as, keep their exact value through the range check
         { 9223372036854775807m, typeof(long), long.MaxValue },
@@ -143,7 +146,8 @@ public class ClaimValueConverterTests
         { Text("18446744073709551616"), typeof(double), 18446744073709551616.0 },
         { Text("NaN"), typeof(double), double.NaN },
         { Text("NaN"), typeof(float), float.NaN },
-        // decimal targets round to the digits a decimal holds
+        // decimal targets round to the digits and decimal places a decimal holds
+        { Text("0.000000000000000000000000000001"), typeof(decimal), 0m },
         { Text("12345678901234567890.5"), typeof(decimal), 12345678901234567890.5m },
         { Text("0.30000000000000000000000001"), typeof(decimal), 0.30000000000000000000000001m },
         { Text("79228162514264337593543950335"), typeof(decimal), decimal.MaxValue },

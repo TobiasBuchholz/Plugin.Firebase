@@ -51,6 +51,9 @@
         <CodesignEntitlements Condition="'$(CodesignEntitlements)' == ''">Platforms\iOS\Entitlements.plist</CodesignEntitlements>
         <EnableCodeSigning Condition="'$(EnableCodeSigning)' == '' and $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('iossimulator'))">false</EnableCodeSigning>
         <FirebaseCrashlyticsUploadSymbolsEnabled>false</FirebaseCrashlyticsUploadSymbolsEnabled>
+        <!-- The pinned .NET 11 workload set builds net10.0-ios with the iOS 26.0 SDK pack, whose check accepts only Xcode 26.0.
+             Skip the check so the app builds with the Xcode that is installed. -->
+        <ValidateXcodeVersion Condition="'$(ValidateXcodeVersion)' == ''">false</ValidateXcodeVersion>
     </PropertyGroup>
 
     <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' and '$(Configuration)' == 'Release'">

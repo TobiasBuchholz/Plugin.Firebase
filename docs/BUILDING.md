@@ -17,7 +17,7 @@ dotnet workload restore Plugin.Firebase.sln
 dotnet restore
 ```
 
-The workload set pinned in `global.json` builds the `net10.0-ios` targets with the iOS 26.0 SDK pack, whose Xcode check accepts only Xcode 26.0. The sample and integration test apps set `ValidateXcodeVersion=false`, so they build with the Xcode you have selected.
+The workload set pinned in `global.json` builds the sample and integration test apps with the iOS 27.3 SDK pack, which requires Xcode 27.3. The library projects build with the iOS 26.0 SDK pack, which does not check the Xcode version.
 
 ### Configure GitHub Packages feed (for fork contributors)
 
@@ -509,7 +509,7 @@ This typically occurs due to a mismatch between your .NET workload version and i
 # Download from https://dotnet.microsoft.com/download or use a version manager
 
 # Update workloads to the matching version
-sudo dotnet workload update --version 11.0.101.1
+sudo dotnet workload update --version 11.0.101.2
 sudo dotnet workload restore
 ```
 

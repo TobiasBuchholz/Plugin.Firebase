@@ -146,7 +146,7 @@ Harness notes:
 - Each test writes `[TEST START]` and `[TEST END]` breadcrumbs to the runner output. If a run appears hung, inspect `tcp-test-events.jsonl`, `ios-device-log.txt`, or `logcat.txt` in the selected results directory to see which test last started.
 - iOS simulator builds ad-hoc re-sign the generated app bundle and bundled .NET runtime libraries after `dotnet build`. This is a simulator-only workaround for Xcode 26 / macOS 26 code-signature validation and is not required for real-device builds.
 
-If you have multiple Xcode versions installed, you can either switch globally with `xcode-select --switch ...` or scope a single command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. The workload set pinned in `global.json` builds the `net10.0-ios` targets with the iOS 26.0 SDK pack, whose Xcode check accepts only Xcode 26.0. The sample and integration test apps set `ValidateXcodeVersion=false`, so they build with the Xcode you have selected.
+If you have multiple Xcode versions installed, make sure the selected Xcode matches the installed .NET iOS workload. The workload set pinned in `global.json` builds the sample and integration test apps with the iOS 27.3 SDK pack, which requires Xcode 27.3. You can either switch globally with `xcode-select --switch ...` or scope a single command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 
 ## Formatting
 ```

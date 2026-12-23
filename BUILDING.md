@@ -2,6 +2,7 @@
 
 ## Prerequisites
 - .NET 11 SDK version matching `global.json` (the projects still target `net10.0`)
+- .NET 10 runtime (for the `net10.0` unit tests; the .NET 11 SDK does not include it)
 - Android workload (for `net10.0-android`)
 - iOS workload + Xcode (for `net10.0-ios`, macOS only)
 

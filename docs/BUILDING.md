@@ -5,6 +5,7 @@ This repo builds Firebase iOS/Android libraries and NuGet packages using .NET.
 ## Prerequisites
 
 - .NET 11 SDK (see `global.json`; the projects still target `net10.0`)
+- .NET 10 runtime (for the `net10.0` unit tests; the .NET 11 SDK does not include it)
 - Xcode (for iOS components)
 - Android SDK (for Android components)
 

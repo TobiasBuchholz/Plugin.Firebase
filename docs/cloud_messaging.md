@@ -241,6 +241,7 @@ On iOS, the `willPresentNotification` and `didReceiveNotificationResponse` deleg
 
 - A foreground notification with `is_silent_in_foreground` set to `true` completes with `UNNotificationPresentationOptions.None`. Previously the completion handler was never called. The notification is still not shown.
 - The presentation options are chosen after the `NotificationReceived` subscribers return, so a subscriber can set `is_silent_in_foreground` in `e.Notification.Data` to suppress the banner. Android already read the flag after its subscribers.
+- A local notification with `is_silent_in_foreground` set to `true` in its user info is no longer shown while the app is in the foreground. Previously the flag was ignored on local notifications. If you schedule a local notification in response to a silent push and copy `e.Notification.Data` into its user info, remove the flag from the copy.
 - If a `NotificationReceived` subscriber throws, or the notification can't be converted, iOS now completes with `Banner`, `List` and `Sound`, so the notification is shown unless it was marked silent before the throw. Previously the completion handler was skipped and nothing was shown. Android still skips its local notification when a subscriber throws.
 - If a `NotificationTapped` subscriber throws, `didReceiveNotificationResponse` now still completes.
 - In both delegates the exception still propagates out of the delegate method into the native caller, as before, so it remains unhandled in your app. Catch exceptions in your subscribers.

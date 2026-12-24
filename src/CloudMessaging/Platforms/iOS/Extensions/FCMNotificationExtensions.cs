@@ -81,7 +81,8 @@ public static class FCMNotificationExtension
             );
         }
         if(alert != null) {
-            return new FCMNotification(alert.ToString(), "", "", userInfo.ToDictionary());
+            // a payload without an image keeps the empty image URL this branch has always returned
+            return new FCMNotification(alert.ToString(), "", GetImageUrl(userInfo) ?? "", userInfo.ToDictionary());
         }
         // an aps dictionary without an alert must not hide a sibling notification dictionary
         if(userInfo["notification"] is NSDictionary notificationDict) {

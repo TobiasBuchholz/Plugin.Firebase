@@ -61,7 +61,8 @@ const noImplicitDependencies = {
 };
 
 module.exports = tseslint.config({
-  files: ["src/**/*.ts"],
+  // Every TypeScript source that tsconfig.json compiles, .cts and .mts included.
+  files: ["src/**/*.{ts,tsx,cts,mts}"],
   languageOptions: {
     parser: tseslint.parser,
     parserOptions: {
@@ -76,19 +77,23 @@ module.exports = tseslint.config({
   rules: {
     // -- Errors: constructs that are usually bugs --
     "@typescript-eslint/adjacent-overload-signatures": "error",
-    "no-sequences": "error",
+    "no-sequences": ["error", { allowInParentheses: false }],
     "@typescript-eslint/no-namespace": "error",
     "no-param-reassign": "error",
     "@typescript-eslint/triple-slash-reference": "error",
     "@typescript-eslint/no-unnecessary-type-assertion": "error",
     "no-labels": ["error", { allowLoop: true, allowSwitch: true }],
-    "no-cond-assign": "error",
+    "no-cond-assign": ["error", "always"],
     "no-new-wrappers": "error",
     "constructor-super": "error",
     "no-duplicate-case": "error",
     "@typescript-eslint/no-redeclare": "error",
     "@typescript-eslint/no-shadow": "error",
     "no-empty": ["error", { allowEmptyCatch: true }],
+    "@typescript-eslint/no-empty-function": [
+      "error",
+      { allow: ["private-constructors", "protected-constructors"] },
+    ],
     "@typescript-eslint/no-floating-promises": "error",
     "@typescript-eslint/no-invalid-this": "error",
     "@typescript-eslint/only-throw-error": "error",

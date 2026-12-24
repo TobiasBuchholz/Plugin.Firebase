@@ -57,6 +57,12 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
 ```xml
   <PackageReference Include="Xamarin.AndroidX.Browser" Version="1.6.0.2" />
 ```
+- With .NET MAUI 11, restore reports `NU1608` for `Xamarin.AndroidX.Credentials.PlayServicesAuth`, which fails the build when warnings are treated as errors. MAUI 11 resolves `Xamarin.AndroidX.Credentials` 1.6.x, while `Xamarin.Firebase.Auth` 123.0.0 asks for the 1.2.x Play Services provider. Until the package resolves this itself ([#807](https://github.com/TobiasBuchholz/Plugin.Firebase/issues/807)), reference the matching provider in your app:
+```xml
+<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+  <PackageReference Include="Xamarin.AndroidX.Credentials.PlayServicesAuth" Version="1.6.0.1" />
+</ItemGroup>
+```
 
 For more specific instructions take a look at the official [Firebase documentation](https://firebase.google.com/docs/auth/android/start?hl=en)
 
@@ -230,6 +236,7 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within five minutes. A repeat call for the same number sends a new code. See the migration notes above.
   - `GetClaim<T>` converts numeric claims to any requested numeric or enum type on both platforms, truncates fractional values toward zero, throws `OverflowException` for out-of-range values, and throws `InvalidCastException` instead of coercing claims between JSON types (issues #709, #710).
   - Set `CrossPlatformFirebaseAuthException.NativeErrorCode` on Android in trimmed (Release) builds, where it was always `null`.
+  - Add `net11.0`, `net11.0-android` and `net11.0-ios` target frameworks alongside `net10.0`. .NET MAUI 11 Android apps need an explicit `Xamarin.AndroidX.Credentials.PlayServicesAuth` reference; see [Android specifics](#android-specifics).
 - Version 5.0.1
   - Fix for wrong Core project version dependency at nuget.org
 - Version 5.0.0

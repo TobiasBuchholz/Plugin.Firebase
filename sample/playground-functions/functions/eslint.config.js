@@ -1,6 +1,53 @@
 // Lint rules for the sample Cloud Functions. They carry over the TSLint rules this file replaces.
 // TSLint's deprecation rule throws with current TypeScript versions, so deprecated APIs went unreported.
+const { builtinModules } = require("node:module");
 const tseslint = require("typescript-eslint");
+const { dependencies = {} } = require("./package.json");
+
+// Stands in for TSLint's no-implicit-dependencies. Only the packages under "dependencies" are installed when
+// the functions are deployed, so an import of anything else, such as a package that is only there because
+// another one depends on it, builds locally and then fails to load.
+const noImplicitDependencies = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      undeclared: "Module '{{name}}' is not listed under dependencies in package.json.",
+    },
+  },
+  create(context) {
+    function check(source) {
+      if (!source || typeof source.value !== "string") {
+        return;
+      }
+      const specifier = source.value;
+      if (specifier.startsWith(".") || specifier.startsWith("/")) {
+        return;
+      }
+      if (specifier.startsWith("node:") || builtinModules.includes(specifier)) {
+        return;
+      }
+      const parts = specifier.split("/");
+      const name = specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
+      if (!Object.hasOwn(dependencies, name)) {
+        context.report({ node: source, messageId: "undeclared", data: { name } });
+      }
+    }
+
+    return {
+      ImportDeclaration: (node) => check(node.source),
+      ExportNamedDeclaration: (node) => check(node.source),
+      ExportAllDeclaration: (node) => check(node.source),
+      ImportExpression: (node) => check(node.source),
+      TSExternalModuleReference: (node) => check(node.expression),
+      CallExpression(node) {
+        if (node.callee.type === "Identifier" && node.callee.name === "require" && node.arguments.length === 1) {
+          check(node.arguments[0]);
+        }
+      },
+    };
+  },
+};
 
 module.exports = tseslint.config({
   files: ["src/**/*.ts"],
@@ -13,6 +60,7 @@ module.exports = tseslint.config({
   },
   plugins: {
     "@typescript-eslint": tseslint.plugin,
+    local: { rules: { "no-implicit-dependencies": noImplicitDependencies } },
   },
   rules: {
     // -- Errors: constructs that are usually bugs --
@@ -36,6 +84,7 @@ module.exports = tseslint.config({
     "no-unsafe-finally": "error",
     "@typescript-eslint/no-confusing-void-expression": ["error", { ignoreArrowShorthand: true }],
     "no-duplicate-imports": "error",
+    "local/no-implicit-dependencies": "error",
 
     // -- Warnings: constructs worth a second look --
     "@typescript-eslint/no-empty-object-type": "warn",

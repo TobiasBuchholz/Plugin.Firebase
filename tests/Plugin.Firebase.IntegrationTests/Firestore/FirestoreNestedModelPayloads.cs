@@ -27,6 +27,16 @@ internal struct AttributedCounter
     public long Count { get; [UsedImplicitly] private set; }
 }
 
+// The same struct read from a map into a property of a model.
+[Preserve(AllMembers = true)]
+internal sealed class AttributedStructDocument : IFirestoreObject
+{
+    public const string CounterField = "counter";
+
+    [FirestoreProperty(CounterField)]
+    public AttributedCounter Counter { get; [UsedImplicitly] private set; }
+}
+
 [Preserve(AllMembers = true)]
 internal sealed class StructModelsDocument : IFirestoreObject
 {

@@ -79,6 +79,21 @@ public sealed partial class FirestoreFixture
     }
 
     [Fact]
+    public async Task reads_a_map_into_a_struct_property_with_firestore_properties()
+    {
+        var sut = CrossFirebaseFirestore.Current;
+        var document = GetTestingDocument(sut, "typed-nested-attributed-struct");
+        await document.SetDataAsync(new Dictionary<object, object?> {
+            { AttributedStructDocument.CounterField, new Dictionary<object, object?> { { AttributedCounter.CountField, 7L } } }
+        });
+
+        var data = (await document.GetDocumentSnapshotAsync<AttributedStructDocument>()).Data!;
+
+        // a struct without IFirestoreObject has always been filled from a map, so the target check lets it through
+        Assert.Equal(7L, data.Counter.Count);
+    }
+
+    [Fact]
     public async Task reads_a_map_into_a_model_property_that_can_be_enumerated()
     {
         var sut = CrossFirebaseFirestore.Current;

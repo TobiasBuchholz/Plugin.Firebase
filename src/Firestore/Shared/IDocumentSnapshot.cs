@@ -21,7 +21,8 @@ public interface IDocumentSnapshot<out T> : IDocumentSnapshot
     /// <exception cref="InvalidCastException">
     /// The document exists and <typeparamref name="T"/> isn't <see cref="object"/>, a dictionary or a model, or a
     /// stored value doesn't match the type it is read into. A struct, or a class that can be enumerated, is a model
-    /// when it implements <see cref="IFirestoreObject"/> or has properties with the Firestore attributes.
+    /// when it implements <see cref="IFirestoreObject"/> or has properties with the Firestore attributes. The same
+    /// holds for a map read into a property.
     /// </exception>
     T? Data { get; }
 

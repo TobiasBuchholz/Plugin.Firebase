@@ -379,10 +379,19 @@ public class FirestoreValueConversionTests
 
     [Theory]
     [InlineData(typeof(AttributedStruct))]
+    [InlineData(typeof(DocumentIdStruct))]
     [InlineData(typeof(AttributedEnumerable))]
-    public void still_rejects_a_map_read_into_an_attributed_type_without_the_model_interface(Type targetType)
+    public void accepts_maps_read_as_types_with_firestore_properties(Type targetType)
     {
-        // only the whole-document check accepts them; a map inside a document keeps its rule
+        // a map in a model property was filled by reflection too, without IFirestoreObject
+        FirestoreValueConversion.EnsureMapTarget(targetType, "field");
+    }
+
+    [Theory]
+    [InlineData(typeof(AttributedStruct?))]
+    [InlineData(typeof(AbstractAttributedModel))]
+    public void throws_when_a_map_is_read_as_an_attributed_type_that_cannot_be_created(Type targetType)
+    {
         Assert.Throws<InvalidCastException>(() => FirestoreValueConversion.EnsureMapTarget(targetType, "field"));
     }
 

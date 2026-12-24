@@ -1,6 +1,6 @@
 # Cloud Messaging
 
-Firebase Cloud Messaging offers a broad range of messaging options and capabilities. I invite you to read the following [documentation](https://firebase.google.com/docs/cloud-messaging/concept-options) to have a better understanding about notification messages and data messages and what you can do with them using FCM's options.
+Firebase Cloud Messaging offers a broad range of messaging options and capabilities. I invite you to read the following [documentation](https://firebase.google.com/docs/cloud-messaging/customize-messages/set-message-type) to have a better understanding about notification messages and data messages and what you can do with them using FCM's options.
 
 ## Installation
 ### Nuget

@@ -142,7 +142,11 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             // a JSON null is kept when the element or value type can hold null
             Assert.Equal([7L, null], result.GetClaim<List<long?>>("levels"));
             Assert.Equal(["first", null], result.GetClaim<List<string?>>("names"));
-            Assert.Equal([7L, null], result.GetClaim<List<object?>>("levels"));
+            // an untyped number keeps the type the native parser gave it, which differs by platform
+            var untypedLevelList = result.GetClaim<List<object?>>("levels");
+            Assert.Equal(2, untypedLevelList.Count);
+            Assert.Equal(7L, Convert.ToInt64(untypedLevelList[0]));
+            Assert.Null(untypedLevelList[1]);
             var limits = result.GetClaim<Dictionary<string, long?>>("limits");
             Assert.Equal(7L, limits["daily"]);
             Assert.True(limits.ContainsKey("weekly"));

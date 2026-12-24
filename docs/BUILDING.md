@@ -4,7 +4,7 @@ This repo builds Firebase iOS/Android libraries and NuGet packages using .NET.
 
 ## Prerequisites
 
-- .NET 11 SDK (see `global.json`; the projects still target `net10.0`)
+- .NET 11 SDK (see `global.json`; the packages target both `net10.0` and `net11.0`, and the sample and integration test app target `net11.0`)
 - .NET 10 runtime (for the `net10.0` unit tests; the .NET 11 SDK does not include it)
 - Xcode (for iOS components)
 - Android SDK (for Android components)
@@ -113,8 +113,8 @@ iOS integration tests run on a specific simulator:
 ```sh
 dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTests.csproj \
   -c Debug \
-  -f net10.0-ios \
-  -p:TargetFrameworks=net10.0-ios \
+  -f net11.0-ios \
+  -p:TargetFrameworks=net11.0-ios \
   -p:RuntimeIdentifier=iossimulator-arm64 \
   -p:EnableCodeSigning=false \
   -p:DeviceRunnersDevice=<simulator-udid> \
@@ -127,8 +127,8 @@ Android integration tests run on the only connected emulator or device:
 ```sh
 dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTests.csproj \
   -c Debug \
-  -f net10.0-android \
-  -p:TargetFrameworks=net10.0-android \
+  -f net11.0-android \
+  -p:TargetFrameworks=net11.0-android \
   --logger trx \
   --results-directory artifacts/test-results/android
 ```
@@ -295,8 +295,8 @@ SIMCTL_CHILD_PLUGIN_FIREBASE_USE_FUNCTIONS_EMULATOR=1 \
 SIMCTL_CHILD_PLUGIN_FIREBASE_FUNCTIONS_EMULATOR_HOST=localhost \
 SIMCTL_CHILD_PLUGIN_FIREBASE_FUNCTIONS_EMULATOR_PORT=5001 \
 dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTests.csproj \
-  -c Debug -f net10.0-ios \
-  -p:TargetFrameworks=net10.0-ios \
+  -c Debug -f net11.0-ios \
+  -p:TargetFrameworks=net11.0-ios \
   -p:RuntimeIdentifier=iossimulator-arm64 \
   -p:DeviceRunnersDevice=<simulator-udid> \
   --logger trx
@@ -310,8 +310,8 @@ PLUGIN_FIREBASE_USE_FUNCTIONS_EMULATOR=1 \
 PLUGIN_FIREBASE_FUNCTIONS_EMULATOR_HOST=10.0.2.2 \
 PLUGIN_FIREBASE_FUNCTIONS_EMULATOR_PORT=5001 \
 dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTests.csproj \
-  -c Debug -f net10.0-android \
-  -p:TargetFrameworks=net10.0-android \
+  -c Debug -f net11.0-android \
+  -p:TargetFrameworks=net11.0-android \
   --logger trx
 ```
 
@@ -406,8 +406,8 @@ SIMCTL_CHILD_PLUGIN_FIREBASE_USE_STORAGE_EMULATOR=1 \
 SIMCTL_CHILD_PLUGIN_FIREBASE_STORAGE_EMULATOR_HOST=localhost \
 SIMCTL_CHILD_PLUGIN_FIREBASE_STORAGE_EMULATOR_PORT=9199 \
 dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTests.csproj \
-  -c Debug -f net10.0-ios \
-  -p:TargetFrameworks=net10.0-ios \
+  -c Debug -f net11.0-ios \
+  -p:TargetFrameworks=net11.0-ios \
   -p:RuntimeIdentifier=iossimulator-arm64 \
   -p:DeviceRunnersDevice=<simulator-udid> \
   --logger trx
@@ -421,8 +421,8 @@ PLUGIN_FIREBASE_USE_STORAGE_EMULATOR=1 \
 PLUGIN_FIREBASE_STORAGE_EMULATOR_HOST=10.0.2.2 \
 PLUGIN_FIREBASE_STORAGE_EMULATOR_PORT=9199 \
 dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTests.csproj \
-  -c Debug -f net10.0-android \
-  -p:TargetFrameworks=net10.0-android \
+  -c Debug -f net11.0-android \
+  -p:TargetFrameworks=net11.0-android \
   --logger trx
 ```
 

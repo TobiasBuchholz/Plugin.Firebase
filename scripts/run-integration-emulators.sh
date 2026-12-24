@@ -29,8 +29,8 @@ run_android() {
   local command
   command="node scripts/seed-auth-emulator.js && "
   command+="dotnet test $(quote "${integration_project}") "
-  command+="-c Debug -f net10.0-android "
-  command+="-p:TargetFrameworks=net10.0-android "
+  command+="-c Debug -f net11.0-android "
+  command+="-p:TargetFrameworks=net11.0-android "
   command+="--logger trx "
   command+="--results-directory $(quote "${output_dir}") "
   command+="-p:DeviceRunnersConnectionTimeout=600 "
@@ -54,8 +54,8 @@ run_ios() {
   local command
   command="node scripts/seed-auth-emulator.js && "
   command+="dotnet test $(quote "${integration_project}") "
-  command+="-c Debug -f net10.0-ios "
-  command+="-p:TargetFrameworks=net10.0-ios "
+  command+="-c Debug -f net11.0-ios "
+  command+="-p:TargetFrameworks=net11.0-ios "
   command+="--logger trx "
   command+="--results-directory $(quote "${output_dir}") "
   command+="-p:RuntimeIdentifier=iossimulator-arm64 "

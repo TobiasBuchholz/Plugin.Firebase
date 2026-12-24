@@ -40,6 +40,21 @@ internal static class AuthTestPayloads
         };
     }
 
+    public static Dictionary<string, object?> CreateNullElementCustomClaims()
+    {
+        return new Dictionary<string, object?> {
+            ["levels"] = new int?[] { 7, null },
+            ["names"] = new[] { "first", null },
+            ["limits"] = new Dictionary<string, object?> {
+                ["daily"] = 7,
+                ["weekly"] = null,
+            },
+            ["flags"] = new Dictionary<string, object?> {
+                ["enabled"] = null,
+            },
+        };
+    }
+
     public static Dictionary<string, object?> CreateNestedCustomClaims()
     {
         return new Dictionary<string, object?> {

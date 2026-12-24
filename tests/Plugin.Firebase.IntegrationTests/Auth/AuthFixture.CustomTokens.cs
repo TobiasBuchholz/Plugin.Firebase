@@ -120,6 +120,47 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             Assert.Throws<InvalidCastException>(() => result.GetClaim<byte?>("levels"));
         }
 
+        [EmulatorBackendFact]
+        public async Task reads_null_elements_of_list_and_object_claims()
+        {
+            var auth = CrossFirebaseAuth.Current;
+            var uid = IntegrationTestData.UniqueId("null-element-claims");
+            var claims = AuthTestPayloads.CreateNullElementCustomClaims();
+            var requestJson = JsonSerializer.Serialize(new {
+                uid,
+                claims,
+            });
+            var response = await CrossFirebaseFunctions.Current
+                .GetHttpsCallable("createCustomToken")
+                .CallAsync<CustomTokenResponseData>(requestJson);
+
+            await auth.SignOutAsync();
+            var user = await auth.SignInWithCustomTokenAsync(response.Token);
+            await using var testUser = AuthTestUserScope.TrackCurrentUser(auth);
+            var result = await user.GetIdTokenResultAsync(forceRefresh: true);
+
+            // a JSON null is kept when the element or value type can hold null
+            Assert.Equal([7L, null], result.GetClaim<List<long?>>("levels"));
+            Assert.Equal(["first", null], result.GetClaim<List<string?>>("names"));
+            Assert.Equal([7L, null], result.GetClaim<List<object?>>("levels"));
+            var limits = result.GetClaim<Dictionary<string, long?>>("limits");
+            Assert.Equal(7L, limits["daily"]);
+            Assert.True(limits.ContainsKey("weekly"));
+            Assert.Null(limits["weekly"]);
+            var untypedLimits = result.GetClaim<Dictionary<string, object?>>("limits");
+            Assert.True(untypedLimits.ContainsKey("weekly"));
+            Assert.Null(untypedLimits["weekly"]);
+            // the untyped payload keeps it too
+            var untypedLevels = Assert.IsAssignableFrom<IList<object>>(result.Claims["levels"]);
+            Assert.Equal(2, untypedLevels.Count);
+            Assert.Null(untypedLevels[1]);
+
+            // and throws when it can't
+            Assert.Throws<ArgumentNullException>(() => result.GetClaim<List<long>>("levels"));
+            Assert.Throws<ArgumentNullException>(() => result.GetClaim<Dictionary<string, long>>("limits"));
+            Assert.Throws<ArgumentNullException>(() => result.GetClaim<Dictionary<string, bool>>("flags"));
+        }
+
 
 #if IOS
         [IosFact]

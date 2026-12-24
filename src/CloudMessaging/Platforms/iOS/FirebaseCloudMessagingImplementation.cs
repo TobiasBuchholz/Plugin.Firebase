@@ -1,5 +1,6 @@
 using Firebase.CloudMessaging;
 using Plugin.Firebase.CloudMessaging.EventArgs;
+using Plugin.Firebase.CloudMessaging.Internal;
 using Plugin.Firebase.CloudMessaging.Platforms.iOS.Extensions;
 using Plugin.Firebase.Core.Exceptions;
 using UserNotifications;
@@ -16,7 +17,7 @@ public sealed class FirebaseCloudMessagingImplementation
         IUNUserNotificationCenterDelegate,
         IMessagingDelegate
 {
-    private FCMNotification _missedTappedNotification;
+    private readonly NotificationTapRelay _notificationTaps = new();
 
     /// <summary>
     /// Initializes the Firebase Cloud Messaging service and registers for remote notifications.
@@ -213,16 +214,20 @@ public sealed class FirebaseCloudMessagingImplementation
             // response arriving before any subscriber keeps its ActionIdentifier too
             var notification = WithActionIdentifier(getNotification(), getActionIdentifier());
 
-            if(_notificationTapped == null) {
-                _missedTappedNotification = notification;
-            } else {
-                _notificationTapped.Invoke(this, new FCMNotificationTappedEventArgs(notification));
-            }
+            OnNotificationTapped(notification);
         }
         finally {
             // the delegate contract requires completing exactly once, even if a subscriber throws
             completionHandler();
         }
+    }
+
+    /// <summary>
+    /// Raises <see cref="NotificationTapped"/>, or keeps the notification until the first subscriber is added.
+    /// </summary>
+    internal void OnNotificationTapped(FCMNotification notification)
+    {
+        _notificationTaps.Raise(this, notification);
     }
 
     private static FCMNotification WithActionIdentifier(
@@ -330,22 +335,9 @@ public sealed class FirebaseCloudMessagingImplementation
     /// <inheritdoc/>
     public event EventHandler<FCMErrorEventArgs> Error;
 
-    private event EventHandler<FCMNotificationTappedEventArgs> _notificationTapped;
-
     /// <inheritdoc/>
     public event EventHandler<FCMNotificationTappedEventArgs> NotificationTapped {
-        add {
-            _notificationTapped += value;
-            // take and clear the kept tap before raising it, so it is raised at most once even if a
-            // subscriber throws or two subscribers are added at the same time
-            var missedTappedNotification = Interlocked.Exchange(ref _missedTappedNotification, null);
-            if(missedTappedNotification != null) {
-                _notificationTapped?.Invoke(
-                    this,
-                    new FCMNotificationTappedEventArgs(missedTappedNotification)
-                );
-            }
-        }
-        remove => _notificationTapped -= value;
+        add => _notificationTaps.Add(this, value);
+        remove => _notificationTaps.Remove(value);
     }
 }

@@ -45,9 +45,9 @@ Dependabot is configured in `.github/dependabot.yml`:
 
 To clear npm advisories locally without changing `package.json`:
 ```
-npm audit fix --package-lock-only --legacy-peer-deps
+npm audit fix --package-lock-only
 ```
-Then run `npm ci --legacy-peer-deps` and `npm run build` in the same folder before committing.
+Then run `npm ci` and `npm run build` in the same folder before committing.
 
 ## Repository workflows
 - CI (build + unit tests): `.github/workflows/ci.yml`

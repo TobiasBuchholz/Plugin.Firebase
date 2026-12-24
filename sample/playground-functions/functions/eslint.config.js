@@ -16,11 +16,22 @@ const noImplicitDependencies = {
     },
   },
   create(context) {
+    // A template literal without placeholders, as in require(`name`), names a module just like a string does.
+    function specifierOf(source) {
+      if (!source) {
+        return undefined;
+      }
+      if (source.type === "TemplateLiteral") {
+        return source.expressions.length === 0 ? source.quasis[0].value.cooked : undefined;
+      }
+      return source.value;
+    }
+
     function check(source) {
-      if (!source || typeof source.value !== "string") {
+      const specifier = specifierOf(source);
+      if (typeof specifier !== "string") {
         return;
       }
-      const specifier = source.value;
       if (specifier.startsWith(".") || specifier.startsWith("/")) {
         return;
       }

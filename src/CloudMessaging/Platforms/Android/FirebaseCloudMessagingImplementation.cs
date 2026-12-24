@@ -136,10 +136,12 @@ public sealed class FirebaseCloudMessagingImplementation : DisposableBase, IFire
 
     // A null intent, or one whose extras can't be read, isn't a tap: reading the marker is guarded like the check
     // for the notification itself, so OnNewIntent doesn't throw for an intent it has nothing to do with.
+    // The marker only stands for the remote extras. A local notification extra is consumed by removing it, so an
+    // intent that still has one is a tap even if it was copied from a marked intent.
     private static bool IsUnhandledNotificationTap(Intent intent)
     {
         try {
-            return !intent.GetBooleanExtra(IntentKeyTapHandled, false)
+            return (intent.HasExtra(IntentKeyFCMNotification) || !intent.GetBooleanExtra(IntentKeyTapHandled, false))
                 && intent.IsNotificationTappedIntent(IntentKeyFCMNotification);
         } catch(Exception) {
             return false;

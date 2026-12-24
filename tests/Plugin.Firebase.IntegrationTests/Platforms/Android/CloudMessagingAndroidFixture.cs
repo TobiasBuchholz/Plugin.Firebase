@@ -183,6 +183,31 @@ public sealed class CloudMessagingAndroidFixture
     }
 
     [Fact]
+    public void raises_local_tap_for_an_intent_copied_from_a_handled_remote_intent()
+    {
+        using var remoteIntent = CreateRemoteTapIntent();
+        var taps = new List<FCMNotificationTappedEventArgs>();
+        using var subscription = SubscribeToTaps(taps.Add);
+        FirebaseCloudMessagingImplementation.OnNewIntent(remoteIntent);
+        // an app can build the tap intent of a local notification from its activity's intent, which is marked by now
+        using var localIntent = new Intent(remoteIntent);
+        using var bundle = new FCMNotification(
+            body: "Local body",
+            title: "Local title",
+            data: new Dictionary<string, string> { { "route", "orders/43" } }).ToBundle();
+        localIntent.PutExtra(FirebaseCloudMessagingImplementation.IntentKeyFCMNotification, bundle);
+
+        FirebaseCloudMessagingImplementation.OnNewIntent(localIntent);
+        FirebaseCloudMessagingImplementation.OnNewIntent(localIntent);
+
+        Assert.True(remoteIntent.GetBooleanExtra(FirebaseCloudMessagingImplementation.IntentKeyTapHandled, false));
+        Assert.Equal(2, taps.Count);
+        Assert.Equal("Remote body", taps[0].Notification.Body);
+        Assert.Equal("Local body", taps[1].Notification.Body);
+        Assert.Equal("orders/43", taps[1].Notification.Data["route"]);
+    }
+
+    [Fact]
     public void does_not_raise_remote_tap_again_after_subscriber_throws()
     {
         using var intent = CreateRemoteTapIntent();

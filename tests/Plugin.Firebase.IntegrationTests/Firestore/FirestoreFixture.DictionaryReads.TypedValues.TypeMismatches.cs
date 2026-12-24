@@ -136,6 +136,54 @@ public sealed partial class FirestoreFixture
         await AssertTypeMismatchAsync<ValueDocument<IList<string>>>("numbers-to-string-list", new[] { 1L, 2L });
     }
 
+    [Fact]
+    public async Task throws_when_a_document_is_read_as_a_number()
+    {
+        // without the check this returned 0
+        await AssertDocumentTargetMismatchAsync<int>("document-to-int");
+    }
+
+    [Fact]
+    public async Task throws_when_a_document_is_read_as_a_nullable_number()
+    {
+        // without the check Android failed to create the target and iOS returned null
+        await AssertDocumentTargetMismatchAsync<int?>("document-to-nullable-int");
+    }
+
+    [Fact]
+    public async Task throws_when_a_document_is_read_as_a_list()
+    {
+        // without the check this returned an empty list
+        await AssertDocumentTargetMismatchAsync<List<string>>("document-to-list");
+    }
+
+    [Fact]
+    public async Task returns_default_when_a_missing_document_is_read_as_a_number_or_a_list()
+    {
+        var sut = CrossFirebaseFirestore.Current;
+        var document = GetTestingDocument(sut, "type-mismatch-missing-document");
+
+        var number = await document.GetDocumentSnapshotAsync<int>();
+        var list = await document.GetDocumentSnapshotAsync<List<string>>();
+
+        // there is nothing to convert, so the target type isn't checked
+        Assert.Equal(0, number.Data);
+        Assert.Null(list.Data);
+    }
+
+    private async Task AssertDocumentTargetMismatchAsync<T>(string name)
+    {
+        var document = GetTestingDocument(CrossFirebaseFirestore.Current, $"type-mismatch-{name}");
+        await document.SetDataAsync(new Dictionary<object, object?> {
+            { "count", 7L }
+        });
+
+        var snapshot = await document.GetDocumentSnapshotAsync<T>();
+
+        var exception = Assert.Throws<InvalidCastException>(() => _ = snapshot.Data);
+        Assert.Contains("a document", exception.Message);
+    }
+
     private async Task AssertTypeMismatchAsync<T>(string name, object stored)
     {
         var document = GetTestingDocument(CrossFirebaseFirestore.Current, $"type-mismatch-{name}");

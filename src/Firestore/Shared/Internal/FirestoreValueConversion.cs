@@ -121,6 +121,22 @@ internal static class FirestoreValueConversion
     }
 
     /// <summary>
+    /// Throws if a whole document can't be read into <paramref name="targetType"/>. A document reads
+    /// into the same targets as a map, see <see cref="EnsureMapTarget"/>.
+    /// </summary>
+    /// <param name="targetType">The type the document is read as.</param>
+    /// <exception cref="InvalidCastException">
+    /// Thrown for any other <paramref name="targetType"/>, for example an <see cref="int"/> or a list.
+    /// </exception>
+    public static void EnsureDocumentTarget(Type targetType)
+    {
+        var conversionType = Nullable.GetUnderlyingType(targetType) ?? targetType;
+        if(!CanHoldMap(conversionType)) {
+            throw Mismatch("a document", conversionType, field: null);
+        }
+    }
+
+    /// <summary>
     /// Throws if an array can't be read into <paramref name="targetType"/>. An array reads into
     /// <see cref="object"/>, or a type that a <see cref="List{T}"/> can be assigned to, such as
     /// <see cref="IList{T}"/>.

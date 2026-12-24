@@ -318,6 +318,29 @@ public class FirestoreValueConversionTests
     }
 
     [Theory]
+    [MemberData(nameof(MapTargets))]
+    public void accepts_documents_read_as_objects_dictionaries_and_models(Type targetType)
+    {
+        FirestoreValueConversion.EnsureDocumentTarget(targetType);
+    }
+
+    [Theory]
+    [MemberData(nameof(NonMapTargets))]
+    public void throws_when_a_document_is_read_as_any_other_target(Type targetType)
+    {
+        Assert.Throws<InvalidCastException>(() => FirestoreValueConversion.EnsureDocumentTarget(targetType));
+    }
+
+    [Fact]
+    public void document_mismatch_message_names_the_underlying_target_type()
+    {
+        var exception = Assert.Throws<InvalidCastException>(
+            () => FirestoreValueConversion.EnsureDocumentTarget(typeof(int?)));
+
+        Assert.Equal("Can't convert a document read from Firestore to System.Int32.", exception.Message);
+    }
+
+    [Theory]
     [MemberData(nameof(ArrayTargets))]
     public void accepts_arrays_read_into_objects_and_lists(Type targetType)
     {

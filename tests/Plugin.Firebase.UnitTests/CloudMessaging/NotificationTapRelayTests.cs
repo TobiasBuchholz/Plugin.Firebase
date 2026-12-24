@@ -7,6 +7,8 @@ namespace Plugin.Firebase.UnitTests.CloudMessaging;
 public class NotificationTapRelayTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    // shorter than Timeout, so a blocked subscription fails the test before the subscriber's own wait gives up
+    private static readonly TimeSpan SubscriptionTimeout = TimeSpan.FromSeconds(10);
     private readonly object _sender = new();
 
     [Fact]
@@ -122,7 +124,8 @@ public class NotificationTapRelayTests
         using var release = new ManualResetEventSlim();
         sut.Add(_sender, (_, _) => {
             entered.Set();
-            release.Wait(Timeout, cancellationToken);
+            // if the lock were held here, the subscription below would block until this wait timed out
+            Assert.True(release.Wait(Timeout, cancellationToken));
         });
 
         var raise = Task.Run(() => sut.Raise(_sender, new FCMNotification(body: "body")), cancellationToken);
@@ -133,7 +136,7 @@ public class NotificationTapRelayTests
             await Task.Run(() => {
                 sut.Add(_sender, other);
                 sut.Remove(other);
-            }, cancellationToken).WaitAsync(Timeout, cancellationToken);
+            }, cancellationToken).WaitAsync(SubscriptionTimeout, cancellationToken);
         }
         finally {
             release.Set();

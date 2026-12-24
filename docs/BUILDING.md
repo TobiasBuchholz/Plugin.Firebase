@@ -18,7 +18,7 @@ dotnet workload restore Plugin.Firebase.sln
 dotnet restore
 ```
 
-The workload set pinned in `global.json` builds the sample and integration test apps with the iOS 27.3 SDK pack, which requires Xcode 27.3. The library projects build with the iOS 26.0 SDK pack, which does not check the Xcode version.
+The workload set pinned in `global.json` builds the sample and integration test apps with the iOS 27.3 SDK pack, which requires Xcode 27.3. The library projects build with the iOS 26.0 SDK pack for `net10.0-ios` and the iOS 27.2 SDK pack for `net11.0-ios`. CI builds the libraries with Xcode 27.3 as well.
 
 ### Configure GitHub Packages feed (for fork contributors)
 

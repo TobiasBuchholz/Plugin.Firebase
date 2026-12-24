@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v5
@@ -26,8 +26,8 @@ jobs:
       - name: Select Xcode for .NET iOS workload
         run: |
           for xcode in \
-            /Applications/Xcode_26.6.app \
-            /Applications/Xcode_26.6.0.app; do
+            /Applications/Xcode_27.3.app \
+            /Applications/Xcode_27.3.0.app; do
             if [ -d "$xcode" ]; then
               sudo xcode-select -s "$xcode/Contents/Developer"
               xcodebuild -version
@@ -35,7 +35,7 @@ jobs:
             fi
           done
 
-          echo "No compatible Xcode 26.6 installation found." >&2
+          echo "No compatible Xcode 27.3 installation found." >&2
           ls -1 /Applications/Xcode*.app >&2
           exit 1
 

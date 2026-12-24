@@ -107,6 +107,18 @@ public sealed class CloudMessagingAndroidFixture
     }
 
     [Fact]
+    public void round_trips_a_notification_without_data_through_the_notification_bundle()
+    {
+        var notification = new FCMNotification(body: "Local body", title: "Local title");
+
+        using var bundle = notification.ToBundle();
+        var roundTrippedNotification = bundle.ToFCMNotification();
+
+        Assert.Equal(("Local body", "Local title"), (roundTrippedNotification.Body, roundTrippedNotification.Title));
+        Assert.Null(roundTrippedNotification.Data);
+    }
+
+    [Fact]
     public void leaves_android_channel_id_null_when_remote_message_omits_it()
     {
         using var payload = CreateRemoteNotificationPayload(channelId: null);
@@ -180,6 +192,24 @@ public sealed class CloudMessagingAndroidFixture
         var tap = Assert.Single(taps);
         Assert.Equal(("Local body", "Local title"), (tap.Notification.Body, tap.Notification.Title));
         Assert.Equal("orders/42", tap.Notification.Data["route"]);
+    }
+
+    [Fact]
+    public void raises_tap_for_a_local_notification_intent_without_data()
+    {
+        using var intent = new Intent();
+        // a local notification made without a data payload, as with new FCMNotification(body, title)
+        using var bundle = new FCMNotification(body: "Local body", title: "Local title").ToBundle();
+        intent.PutExtra(FirebaseCloudMessagingImplementation.IntentKeyFCMNotification, bundle);
+        var taps = new List<FCMNotificationTappedEventArgs>();
+        using var subscription = SubscribeToTaps(taps.Add);
+
+        FirebaseCloudMessagingImplementation.OnNewIntent(intent);
+        FirebaseCloudMessagingImplementation.OnNewIntent(intent);
+
+        var tap = Assert.Single(taps);
+        Assert.Equal(("Local body", "Local title"), (tap.Notification.Body, tap.Notification.Title));
+        Assert.Null(tap.Notification.Data);
     }
 
     [Fact]

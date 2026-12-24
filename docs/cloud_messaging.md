@@ -260,6 +260,7 @@ On Android, `FirebaseCloudMessagingImplementation.OnNewIntent(intent)` now raise
 
 - An intent from a remote notification, which carries `google.message_id`, was raised again each time it was passed to `OnNewIntent`, for example from `MainActivity.OnCreate` after the activity was recreated. It is now marked as handled with a `plugin_firebase_fcm_tap_handled` extra and skipped after that. Its payload extras stay on the intent (#804).
 - The intent is marked, or for a local notification has its notification extra removed, before the subscribers run. If a subscriber throws, handling the same intent again no longer raises the tap a second time.
+- A tap of a local notification that has no `Data`, such as one shown for `new FCMNotification(body, title)`, is now raised, with `Data` set to `null`. Previously the tap was dropped without an error (#811).
 - The mark is kept on the `Intent` object in memory. When Android ends the app's process and later starts the activity again with the original intent, for example when the user returns to the app from Recents, that intent has no mark and the tap is raised again. A local notification intent behaves the same way, as before. Keep your own duplicate check if your app must not handle a tap again after a process restart.
 
 ## Release notes

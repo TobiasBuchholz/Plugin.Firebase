@@ -256,6 +256,11 @@ On iOS and Android, a kept `NotificationTapped` tap, such as the tap that cold-s
 - As before, the exception propagates out of `+=` and the throwing handler stays subscribed.
 - A tap that arrives on one thread while the first subscriber is being added on another is now raised to that subscriber. Previously it could stay kept, so an app that subscribes once at startup never received it (#787).
 
+On Android, `FirebaseCloudMessagingImplementation.OnNewIntent(intent)` now raises `NotificationTapped` once per intent:
+
+- An intent from a remote notification, which carries `google.message_id`, was raised again each time it was passed to `OnNewIntent`, for example from `MainActivity.OnCreate` after the activity was recreated. It is now marked as handled with a `plugin_firebase_fcm_tap_handled` extra and skipped after that. Its payload extras stay on the intent (#804).
+- The intent is marked, or for a local notification has its notification extra removed, before the subscribers run. If a subscriber throws, handling the same intent again no longer raises the tap a second time.
+
 ## Release notes
 - Version 4.0.1
   - Add iOS action identifier to notification body (PR #547)

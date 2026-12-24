@@ -129,11 +129,20 @@ public sealed class FirebaseCloudMessagingImplementation : DisposableBase, IFire
 
     public static void OnNewIntent(Intent intent)
     {
-        if(intent.GetBooleanExtra(IntentKeyTapHandled, false)) {
-            return;
-        }
-        if(intent.IsNotificationTappedIntent(IntentKeyFCMNotification)) {
+        if(IsUnhandledNotificationTap(intent)) {
             ((FirebaseCloudMessagingImplementation) CrossFirebaseCloudMessaging.Current).HandleNotificationFromIntent(intent);
+        }
+    }
+
+    // A null intent, or one whose extras can't be read, isn't a tap: reading the marker is guarded like the check
+    // for the notification itself, so OnNewIntent doesn't throw for an intent it has nothing to do with.
+    private static bool IsUnhandledNotificationTap(Intent intent)
+    {
+        try {
+            return !intent.GetBooleanExtra(IntentKeyTapHandled, false)
+                && intent.IsNotificationTappedIntent(IntentKeyFCMNotification);
+        } catch(Exception) {
+            return false;
         }
     }
 

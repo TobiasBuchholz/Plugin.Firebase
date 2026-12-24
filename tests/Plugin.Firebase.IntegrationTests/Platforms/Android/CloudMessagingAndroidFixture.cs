@@ -215,6 +215,22 @@ public sealed class CloudMessagingAndroidFixture
         Assert.Equal("orders/42", tap.Notification.Data["route"]);
     }
 
+    [Fact]
+    public void ignores_a_null_intent_and_an_intent_without_a_notification()
+    {
+        using var intent = new Intent();
+        intent.PutExtra("route", "orders/42");
+        var taps = new List<FCMNotificationTappedEventArgs>();
+        using var subscription = SubscribeToTaps(taps.Add);
+
+        // an activity can be started without an intent that concerns notifications at all
+        FirebaseCloudMessagingImplementation.OnNewIntent(null!);
+        FirebaseCloudMessagingImplementation.OnNewIntent(intent);
+
+        Assert.Empty(taps);
+        Assert.False(intent.HasExtra(FirebaseCloudMessagingImplementation.IntentKeyTapHandled));
+    }
+
     private const string RemoteMessageIdKey = "google.message_id";
     private const string RemoteMessageId = "0:1700000000000000%0000000000000000";
 

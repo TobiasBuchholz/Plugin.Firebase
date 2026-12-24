@@ -14,6 +14,19 @@ internal struct NestedAddress : IFirestoreObject
     public string? City { get; [UsedImplicitly] private set; }
 }
 
+// A struct that maps Firestore fields without implementing IFirestoreObject, read from a whole document.
+[Preserve(AllMembers = true)]
+internal struct AttributedCounter
+{
+    public const string CountField = "count";
+
+    [FirestoreDocumentId]
+    public string? Id { get; [UsedImplicitly] private set; }
+
+    [FirestoreProperty(CountField)]
+    public long Count { get; [UsedImplicitly] private set; }
+}
+
 [Preserve(AllMembers = true)]
 internal sealed class StructModelsDocument : IFirestoreObject
 {

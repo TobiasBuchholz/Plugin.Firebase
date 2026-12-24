@@ -122,7 +122,8 @@ internal static class FirestoreValueConversion
 
     /// <summary>
     /// Throws if a whole document can't be read into <paramref name="targetType"/>. A document reads
-    /// into the same targets as a map, see <see cref="EnsureMapTarget"/>.
+    /// into the same targets as a map, see <see cref="EnsureMapTarget"/>, and into a struct or an
+    /// enumerable class that maps Firestore fields to its properties with the Firestore attributes.
     /// </summary>
     /// <param name="targetType">The type the document is read as.</param>
     /// <exception cref="InvalidCastException">
@@ -131,9 +132,23 @@ internal static class FirestoreValueConversion
     public static void EnsureDocumentTarget(Type targetType)
     {
         var conversionType = Nullable.GetUnderlyingType(targetType) ?? targetType;
-        if(!CanHoldMap(conversionType)) {
-            throw Mismatch("a document", conversionType, field: null);
+        if(CanHoldMap(conversionType) || IsAttributedModel(targetType)) {
+            return;
         }
+        throw Mismatch("a document", conversionType, field: null);
+    }
+
+    // A document has always been read into such a type by filling its attributed properties, also when
+    // the type doesn't implement IFirestoreObject, so it stays a valid target. A nullable struct is left
+    // out: it can't be created, so it never read.
+    private static bool IsAttributedModel(Type targetType)
+    {
+        return !targetType.IsAbstract
+               && Nullable.GetUnderlyingType(targetType) == null
+               && targetType.GetProperties().Any(property =>
+                   property.IsDefined(typeof(FirestorePropertyAttribute), true)
+                   || property.IsDefined(typeof(FirestoreDocumentIdAttribute), true)
+                   || property.IsDefined(typeof(FirestoreServerTimestampAttribute), true));
     }
 
     /// <summary>

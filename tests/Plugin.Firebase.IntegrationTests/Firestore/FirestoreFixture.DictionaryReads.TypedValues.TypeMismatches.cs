@@ -171,6 +171,22 @@ public sealed partial class FirestoreFixture
         Assert.Null(list.Data);
     }
 
+    [Fact]
+    public async Task reads_a_document_as_a_struct_with_firestore_properties()
+    {
+        var sut = CrossFirebaseFirestore.Current;
+        var document = GetTestingDocument(sut, "document-to-attributed-struct");
+        await document.SetDataAsync(new Dictionary<object, object?> {
+            { AttributedCounter.CountField, 7L }
+        });
+
+        var data = (await document.GetDocumentSnapshotAsync<AttributedCounter>()).Data;
+
+        // a struct without IFirestoreObject has always read this way, so the target check lets it through
+        Assert.Equal(7L, data.Count);
+        Assert.Equal(document.Id, data.Id);
+    }
+
     private async Task AssertDocumentTargetMismatchAsync<T>(string name)
     {
         var document = GetTestingDocument(CrossFirebaseFirestore.Current, $"type-mismatch-{name}");

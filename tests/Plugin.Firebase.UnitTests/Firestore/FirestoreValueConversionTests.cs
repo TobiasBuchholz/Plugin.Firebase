@@ -25,6 +25,34 @@ public class FirestoreValueConversionTests
 
     public struct PlainStruct { }
 
+    public struct AttributedStruct
+    {
+        [FirestoreProperty("count")]
+        public long Count { get; set; }
+    }
+
+    public struct DocumentIdStruct
+    {
+        [FirestoreDocumentId]
+        public string? Id { get; set; }
+    }
+
+    public sealed class AttributedEnumerable : IEnumerable<string>
+    {
+        [FirestoreProperty("name")]
+        public string? Name { get; set; }
+
+        public IEnumerator<string> GetEnumerator() => Enumerable.Empty<string>().GetEnumerator();
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    public abstract class AbstractAttributedModel
+    {
+        [FirestoreProperty("name")]
+        public string? Name { get; set; }
+    }
+
     private static readonly DateTime Utc = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTimeOffset Offset = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -329,6 +357,33 @@ public class FirestoreValueConversionTests
     public void throws_when_a_document_is_read_as_any_other_target(Type targetType)
     {
         Assert.Throws<InvalidCastException>(() => FirestoreValueConversion.EnsureDocumentTarget(targetType));
+    }
+
+    [Theory]
+    [InlineData(typeof(AttributedStruct))]
+    [InlineData(typeof(DocumentIdStruct))]
+    [InlineData(typeof(AttributedEnumerable))]
+    public void accepts_documents_read_as_types_with_firestore_properties(Type targetType)
+    {
+        // these were filled by reflection before the check existed, without IFirestoreObject
+        FirestoreValueConversion.EnsureDocumentTarget(targetType);
+    }
+
+    [Theory]
+    [InlineData(typeof(AttributedStruct?))]
+    [InlineData(typeof(AbstractAttributedModel))]
+    public void throws_when_a_document_is_read_as_an_attributed_type_that_cannot_be_created(Type targetType)
+    {
+        Assert.Throws<InvalidCastException>(() => FirestoreValueConversion.EnsureDocumentTarget(targetType));
+    }
+
+    [Theory]
+    [InlineData(typeof(AttributedStruct))]
+    [InlineData(typeof(AttributedEnumerable))]
+    public void still_rejects_a_map_read_into_an_attributed_type_without_the_model_interface(Type targetType)
+    {
+        // only the whole-document check accepts them; a map inside a document keeps its rule
+        Assert.Throws<InvalidCastException>(() => FirestoreValueConversion.EnsureMapTarget(targetType, "field"));
     }
 
     [Fact]

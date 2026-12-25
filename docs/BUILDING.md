@@ -186,6 +186,8 @@ Run `scripts/check-integration-environment.sh android|ios` directly for a fast s
 
 Default emulator ports are Auth `9099`, Firestore `8080`, Functions `5001`, and Storage `9199`. The app uses `localhost` on iOS and `10.0.2.2` on Android. For an iOS simulator, override app settings with `SIMCTL_CHILD_PLUGIN_FIREBASE_<SERVICE>_EMULATOR_HOST` / `SIMCTL_CHILD_PLUGIN_FIREBASE_<SERVICE>_EMULATOR_PORT`. For Android `dotnet test`, set the corresponding `PLUGIN_FIREBASE_*` host variables; direct launches can use system properties such as `debug.pluginfirebase.auth.host`.
 
+The Firestore emulator loads `tests/cloud-functions/firestore.rules`. The rules leave every path open, except that reads from a collection named `listener_denied` are rejected. Snapshot listener error tests rely on that, so keep the collection name out of other tests.
+
 Analytics, Remote Config, Performance Monitoring ingestion, and App Check token tests are skipped on the emulator backend because Firebase does not provide local emulators for those products. Use the real backend below when validating them.
 
 Performance Monitoring still runs wrapper contract tests on the default emulator-backed app because custom traces and HTTP metrics can be created with dummy Firebase options. Those tests validate the local SDK calls and wrapper behavior only; automated tests do not wait for traces or metrics to appear in the Firebase Console.

@@ -150,7 +150,7 @@ You can find more specific instructions for android at the official [Firebase do
 
 With the default app configuration, use `GetTokenAsync()` to read the FCM registration token and `TokenChanged` to track updates. Store the current token on your app server and use the token target when sending messages to that app instance.
 
-On iOS, `GetTokenAsync()` awaits the native token fetch, which fails until the APNs device token is set and can need a network connection. A failure throws a `FirebaseException` with the native error as its `InnerException`. While the APNs token is not set, `GetTokenAsync()` returns the token the native SDK has cached, if there is one. See the [Firebase documentation](https://firebase.google.com/docs/cloud-messaging/ios/get-started).
+On iOS, `GetTokenAsync()` depends on the APNs device token. While it is not set, the native token fetch fails, so `GetTokenAsync()` returns the token the native SDK has cached, if there is one. Once it is set, `GetTokenAsync()` awaits the native token fetch, which can need a network connection. A failed fetch faults the returned task with a `FirebaseException` that has the native error as its `InnerException`. See the [Firebase documentation](https://firebase.google.com/docs/cloud-messaging/ios/get-started).
 
 ### Firebase Installation ID registration (opt-in)
 
@@ -239,8 +239,8 @@ Apps can opt into Firebase Installation ID registration using the [FID setup](#f
 
 On iOS, `GetTokenAsync()` now awaits the native token fetch. Previously it only read the cached token and threw when there was none. See [Registration tokens](#registration-tokens-default) for how it behaves before the APNs token is set.
 
-- Once the APNs token is set, a cached token that is no longer fresh, for example after an app update or a week after it was fetched, is fetched again. This needs a network connection, so the call can fail offline where it previously returned the cached token.
-- Failures now fault the returned task instead of being thrown by the call itself, so await the task inside your `try` block.
+- Once the APNs token is set, the native SDK can fetch the token from the backend again even when one is cached. This needs a network connection, so the call can fail offline where it previously returned the cached token.
+- Failures now fault the returned task instead of being thrown by the call itself, so await the task inside your `try` block. The native fetch completes on the main thread, so blocking on the task there (`.Result`, `.Wait()`) hangs.
 
 On Android, Cloud Messaging now references `Xamarin.Firebase.Messaging` 125.1.0, and Core references `Xamarin.Firebase.Common` 122.1.0. These raise the transitive AndroidX and Kotlin versions for every package that depends on Core, not only Cloud Messaging. Apps that reference AndroidX packages such as Activity, Fragment, Collection or Lifecycle directly may get NU1605 package downgrade errors until they raise those versions to at least the ones NuGet resolves transitively.
 

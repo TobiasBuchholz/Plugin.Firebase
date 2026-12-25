@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build_sample_ios:
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
       DOTNET_MULTILEVEL_LOOKUP: 0
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
@@ -19,12 +19,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
       - name: Select Xcode for .NET iOS workload
         run: |
           for xcode in \
-            /Applications/Xcode_26.6.app \
-            /Applications/Xcode_26.6.0.app; do
+            /Applications/Xcode_27.3.app \
+            /Applications/Xcode_27.3.0.app; do
             if [ -d "$xcode" ]; then
               sudo xcode-select -s "$xcode/Contents/Developer"
               xcodebuild -version
@@ -32,7 +32,7 @@ jobs:
             fi
           done
 
-          echo "No compatible Xcode 26.6 installation found." >&2
+          echo "No compatible Xcode 27.3 installation found." >&2
           ls -1 /Applications/Xcode*.app >&2
           exit 1
       - name: Install iOS workload

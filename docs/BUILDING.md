@@ -4,7 +4,8 @@ This repo builds Firebase iOS/Android libraries and NuGet packages using .NET.
 
 ## Prerequisites
 
-- .NET SDK (see `global.json`)
+- .NET 11 SDK (see `global.json`; the projects still target `net10.0`)
+- .NET 10 runtime (for the `net10.0` unit tests; the .NET 11 SDK does not include it)
 - Xcode (for iOS components)
 - Android SDK (for Android components)
 
@@ -16,6 +17,8 @@ Before building, restore the workload set pinned by `global.json`, then restore 
 dotnet workload restore Plugin.Firebase.sln
 dotnet restore
 ```
+
+The workload set pinned in `global.json` builds the sample and integration test apps with the iOS 27.3 SDK pack, which requires Xcode 27.3. The library projects build with the iOS 26.0 SDK pack, which does not check the Xcode version.
 
 ### Configure GitHub Packages feed (for fork contributors)
 
@@ -503,11 +506,11 @@ This typically occurs due to a mismatch between your .NET workload version and i
 - **Solution**: Align your .NET workload version to match your Xcode version. First, ensure you have the corresponding .NET SDK installed:
 
 ```sh
-# Install the required .NET 10 SDK version (see global.json)
+# Install the required .NET 11 SDK version (see global.json)
 # Download from https://dotnet.microsoft.com/download or use a version manager
 
 # Update workloads to the matching version
-sudo dotnet workload update --version 10.0.401
+sudo dotnet workload update --version 11.0.101.2
 sudo dotnet workload restore
 ```
 

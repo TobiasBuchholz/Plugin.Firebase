@@ -104,6 +104,27 @@ var name = data["name"] as string;
 
 A snapshot converts its data the first time `Data` is read. For a class model, later reads of the same snapshot return that same instance, so changes you make to it stay visible through the snapshot, but they are not written to Firestore. A failed conversion isn't kept, so the next read of `Data` tries again. Query snapshots likewise return the same document snapshots each time you enumerate `Documents`, `DocumentChanges` or `GetDocumentChanges(...)`. Each of those lists has its own snapshots, so a change made through `Data` in one list isn't visible in another.
 
+### Updating fields
+
+`UpdateDataAsync` on a document and `UpdateData` on a batch or transaction take a dictionary whose keys are either
+strings or `FieldPath` objects. Both can be mixed in one update.
+
+- A string key is split on dots, so `"scores.total"` updates the `total` entry of the `scores` map.
+- A `FieldPath` key takes each field name literally. Use one when a field name itself contains a dot, such as an email
+  address. The string `"scores.a@b.com"` would write to `com` in a map called `a@b` instead.
+
+```c#
+await CrossFirebaseFirestore.Current
+    .GetDocument("games/1")
+    .UpdateDataAsync(new Dictionary<object, object?> {
+        { "scores.total", FieldValue.IntegerIncrement(5) },
+        { FieldPath.Of(["scores", "a@b.com"]), 5 }
+    });
+```
+
+`SetDataAsync` and `SetData` don't take `FieldPath` keys. Their dictionary keys are field names and aren't split on
+dots, so nest dictionaries to write a map.
+
 ### Error handling
 
 Every failure that the native Firestore SDK reports as a `com.google.firebase.FirebaseException` (Android, which

@@ -32,7 +32,10 @@ public interface ITransaction
     /// created. If you pass <c>SetOptions</c>, the provided data can be merged into an existing document.
     /// </summary>
     /// <param name="document">The <c>IDocumentReference</c> to overwrite.</param>
-    /// <param name="data">The data to write to the document.</param>
+    /// <param name="data">
+    /// The data to write to the document. Keys are string field names and aren't split on dots. <see cref="FieldPath"/> keys are only
+    /// supported by updates.
+    /// </param>
     /// <param name="options">An object to configure the set behavior.</param>
     /// <returns>This <c>ITransaction</c> instance. Used for chaining method calls.</returns>
     ITransaction SetData(IDocumentReference document, Dictionary<object, object?> data, SetOptions? options = null);
@@ -60,7 +63,10 @@ public interface ITransaction
     /// Updates fields in the document referred to by document. If the document does not exist, the transaction will fail.
     /// </summary>
     /// <param name="document">The <c>IDocumentReference</c> to overwrite.</param>
-    /// <param name="data">The data to write to the document.</param>
+    /// <param name="data">
+    /// The fields to update. A string key is a path that is split on dots. A <see cref="FieldPath"/> key takes each field name literally,
+    /// so it can address a field whose name contains a dot. Both kinds of keys can be mixed.
+    /// </param>
     /// <returns>This <c>ITransaction</c> instance. Used for chaining method calls.</returns>
     ITransaction UpdateData(IDocumentReference document, Dictionary<object, object?> data);
 

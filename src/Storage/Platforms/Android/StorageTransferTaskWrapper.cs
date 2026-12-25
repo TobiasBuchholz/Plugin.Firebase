@@ -1,4 +1,3 @@
-using Android.Gms.Extensions;
 using Firebase.Storage;
 using Plugin.Firebase.Core.Platforms.Android;
 using Plugin.Firebase.Storage.Platforms.Android.Listeners;
@@ -20,7 +19,11 @@ public sealed class StorageTransferTaskWrapper : IStorageTransferTask
 
     public Task AwaitAsync()
     {
-        return StorageExceptionFactory.Wrap(() => _transferTask.AsAsync());
+        return StorageExceptionFactory.Wrap(() => {
+            var listener = new TransferCompletionListener(_transferTask);
+            _transferTask.AddOnCompleteListener(listener);
+            return listener.Completion;
+        });
     }
 
     public void AddObserver(StorageTaskStatus status, Action<IStorageTaskSnapshot> observer)

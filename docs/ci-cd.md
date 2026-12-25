@@ -47,6 +47,12 @@ Dependabot is configured in `.github/dependabot.yml`:
 - **NuGet**: unit test tooling only (`tests/Plugin.Firebase.UnitTests`). The native Firebase
   bindings referenced from `src/` are bumped manually because they track the public API surface.
 
+`tests/Plugin.Firebase.UnitTests/global.json` exists for Dependabot. Its updater evaluates the
+project from that folder without the pinned workload set installed, and the `workloadVersion`
+in the root `global.json` makes that evaluation fail, so no packages are found. The nested file
+selects the same SDK without `workloadVersion`. Keep its `sdk` values in step with the root
+`global.json` when bumping the SDK.
+
 To clear npm advisories locally without changing `package.json`:
 ```
 npm audit fix --package-lock-only --legacy-peer-deps

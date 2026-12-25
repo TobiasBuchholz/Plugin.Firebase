@@ -1,7 +1,6 @@
 using Firebase.CloudMessaging;
 using Plugin.Firebase.CloudMessaging;
 using Plugin.Firebase.CloudMessaging.EventArgs;
-using Plugin.Firebase.Core.Exceptions;
 using UserNotifications;
 
 namespace Plugin.Firebase.IntegrationTests.CloudMessaging;
@@ -61,7 +60,7 @@ public sealed class CloudMessagingIosFixture
         // the emulator harness never registers for remote notifications, so the native fetch fails without a backend
         Assert.Null(Messaging.SharedInstance.ApnsToken);
 
-        var exception = await Assert.ThrowsAsync<FirebaseException>(
+        var exception = await Assert.ThrowsAsync<Plugin.Firebase.Core.Exceptions.FirebaseException>(
             () => Sut.GetTokenAsync().WaitForTestAsync(IntegrationTestTimeouts.ShortCallback, "iOS FCM token fetch"));
 
         var nativeException = Assert.IsType<Foundation.NSErrorException>(exception.InnerException);

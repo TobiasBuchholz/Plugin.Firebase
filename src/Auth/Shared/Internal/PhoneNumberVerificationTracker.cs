@@ -39,14 +39,26 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     /// is for the same number and still pending.
     /// </summary>
     /// <remarks>
+    /// The native SDK drops callbacks when their <paramref name="host"/> (the activity on Android) stops. A repeat call
+    /// for a pending request therefore only skips the native call while the request's host is the same and hasn't
+    /// stopped. Otherwise it runs <paramref name="startNativeVerification"/> again for the same request and restarts its
+    /// timeout. The earlier callbacks stay valid too: if the host stopped during app verification, the native SDK can
+    /// still report to them and ignore the repeated call.
+    /// <para>
     /// <paramref name="startNativeVerification"/> receives the request its callbacks report to, and the resend token from
     /// the last code sent to this number, if any. It runs under the tracker's lock: if it throws, the previous request
     /// stays the latest. The native call only schedules work; its callbacks are delivered later.
+    /// </para>
     /// </remarks>
-    public Task Start(string phoneNumber, Action<Request, TResendToken?> startNativeVerification)
+    public Task Start(string phoneNumber, object host, Action<Request, TResendToken?> startNativeVerification)
     {
         lock(_gate) {
+            _resendTokens.TryGetValue(phoneNumber, out var resendToken);
             if(_latest is { IsPending: true } pending && pending.PhoneNumber == phoneNumber) {
+                if(!ReferenceEquals(pending.Host, host)) {
+                    startNativeVerification(pending, resendToken);
+                    pending.OnStarted(host);
+                }
                 return pending.Task;
             }
             var previous = _latest;
@@ -55,7 +67,6 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                 // until the new code is sent, the previous code for this number stays usable
                 request.VerificationId = previous.VerificationId;
             }
-            _resendTokens.TryGetValue(phoneNumber, out var resendToken);
             _latest = request;
             try {
                 startNativeVerification(request, resendToken);
@@ -64,7 +75,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                 throw;
             }
             previous?.Cancel();
-            request.StartTimeout();
+            request.OnStarted(host);
             return request.Task;
         }
     }
@@ -96,7 +107,8 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     }
 
     /// <summary>
-    /// One <c>VerifyPhoneNumberAsync</c> request and the native callbacks bound to it.
+    /// One <c>VerifyPhoneNumberAsync</c> request, including repeat calls while it is pending, and the native callbacks
+    /// bound to it.
     /// </summary>
     internal sealed class Request
     {
@@ -116,6 +128,11 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         public string PhoneNumber { get; }
 
         public Task Task => _completion.Task;
+
+        /// <summary>
+        /// The host of the latest native call, or null once it stopped or the request finished.
+        /// </summary>
+        internal object? Host { get; private set; }
 
         internal string? VerificationId { get; set; }
 
@@ -181,15 +198,29 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             Finish(x => x.TrySetResult());
         }
 
-        internal void StartTimeout()
+        /// <summary>
+        /// Reports that <paramref name="host"/> stopped, so the next call for this number must reach the native SDK.
+        /// </summary>
+        public void OnHostStopped(object host)
+        {
+            lock(_owner._gate) {
+                if(ReferenceEquals(Host, host)) {
+                    Host = null;
+                }
+            }
+        }
+
+        internal void OnStarted(object host)
         {
             if(IsPending) {
-                _timeoutTimer = _owner._timeProvider.CreateTimer(
+                Host = host;
+                var timer = _owner._timeProvider.CreateTimer(
                     static request => ((Request) request!).OnTimeout(),
                     this,
                     _owner._timeout,
                     Timeout.InfiniteTimeSpan
                 );
+                Interlocked.Exchange(ref _timeoutTimer, timer)?.Dispose();
             }
         }
 
@@ -202,6 +233,10 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         {
             Interlocked.Exchange(ref _timeoutTimer, null)?.Dispose();
             complete(_completion);
+            lock(_owner._gate) {
+                // the latest request is kept for sign-in and must not keep a finished activity alive
+                Host = null;
+            }
         }
 
         private void OnTimeout()

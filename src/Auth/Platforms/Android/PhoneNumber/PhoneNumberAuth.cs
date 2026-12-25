@@ -12,8 +12,8 @@ public sealed class PhoneNumberAuth
 
     public Task VerifyPhoneNumberAsync(Activity activity, string phoneNumber)
     {
-        return _verifications.Start(phoneNumber, (request, resendToken) => {
-            // each request gets its own callbacks, bound to that request
+        return _verifications.Start(phoneNumber, activity, (request, resendToken) => {
+            // each native call gets its own callbacks, bound to its request
             var callbacks = new PhoneVerificationStateChangeCallbacks(
                 onCodeSent: x => request.OnCodeSent(x.VerificationId, x.forceResendingToken),
                 onVerificationCompleted: request.OnVerificationCompleted,
@@ -32,7 +32,16 @@ public sealed class PhoneNumberAuth
                 options.SetForceResendingToken(resendToken);
             }
 
-            PhoneAuthProvider.VerifyPhoneNumber(options.Build());
+            // registered first, so a stop during the native call isn't missed
+            var stopListener = new ActivityStopListener(activity, () => request.OnHostStopped(activity));
+            stopListener.Register();
+            try {
+                PhoneAuthProvider.VerifyPhoneNumber(options.Build());
+            } catch {
+                stopListener.Unregister();
+                throw;
+            }
+            request.Task.ContinueWith(_ => stopListener.Unregister(), TaskScheduler.Default);
         });
     }
 

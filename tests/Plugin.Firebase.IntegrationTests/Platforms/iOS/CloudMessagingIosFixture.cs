@@ -245,6 +245,30 @@ public sealed class CloudMessagingIosFixture
     }
 
     [IosFact]
+    public void converts_string_alert_payload_with_image_url()
+    {
+        var userInfo = new NSDictionary(
+            "aps", new NSDictionary("alert", "Hello"),
+            "fcm_options", new NSDictionary("image", "https://example.com/image.png"));
+
+        var notification = userInfo.ToFCMNotification();
+
+        Assert.Equal(("Hello", ""), (notification.Body, notification.Title));
+        Assert.Equal("https://example.com/image.png", notification.ImageUrl);
+    }
+
+    [IosFact]
+    public void converts_string_alert_payload_without_image_to_empty_image_url()
+    {
+        var userInfo = new NSDictionary("aps", new NSDictionary("alert", "Hello"));
+
+        var notification = userInfo.ToFCMNotification();
+
+        Assert.Equal(("Hello", ""), (notification.Body, notification.Title));
+        Assert.Equal("", notification.ImageUrl);
+    }
+
+    [IosFact]
     public void converts_local_notification_request_with_displayed_title_and_body()
     {
         var request = CreateLocalNotificationRequest();

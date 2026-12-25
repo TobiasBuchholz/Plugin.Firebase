@@ -18,7 +18,8 @@ public sealed partial class StorageFixture
 
         transferTask.Cancel();
 
-        await AssertObjectNotFoundAsync(transferTask.AwaitAsync(), "cancelled missing storage download");
+        var exception = await AssertStorageFailureAsync(transferTask.AwaitAsync(), "cancelled missing storage download");
+        StorageErrorAssertions.Canceled(exception);
         await AssertObjectNotFoundAsync(firstAwait, "first await after cancel");
     }
 
@@ -34,6 +35,26 @@ public sealed partial class StorageFixture
 
         await AssertObjectNotFoundAsync(transferTask.AwaitAsync(), "resumed missing storage download");
         await AssertObjectNotFoundAsync(firstAwait, "first await after resume");
+    }
+
+
+    [AndroidFact]
+    public async Task reports_the_error_of_the_resumed_download()
+    {
+        var reference = CrossFirebaseStorage
+            .Current
+            .GetRootReference()
+            .GetChild($"texts/{IntegrationTestData.UniqueFileName("resumed", ".txt")}");
+        // The folder doesn't exist, so the download still fails once the object does, but with another error.
+        var missingFolder = Path.Combine(FileSystem.CacheDirectory, IntegrationTestData.UniqueId("missing_folder"));
+        var transferTask = reference.DownloadFile(Path.Combine(missingFolder, "resumed.txt"));
+        await AssertObjectNotFoundAsync(transferTask.AwaitAsync(), "missing storage download failure");
+        await reference.PutBytes("resumed download"u8.ToArray()).AwaitAsync();
+
+        transferTask.Resume();
+
+        var exception = await AssertStorageFailureAsync(transferTask.AwaitAsync(), "resumed storage download");
+        StorageErrorAssertions.LocalFileNotWritable(exception);
     }
 
 
@@ -100,8 +121,14 @@ public sealed partial class StorageFixture
 
     private static async Task AssertObjectNotFoundAsync(Task transfer, string operationName)
     {
-        var exception = await Assert.ThrowsAsync<CrossPlatformFirebaseStorageException>(
+        StorageErrorAssertions.ObjectNotFound(await AssertStorageFailureAsync(transfer, operationName));
+    }
+
+    private static Task<CrossPlatformFirebaseStorageException> AssertStorageFailureAsync(
+        Task transfer,
+        string operationName)
+    {
+        return Assert.ThrowsAsync<CrossPlatformFirebaseStorageException>(
             () => transfer.WaitForTestAsync(IntegrationTestTimeouts.LongCallback, operationName));
-        StorageErrorAssertions.ObjectNotFound(exception);
     }
 }

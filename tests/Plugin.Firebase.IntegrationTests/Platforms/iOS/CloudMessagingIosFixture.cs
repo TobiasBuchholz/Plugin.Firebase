@@ -43,6 +43,28 @@ public sealed class CloudMessagingIosFixture
     }
 
     [IosFact]
+    public void raises_registration_only_when_the_messaging_delegate_reports_an_installation_id()
+    {
+        var sut = Sut;
+        var installationIds = new List<string?>();
+        EventHandler<FCMRegistrationReceivedEventArgs> handler = (_, args) => installationIds.Add(args.InstallationId);
+        const string installationId = "synthetic-installation-id";
+
+        sut.RegistrationReceived += handler;
+        try {
+            sut.DidReceiveRegistration(Messaging.SharedInstance, null);
+            sut.DidReceiveRegistration(Messaging.SharedInstance, "");
+            Assert.Empty(installationIds);
+
+            sut.DidReceiveRegistration(Messaging.SharedInstance, installationId);
+            Assert.Equal(installationId, Assert.Single(installationIds));
+        }
+        finally {
+            sut.RegistrationReceived -= handler;
+        }
+    }
+
+    [IosFact]
     public async Task forwards_the_unregistered_installation_id_from_the_messaging_delegate()
     {
         var sut = Sut;

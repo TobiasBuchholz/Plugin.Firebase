@@ -64,7 +64,7 @@ public sealed class CloudMessagingIosFixture
         var exception = await Assert.ThrowsAsync<FirebaseException>(
             () => Sut.GetTokenAsync().WaitForTestAsync(IntegrationTestTimeouts.ShortCallback, "iOS FCM token fetch"));
 
-        var nativeException = Assert.IsType<NSErrorException>(exception.InnerException);
+        var nativeException = Assert.IsType<Foundation.NSErrorException>(exception.InnerException);
         Assert.Equal("com.google.fcm", nativeException.Error.Domain);
     }
 

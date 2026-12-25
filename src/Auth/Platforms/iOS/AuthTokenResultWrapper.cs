@@ -23,7 +23,7 @@ public sealed class AuthTokenResultWrapper : IAuthTokenResult
     /// <inheritdoc/>
     public T GetClaim<T>(string key)
     {
-        return (T) _wrapped.Claims[key].ToObject(typeof(T))!;
+        return (T) _wrapped.Claims[key]!.ToObject(typeof(T))!;
     }
 
     /// <inheritdoc/>

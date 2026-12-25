@@ -87,6 +87,8 @@ When selecting package versions for Android, best practice is to [choose a Fireb
 
 Plugin.Firebase 4.x defaults to Firebase BoM 33.0 as its minimum Android Firebase SDK line. Newer BoM lines, such as BoM 34.x / Crashlytics 20.x, should be adopted intentionally across the full Android Firebase dependency set rather than by upgrading one `Xamarin.Firebase.*` package in isolation.
 
+The packages include `net10.0` and `net11.0` assets. On `net11.0-android` the minimum Android version is API 24, the lowest level .NET 11 for Android supports. With .NET MAUI 11, `Plugin.Firebase.Auth` needs one explicit AndroidX package reference on Android; see the [Auth setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/auth.md#android-specifics).
+
 - Xamarin.Firebase.Analytics
 - Xamarin.Firebase.Auth
 - Xamarin.Firebase.AppCheck
@@ -189,7 +191,7 @@ In case you would like to run the sample app or the real-Firebase integration ba
 @coop-tim has created a [.NET 8 sample project](https://github.com/coop-tim/maui-sample) with a really good and extensive description. It's targeting iOS and Android with Firebase Cloud Messaging, Analytics and the relevant build pipelines to get them built and pushed into App Center. Definitely worth checking it out!
 
 ## Using Firebase Local Emulator Suite
-If you would like to use the [Firebase Local Emulator Suite](https://firebase.google.com/docs/emulator-suite) for your tests or rapid prototyping you can do so by following the steps of the [Getting started guide](https://firebase.google.com/docs/emulator-suite/connect_and_prototype) and calling the [`UseEmulator(host, port)`](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/src/Shared/Firestore/IFirebaseFirestore.cs#L45) method of the desired firebase service before doing any other operations.
+If you would like to use the [Firebase Local Emulator Suite](https://firebase.google.com/docs/emulator-suite) for your tests or rapid prototyping you can do so by following the steps of the [Getting started guide](https://firebase.google.com/docs/emulator-suite/connect_and_prototype) and calling the [`UseEmulator(host, port)`](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/src/Firestore/Shared/IFirebaseFirestore.cs) method of the desired firebase service before doing any other operations.
 
 For example the [`Plugin.Firebase.IntegrationTests`](https://github.com/TobiasBuchholz/Plugin.Firebase/tree/development/tests/Plugin.Firebase.IntegrationTests) project defaults to emulator-backed Auth, Firestore, Functions, and Storage tests. Its `DeviceRunners.Testing.Targets` reference makes the MAUI device app runnable with standard `dotnet test` commands and TRX output; `scripts/run-integration-emulators.sh` starts the Firebase emulators and seeds Auth around that run. The `integration-emulators-android` and `integration-emulators-ios` GitHub Actions checks run the same suites for pull requests. Use `SIMCTL_CHILD_PLUGIN_FIREBASE_TEST_BACKEND=real` for an iOS simulator or `PLUGIN_FIREBASE_TEST_BACKEND=real` for Android `dotnet test` to opt into a real Firebase project for products without local emulators. Launching the app directly opens the interactive visual runner.
 

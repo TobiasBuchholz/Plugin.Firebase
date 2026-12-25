@@ -251,6 +251,11 @@ On iOS, `NotificationTapped` and `NotificationReceived` deliver more of the payl
 - A tap that arrives before the first `NotificationTapped` subscriber, such as the tap that cold-starts the app, keeps its action identifier when it is raised for that subscriber. Previously only an immediate tap had it. On this path too, it overwrites a sender-supplied `ActionIdentifier` data key.
 - A payload with neither an `aps.alert` nor a `notification` dictionary (for example a local notification) now converts with `Data` holding its user info entries. `Body` and `Title` come from `Data["body"]` and `Data["title"]` when present, as on Android. If that leaves either one missing or empty, it comes from the request's displayed `UNNotificationContent.Body` or `Title`, so a local notification raised to `NotificationReceived` or `NotificationTapped` carries the title and body it shows. A payload with an `aps.alert` or `notification` dictionary never uses the displayed values; a field missing from that dictionary still comes from `Data["body"]` or `Data["title"]`. A `notification` dictionary is now also read when the payload has an `aps` dictionary without `alert`. Previously `Data` was `null` and `Body` and `Title` were empty, even for a local notification with a displayed title and body: the custom keys were dropped, an immediate tap threw a `NullReferenceException`, and a `NotificationReceived` subscriber couldn't mark such a notification `is_silent_in_foreground`.
 
+On iOS and Android, a kept `NotificationTapped` tap, such as the tap that cold-starts the app, is now raised at most once:
+
+- If the first subscriber throws while the kept tap is replayed to it, the tap is no longer kept. Subscribers added later don't receive it. Previously it stayed kept and was raised again to every subscriber, including the one that threw, each time another subscriber was added.
+- As before, the exception propagates out of `+=` and the throwing handler stays subscribed.
+
 ## Release notes
 - Version 4.0.1
   - Add iOS action identifier to notification body (PR #547)

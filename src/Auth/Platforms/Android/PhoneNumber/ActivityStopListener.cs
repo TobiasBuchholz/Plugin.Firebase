@@ -2,13 +2,14 @@ namespace Plugin.Firebase.Auth.Platforms.Android.PhoneNumber;
 
 /// <summary>
 /// Reports once when an activity stops, which is when the native SDK drops the phone auth callbacks bound to it.
+/// Doesn't keep the activity alive once it is unregistered.
 /// </summary>
 internal sealed class ActivityStopListener : Java.Lang.Object, Application.IActivityLifecycleCallbacks
 {
-    private readonly Activity _activity;
-    private readonly Action _onStopped;
+    private Activity? _activity;
+    private Action<Activity>? _onStopped;
 
-    public ActivityStopListener(Activity activity, Action onStopped)
+    public ActivityStopListener(Activity activity, Action<Activity> onStopped)
     {
         _activity = activity;
         _onStopped = onStopped;
@@ -17,19 +18,24 @@ internal sealed class ActivityStopListener : Java.Lang.Object, Application.IActi
     public void Register()
     {
         // Activity.RegisterActivityLifecycleCallbacks needs API 29
-        _activity.Application?.RegisterActivityLifecycleCallbacks(this);
+        _activity?.Application?.RegisterActivityLifecycleCallbacks(this);
     }
 
     public void Unregister()
     {
-        _activity.Application?.UnregisterActivityLifecycleCallbacks(this);
+        // the activity's stop and the end of the request can both get here, on different threads
+        var activity = Interlocked.Exchange(ref _activity, null);
+        _onStopped = null;
+        activity?.Application?.UnregisterActivityLifecycleCallbacks(this);
     }
 
     public void OnActivityStopped(Activity activity)
     {
-        if(activity.Equals(_activity)) {
+        var watched = _activity;
+        var onStopped = _onStopped;
+        if(watched is not null && activity.Equals(watched)) {
             Unregister();
-            _onStopped();
+            onStopped?.Invoke(watched);
         }
     }
 

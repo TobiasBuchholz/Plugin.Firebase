@@ -32,8 +32,9 @@ public sealed class PhoneNumberAuth
                 options.SetForceResendingToken(resendToken);
             }
 
-            // registered first, so a stop during the native call isn't missed
-            var stopListener = new ActivityStopListener(activity, () => request.OnHostStopped(activity));
+            // Registered first, so a stop during the native call isn't missed. No lambda in here may capture the activity:
+            // the callbacks and the continuation can outlive it.
+            var stopListener = new ActivityStopListener(activity, request.OnHostStopped);
             stopListener.Register();
             try {
                 PhoneAuthProvider.VerifyPhoneNumber(options.Build());
@@ -41,7 +42,11 @@ public sealed class PhoneNumberAuth
                 stopListener.Unregister();
                 throw;
             }
-            request.Task.ContinueWith(_ => stopListener.Unregister(), TaskScheduler.Default);
+            request.Task.ContinueWith(
+                static (_, listener) => ((ActivityStopListener) listener!).Unregister(),
+                stopListener,
+                TaskScheduler.Default
+            );
         });
     }
 

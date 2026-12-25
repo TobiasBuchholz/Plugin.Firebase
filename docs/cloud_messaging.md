@@ -150,6 +150,8 @@ You can find more specific instructions for android at the official [Firebase do
 
 With the default app configuration, use `GetTokenAsync()` to read the FCM registration token and `TokenChanged` to track updates. Store the current token on your app server and use the token target when sending messages to that app instance.
 
+On iOS, `GetTokenAsync()` awaits the native token fetch, which fails until the APNs device token is set and can need a network connection. A failure throws a `FirebaseException` with the native error as its `InnerException`. While the APNs token is not set, `GetTokenAsync()` returns the token the native SDK has cached, if there is one. See the [Firebase documentation](https://firebase.google.com/docs/cloud-messaging/ios/get-started).
+
 ### Firebase Installation ID registration (opt-in)
 
 To switch to FID-based registration, add the following to the `<application>` element in the app's Android manifest.

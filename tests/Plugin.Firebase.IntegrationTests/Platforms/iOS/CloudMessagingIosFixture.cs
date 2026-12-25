@@ -54,6 +54,7 @@ public sealed class CloudMessagingIosFixture
         Assert.Equal(installationId, args.InstallationId);
     }
 
+#if !FCM_INSTALLATION_ID_ENABLED
     [EmulatorBackendIosFact]
     public async Task surfaces_the_native_error_when_no_token_can_be_fetched()
     {
@@ -94,6 +95,7 @@ public sealed class CloudMessagingIosFixture
         using var values = Foundation.NSDictionary.FromObjectAndKey(token, new Foundation.NSString("defaultFCMToken"));
         tokenManager.SetValuesForKeysWithDictionary(values);
     }
+#endif
 
     [IosFact]
     public async Task completes_silent_foreground_notification_once_with_no_presentation_options()

@@ -237,6 +237,11 @@ If you publish for iOS with Native AOT (`PublishAot`), see [iOS NativeAOT (`Publ
 
 Apps can opt into Firebase Installation ID registration using the [FID setup](#firebase-installation-id-registration-opt-in). Projects implementing or mocking `IFirebaseCloudMessaging` need to add `RegisterAsync()`, `UnregisterAsync()`, `RegistrationReceived` and `UnregistrationReceived`.
 
+On iOS, `GetTokenAsync()` now awaits the native token fetch. Previously it only read the cached token and threw when there was none. See [Registration tokens](#registration-tokens-default) for how it behaves before the APNs token is set.
+
+- Once the APNs token is set, a cached token that is no longer fresh, for example after an app update or a week after it was fetched, is fetched again. This needs a network connection, so the call can fail offline where it previously returned the cached token.
+- Failures now fault the returned task instead of being thrown by the call itself, so await the task inside your `try` block.
+
 On Android, Cloud Messaging now references `Xamarin.Firebase.Messaging` 125.1.0, and Core references `Xamarin.Firebase.Common` 122.1.0. These raise the transitive AndroidX and Kotlin versions for every package that depends on Core, not only Cloud Messaging. Apps that reference AndroidX packages such as Activity, Fragment, Collection or Lifecycle directly may get NU1605 package downgrade errors until they raise those versions to at least the ones NuGet resolves transitively.
 
 On iOS, the `willPresentNotification` and `didReceiveNotificationResponse` delegates now call their completion handler exactly once on every path, as Apple requires:

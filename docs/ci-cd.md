@@ -23,7 +23,10 @@ lightweight by building `net10.0` only, and optionally adding Android/iOS builds
 ```
 - uses: actions/setup-dotnet@v5
   with:
-    dotnet-version: '10.x'
+    # global.json selects the .NET 11 SDK; the net10.0 unit tests run on the .NET 10 runtime.
+    dotnet-version: |
+      10.x
+      11.x
 - run: dotnet restore tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj
 - run: dotnet restore src/Auth/Auth.csproj -p:TargetFrameworks=net10.0
 - run: dotnet build src/Auth/Auth.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0 --no-restore
@@ -31,8 +34,26 @@ lightweight by building `net10.0` only, and optionally adding Android/iOS builds
 ```
 
 ## Publishing
-Use `docs/packaging-github-packages.md` for packaging and push steps.
+There is no publish workflow in this repository. To pack the component packages locally, see
+[Publishing a local debug pack](BUILDING.md#publishing-a-local-debug-pack--local).
+
+## Dependency updates
+Dependabot is configured in `.github/dependabot.yml`:
+
+- **GitHub Actions**: one grouped pull request per month.
+- **npm** (`tests/cloud-functions/functions`, `sample/playground-functions/functions`): grouped
+  security updates only. These folders back the emulator tests and the sample app and are not
+  part of any published package. Upgrade `firebase-admin` / `firebase-functions` majors by hand.
+- **NuGet**: unit test tooling only (`tests/Plugin.Firebase.UnitTests`). The native Firebase
+  bindings referenced from `src/` are bumped manually because they track the public API surface.
+
+To clear npm advisories locally without changing `package.json`:
+```
+npm audit fix --package-lock-only --legacy-peer-deps
+```
+Then run `npm ci --legacy-peer-deps` and `npm run build` in the same folder before committing.
 
 ## Repository workflows
 - CI (build + unit tests): `.github/workflows/ci.yml`
-- Publish to GitHub Packages (manual): `.github/workflows/publish-github-packages.yml`
+- Emulator integration tests (pull requests and manual): `.github/workflows/integration-emulators.yml`
+- Sample app builds (manual): `.github/workflows/sample-android.yml`, `.github/workflows/sample-ios.yml`

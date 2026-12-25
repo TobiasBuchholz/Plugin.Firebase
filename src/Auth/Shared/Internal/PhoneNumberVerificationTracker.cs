@@ -128,6 +128,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         private ITimer? _timeoutTimer;
         private long _lastNativeCall;
+        private int _nativeCalls;
         private bool _codeSent;
         private bool _ended;
 
@@ -234,9 +235,11 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                 Host = host;
                 // an attach happens inside the native call, so by the end of this window the attached session's has ended too
                 _lastNativeCall = _owner._timeProvider.GetTimestamp();
+                // disposing the previous timer doesn't stop a callback that is already running
+                var nativeCall = ++_nativeCalls;
                 var timer = _owner._timeProvider.CreateTimer(
-                    static request => ((Request) request!).OnTimeout(),
-                    this,
+                    _ => OnTimeout(nativeCall),
+                    null,
                     _owner._timeout,
                     Timeout.InfiniteTimeSpan
                 );
@@ -259,13 +262,18 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             }
         }
 
-        private void OnTimeout()
+        private void OnTimeout(int nativeCall)
         {
             // no clock comparison: the timer firing is the deadline
             var exception = new TimeoutException(
                 $"Phone number verification reported no sent code, completion or failure within {_owner._timeout.TotalSeconds:0} seconds. The native SDK may have dropped its callbacks, for example because the app went to the background before the code was sent. Call VerifyPhoneNumberAsync again."
             );
-            Finish(x => x.TrySetException(exception));
+            lock(_owner._gate) {
+                // finishes under the lock, so a retry can't restart the timeout between the check and the completion
+                if(nativeCall == _nativeCalls) {
+                    Finish(x => x.TrySetException(exception));
+                }
+            }
         }
     }
 }

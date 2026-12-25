@@ -240,6 +240,25 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
+    public void timeout_callback_already_running_during_retry_does_not_end_it()
+    {
+        var timers = new ManualTimeProvider();
+        var sut = new Tracker(timers, VerificationTimeout);
+        var first = sut.Start(PhoneNumberA, _host, (_, _) => { });
+        var second = sut.Start(PhoneNumberA, new object(), (_, _) => { });
+        Assert.Equal(2, timers.Created.Count);
+
+        timers.Created[0].Fire();
+
+        Assert.False(first.IsCompleted);
+        Assert.False(second.IsCompleted);
+        Assert.False(timers.Created[1].IsDisposed);
+        timers.Created[1].Fire();
+        AssertFaultedWith<TimeoutException>(first);
+        AssertFaultedWith<TimeoutException>(second);
+    }
+
+    [Fact]
     public void synchronous_native_failure_of_retry_keeps_pending_request_and_allows_another_retry()
     {
         var (task, request) = Verify(PhoneNumberA);
@@ -570,6 +589,46 @@ public class PhoneNumberVerificationTrackerTests
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             return _timers.CreateTimer(callback, state, dueTime, period);
+        }
+    }
+
+    /// <summary>
+    /// Timers that only fire on request, also after they were disposed, like a system timer whose callback was already
+    /// running.
+    /// </summary>
+    private sealed class ManualTimeProvider : TimeProvider
+    {
+        public List<ManualTimer> Created { get; } = new();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new ManualTimer(() => callback(state));
+            Created.Add(timer);
+            return timer;
+        }
+    }
+
+    private sealed class ManualTimer : ITimer
+    {
+        private readonly Action _callback;
+
+        public ManualTimer(Action callback)
+        {
+            _callback = callback;
+        }
+
+        public bool IsDisposed { get; private set; }
+
+        public void Fire() => _callback();
+
+        public bool Change(TimeSpan dueTime, TimeSpan period) => !IsDisposed;
+
+        public void Dispose() => IsDisposed = true;
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
         }
     }
 

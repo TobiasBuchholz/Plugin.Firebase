@@ -4,7 +4,8 @@ namespace Plugin.Firebase.Crashlytics;
 
 internal static class StackTraceParser
 {
-    private static readonly Regex Regex = new(@"^\s*at (?<className>.+)\.(?<methodName>.+\(.*\))( in (?<fileName>.+):line (?<lineNumber>\d+))?\s*$",
+    // Native AOT appends the native offset within the method to each frame, e.g. "at Ns.Type.Method(String) + 0x68".
+    private static readonly Regex Regex = new(@"^\s*at (?<className>.+)\.(?<methodName>.+\(.*\))( \+ 0x[0-9a-fA-F]+)?( in (?<fileName>.+):line (?<lineNumber>\d+))?\s*$",
         RegexOptions.Multiline | RegexOptions.ExplicitCapture);
 
     public static IEnumerable<StackFrame> Parse(Exception exception)

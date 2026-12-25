@@ -79,6 +79,49 @@ public sealed class CloudMessagingIosFixture
         Assert.Equal(installationId, args.InstallationId);
     }
 
+#if !FCM_INSTALLATION_ID_ENABLED
+    [EmulatorBackendIosFact]
+    public async Task surfaces_the_native_error_when_no_token_can_be_fetched()
+    {
+        // the emulator harness never registers for remote notifications, so the native fetch fails without a backend
+        Assert.Null(Messaging.SharedInstance.ApnsToken);
+
+        var exception = await Assert.ThrowsAsync<Plugin.Firebase.Core.Exceptions.FirebaseException>(
+            () => Sut.GetTokenAsync().WaitForTestAsync(IntegrationTestTimeouts.ShortCallback, "iOS FCM token fetch"));
+
+        var nativeException = Assert.IsType<Foundation.NSErrorException>(exception.InnerException);
+        Assert.Equal("com.google.fcm", nativeException.Error.Domain);
+    }
+
+    [EmulatorBackendIosFact]
+    public async Task returns_the_cached_token_before_the_apns_token_arrives()
+    {
+        const string cachedToken = "synthetic-cached-token";
+        Assert.Null(Messaging.SharedInstance.ApnsToken);
+        Assert.Null(Messaging.SharedInstance.FcmToken);
+
+        SetCachedNativeToken(new Foundation.NSString(cachedToken));
+        try {
+            var token = await Sut.GetTokenAsync().WaitForTestAsync(
+                IntegrationTestTimeouts.ShortCallback,
+                "cached iOS FCM token");
+            Assert.Equal(cachedToken, token);
+        }
+        finally {
+            SetCachedNativeToken(Foundation.NSNull.Null);
+        }
+        Assert.Null(Messaging.SharedInstance.FcmToken);
+    }
+
+    // Only a real backend issues tokens, so this sets the token that the native SDK keeps in memory. NSNull clears it.
+    private static void SetCachedNativeToken(Foundation.NSObject token)
+    {
+        var tokenManager = Messaging.SharedInstance.ValueForKey(new Foundation.NSString("tokenManager"));
+        using var values = Foundation.NSDictionary.FromObjectAndKey(token, new Foundation.NSString("defaultFCMToken"));
+        tokenManager.SetValuesForKeysWithDictionary(values);
+    }
+#endif
+
     [IosFact]
     public async Task completes_silent_foreground_notification_once_with_no_presentation_options()
     {

@@ -23,11 +23,17 @@ internal sealed class TransferCompletionListener : Object, IOnCompleteListener
 
     public void OnComplete(NativeTask task)
     {
+        if(!task.IsComplete) {
+            // The transfer was resumed before this callback ran. The listener is notified again when it finishes. The
+            // exception doesn't show this, because a task keeps the first failure that was read from it.
+            return;
+        }
+
         // Don't read task.Result: it rethrows the first failure when a resumed transfer succeeds.
         var isSuccessful = task.IsSuccessful;
         var exception = isSuccessful ? null : task.Exception;
         if(!isSuccessful && exception == null) {
-            // The transfer was resumed before this callback ran. The listener is notified again when it finishes.
+            // The transfer was resumed on another thread since the check above.
             return;
         }
 

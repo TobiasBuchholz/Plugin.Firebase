@@ -60,6 +60,38 @@ public sealed partial class StorageFixture
         }
     }
 
+
+    [AndroidFact]
+    public async Task awaits_resumed_download_until_it_finishes_after_an_awaited_failure()
+    {
+        var transferTask = DownloadMissingObject();
+        // the native task keeps this failure, so it can't tell a resumed transfer from a failed one
+        await AssertObjectNotFoundAsync(transferTask.AwaitAsync(), "missing storage download failure");
+        var failures = 0;
+        var secondAwait = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // The download has already failed, so the observer is notified right away. It awaits and resumes in one callback,
+        // so the download is running again when the await is first notified. The second failure is the resumed download's.
+        Action<IStorageTaskSnapshot> observer = _ => {
+            if(Interlocked.Increment(ref failures) == 1) {
+                var transfer = transferTask.AwaitAsync();
+                transferTask.Resume();
+                secondAwait.SetResult(transfer);
+            }
+        };
+        transferTask.AddObserver(StorageTaskStatus.Failure, observer);
+
+        try {
+            var transfer = await secondAwait.Task.WaitForTestAsync(
+                IntegrationTestTimeouts.Callback,
+                "storage download failure notification");
+            await AssertObjectNotFoundAsync(transfer, "resumed storage download");
+            Assert.Equal(2, Volatile.Read(ref failures));
+        }
+        finally {
+            transferTask.RemoveObserver(observer);
+        }
+    }
+
     private static IStorageTransferTask DownloadMissingObject()
     {
         return MissingObjectReference().DownloadFile(

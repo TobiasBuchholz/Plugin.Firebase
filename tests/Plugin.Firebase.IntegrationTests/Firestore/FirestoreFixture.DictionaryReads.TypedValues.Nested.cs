@@ -60,4 +60,55 @@ public sealed partial class FirestoreFixture
         Assert.Equal(1L, longMaps["outer"]["one"]);
         Assert.Equal(2L, longMaps["outer"]["two"]);
     }
+
+    [Fact]
+    public async Task reads_maps_into_struct_model_properties()
+    {
+        var sut = CrossFirebaseFirestore.Current;
+        var document = GetTestingDocument(sut, "typed-nested-struct-models");
+        await document.SetDataAsync(new Dictionary<object, object?> {
+            { "home", new Dictionary<object, object?> { { NestedAddress.CityField, "Lisbon" } } },
+            { "work", new Dictionary<object, object?> { { NestedAddress.CityField, "Porto" } } }
+        });
+
+        var data = (await document.GetDocumentSnapshotAsync<StructModelsDocument>()).Data!;
+
+        // a nullable struct property is filled like the struct itself, instead of being left null
+        Assert.Equal("Lisbon", data.Home?.City);
+        Assert.Equal("Porto", data.Work.City);
+    }
+
+    [Fact]
+    public async Task reads_no_value_when_a_document_is_read_as_a_nullable_number()
+    {
+        var sut = CrossFirebaseFirestore.Current;
+        var document = GetTestingDocument(sut, "typed-nullable-number-root");
+        await document.SetDataAsync(new Dictionary<object, object?> {
+            { "count", 7L }
+        });
+
+        var snapshot = await document.GetDocumentSnapshotAsync<int?>();
+
+        // A document isn't a number. Until whole-document targets are validated (#784), Android fails to create
+        // the target and iOS reads null. Neither may make up a value such as 0.
+        int? data = null;
+        var error = Record.Exception(() => data = snapshot.Data);
+        Assert.Null(data);
+        Assert.True(error is null or InvalidOperationException, $"Unexpected error: {error}");
+    }
+
+    [Fact]
+    public async Task reads_a_map_into_a_model_property_that_can_be_enumerated()
+    {
+        var sut = CrossFirebaseFirestore.Current;
+        var document = GetTestingDocument(sut, "typed-nested-enumerable-model");
+        await document.SetDataAsync(new Dictionary<object, object?> {
+            { "team", new Dictionary<object, object?> { { "name", "blue" } } }
+        });
+
+        var data = (await document.GetDocumentSnapshotAsync<EnumerableModelDocument>()).Data!;
+
+        // a model that implements IEnumerable is read from its map, not treated as a collection
+        Assert.Equal("blue", data.Team?.Name);
+    }
 }

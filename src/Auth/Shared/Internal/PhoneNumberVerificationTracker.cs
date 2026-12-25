@@ -17,6 +17,12 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     /// </summary>
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// How long Android's native SDK attaches a repeat call for a number to its existing session instead of starting a
+    /// new verification. Each attach restarts this time.
+    /// </summary>
+    public static readonly TimeSpan NativeSessionReuseWindow = TimeSpan.FromSeconds(120);
+
     private readonly object _gate = new();
     private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _timeout;
@@ -40,10 +46,15 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     /// </summary>
     /// <remarks>
     /// The native SDK drops callbacks when their <paramref name="host"/> (the activity on Android) stops. A repeat call
-    /// for a pending request therefore only skips the native call while the request's host is the same and hasn't
-    /// stopped. Otherwise it runs <paramref name="startNativeVerification"/> again for the same request and restarts its
-    /// timeout. The earlier callbacks stay valid too: if the host stopped during app verification, the native SDK can
-    /// still report to them and ignore the repeated call.
+    /// for a pending request therefore only skips the native call while the request's host is the same, hasn't stopped,
+    /// and the last native call is more recent than <see cref="NativeSessionReuseWindow"/>. Otherwise it runs
+    /// <paramref name="startNativeVerification"/> again for the same request and restarts its timeout. The earlier
+    /// callbacks stay valid too: if the host stopped during app verification, the native SDK can still report to them
+    /// and ignore the repeated call.
+    /// <para>
+    /// The time limit is needed because a retry can attach to a native session that already reported its result while the
+    /// host was stopped. That session never reports again, and only a call after the window replaces it.
+    /// </para>
     /// <para>
     /// <paramref name="startNativeVerification"/> receives the request its callbacks report to, and the resend token from
     /// the last code sent to this number, if any. It runs under the tracker's lock: if it throws, the previous request
@@ -55,7 +66,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         lock(_gate) {
             _resendTokens.TryGetValue(phoneNumber, out var resendToken);
             if(_latest is { IsPending: true } pending && pending.PhoneNumber == phoneNumber) {
-                if(!ReferenceEquals(pending.Host, host)) {
+                if(!pending.CanStillReportTo(host)) {
                     startNativeVerification(pending, resendToken);
                     pending.OnStarted(host);
                 }
@@ -116,6 +127,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         private readonly TaskCompletionSource _completion =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         private ITimer? _timeoutTimer;
+        private long _lastNativeCall;
         private bool _codeSent;
         private bool _ended;
 
@@ -210,10 +222,18 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             }
         }
 
+        internal bool CanStillReportTo(object host)
+        {
+            return ReferenceEquals(Host, host)
+                && _owner._timeProvider.GetElapsedTime(_lastNativeCall) < NativeSessionReuseWindow;
+        }
+
         internal void OnStarted(object host)
         {
             if(IsPending) {
                 Host = host;
+                // an attach happens inside the native call, so by the end of this window the attached session's has ended too
+                _lastNativeCall = _owner._timeProvider.GetTimestamp();
                 var timer = _owner._timeProvider.CreateTimer(
                     static request => ((Request) request!).OnTimeout(),
                     this,

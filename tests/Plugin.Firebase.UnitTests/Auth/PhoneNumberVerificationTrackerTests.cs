@@ -173,6 +173,44 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
+    public void retry_attached_to_finished_native_session_can_be_retried_once_reuse_window_has_passed()
+    {
+        var (first, request) = Verify(PhoneNumberA);
+        request.OnHostStopped(_host);
+        _time.Advance(TimeSpan.FromSeconds(100));
+        // native attaches this call to a session that already reported while the host was stopped, so it stays silent
+        var (second, _) = Verify(PhoneNumberA);
+
+        _time.Advance(Tracker.NativeSessionReuseWindow - TimeSpan.FromTicks(1));
+        _ = _sut.Start(PhoneNumberA, _host, (_, _) => throw new InvalidOperationException("not expected"));
+        _time.Advance(TimeSpan.FromTicks(1));
+        var (third, retry) = Verify(PhoneNumberA);
+
+        Assert.Equal(3, _resendTokensPassed.Count);
+        Assert.False(first.IsCompleted);
+        retry.OnCodeSent("vid-a", "token-a");
+        Assert.True(first.IsCompletedSuccessfully);
+        Assert.True(second.IsCompletedSuccessfully);
+        Assert.True(third.IsCompletedSuccessfully);
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void every_native_call_restarts_reuse_window()
+    {
+        Verify(PhoneNumberA);
+        _time.Advance(Tracker.NativeSessionReuseWindow);
+        Verify(PhoneNumberA);
+
+        _time.Advance(Tracker.NativeSessionReuseWindow - TimeSpan.FromTicks(1));
+        _ = _sut.Start(PhoneNumberA, _host, (_, _) => throw new InvalidOperationException("not expected"));
+        _time.Advance(TimeSpan.FromTicks(1));
+        Verify(PhoneNumberA);
+
+        Assert.Equal(3, _resendTokensPassed.Count);
+    }
+
+    [Fact]
     public void retry_after_host_stopped_passes_resend_token()
     {
         var (_, first) = Verify(PhoneNumberA);

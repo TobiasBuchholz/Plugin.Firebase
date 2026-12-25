@@ -255,6 +255,7 @@ On iOS and Android, a kept `NotificationTapped` tap, such as the tap that cold-s
 
 - If the first subscriber throws while the kept tap is replayed to it, the tap is no longer kept. Subscribers added later don't receive it. Previously it stayed kept and was raised again to every subscriber, including the one that threw, each time another subscriber was added.
 - As before, the exception propagates out of `+=` and the throwing handler stays subscribed.
+- A tap that arrives on one thread while the first subscriber is being added on another is now raised to that subscriber. Previously it could stay kept, so an app that subscribes once at startup never received it (#787).
 
 ## Release notes
 - Version 4.0.1

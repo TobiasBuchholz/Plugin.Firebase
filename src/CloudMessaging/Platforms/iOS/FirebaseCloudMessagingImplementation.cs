@@ -297,9 +297,15 @@ public sealed class FirebaseCloudMessagingImplementation
     /// <inheritdoc/>
     public async Task<string> GetTokenAsync()
     {
+        var messaging = Messaging.SharedInstance;
+        if(messaging.ApnsToken == null && messaging.FcmToken is { Length: > 0 } cachedToken) {
+            // the native fetch fails until the APNs token arrives, even when a token is cached
+            return cachedToken;
+        }
+
         string token;
         try {
-            token = await Messaging.SharedInstance.FetchTokenAsync();
+            token = await messaging.FetchTokenAsync();
         } catch(NSErrorException e) {
             throw new FirebaseException("Couldn't retrieve FCM token", e);
         }

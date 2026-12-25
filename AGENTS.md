@@ -40,6 +40,6 @@ Do **not** include private app details, proprietary business context, or secrets
 - Run `scripts/check-integration-coverage.rb` after adding, renaming, moving, or splitting fixtures.
 
 ## Packaging & CI
-- Packaging guidelines: `docs/packaging-github-packages.md`
+- Local packaging: `docs/BUILDING.md`
 - CI guidance: `docs/ci-cd.md`
-- Workflows: `.github/workflows/ci.yml`, `.github/workflows/publish-github-packages.yml`
+- Workflows: `.github/workflows/ci.yml`, `.github/workflows/integration-emulators.yml`

@@ -168,6 +168,22 @@ public static class DictionaryExtensions
     }
 
     /// <summary>
+    /// Converts a dictionary to the keys and values of a native update call. Unlike a set, an update accepts
+    /// <see cref="FieldPath"/> keys next to dot-separated string keys.
+    /// </summary>
+    /// <param name="this">The dictionary to convert.</param>
+    /// <returns>A dictionary with field paths and values converted to their native types.</returns>
+    internal static Dictionary<object, object> ToNSObjectUpdateDictionary(
+        this Dictionary<object, object?> @this
+    )
+    {
+        return @this.ToDictionary(
+            x => x.Key is FieldPath fieldPath ? fieldPath.ToNative() : x.Key,
+            x => (object) x.Value.ToNSObject()
+        );
+    }
+
+    /// <summary>
     /// Converts a collection of key-value tuples to a dictionary with NSObject values.
     /// </summary>
     /// <param name="this">The collection of tuples to convert.</param>

@@ -83,7 +83,7 @@ public sealed class WriteBatchWrapper : IWriteBatch
     /// <inheritdoc/>
     public IWriteBatch UpdateData(IDocumentReference document, Dictionary<object, object?> data)
     {
-        return _wrapped.UpdateData(data.ToNSObjectDictionary(), document.ToNative()).ToAbstract();
+        return _wrapped.UpdateData(data.ToNSObjectUpdateDictionary(), document.ToNative()).ToAbstract();
     }
 
     /// <inheritdoc/>

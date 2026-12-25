@@ -1,6 +1,7 @@
 using Firebase.CloudMessaging;
 using Plugin.Firebase.CloudMessaging;
 using Plugin.Firebase.CloudMessaging.EventArgs;
+using Plugin.Firebase.Core.Exceptions;
 using UserNotifications;
 
 namespace Plugin.Firebase.IntegrationTests.CloudMessaging;
@@ -52,6 +53,19 @@ public sealed class CloudMessagingIosFixture
 
         var args = await unregistration.WaitAsync(IntegrationTestTimeouts.ShortCallback, "iOS FCM unregistration callback");
         Assert.Equal(installationId, args.InstallationId);
+    }
+
+    [EmulatorBackendIosFact]
+    public async Task surfaces_the_native_error_when_no_token_can_be_fetched()
+    {
+        // the emulator harness never registers for remote notifications, so the native fetch fails without a backend
+        Assert.Null(Messaging.SharedInstance.ApnsToken);
+
+        var exception = await Assert.ThrowsAsync<FirebaseException>(
+            () => Sut.GetTokenAsync().WaitForTestAsync(IntegrationTestTimeouts.ShortCallback, "iOS FCM token fetch"));
+
+        var nativeException = Assert.IsType<NSErrorException>(exception.InnerException);
+        Assert.Equal("com.google.fcm", nativeException.Error.Domain);
     }
 
     [IosFact]

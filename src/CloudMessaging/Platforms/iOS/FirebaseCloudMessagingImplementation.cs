@@ -295,12 +295,17 @@ public sealed class FirebaseCloudMessagingImplementation
     }
 
     /// <inheritdoc/>
-    public Task<string> GetTokenAsync()
+    public async Task<string> GetTokenAsync()
     {
-        var token = Messaging.SharedInstance.FcmToken;
+        string token;
+        try {
+            token = await Messaging.SharedInstance.FetchTokenAsync();
+        } catch(NSErrorException e) {
+            throw new FirebaseException("Couldn't retrieve FCM token", e);
+        }
         return string.IsNullOrEmpty(token)
             ? throw new FirebaseException("Couldn't retrieve FCM token")
-            : Task.FromResult(token);
+            : token;
     }
 
     /// <inheritdoc/>

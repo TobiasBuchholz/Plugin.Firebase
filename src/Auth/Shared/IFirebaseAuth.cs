@@ -18,16 +18,22 @@ public partial interface IFirebaseAuth : IDisposable
     /// <para>
     /// Android: a repeat call for a phone number that already received a code passes the native resend token, so
     /// Firebase starts a new verification and sends a new code, as a "Resend" button expects. Until the new code is
-    /// sent, sign-in keeps using the previous code. A call for the same number while the previous call is still pending
-    /// returns that call's task. A call for a different number cancels the task of an earlier call that is still
-    /// pending, and sign-in then uses only the new number's verification.
+    /// sent, sign-in keeps using the previous code. A call for a different number cancels the task of an earlier call
+    /// that is still pending, and sign-in then uses only the new number's verification.
+    /// </para>
+    /// <para>
+    /// Android: a call for the same number while the previous call is still pending shares that call's result. A
+    /// double tap calls the native SDK only once. The plugin calls it again, and restarts the timeout for all pending
+    /// callers, if the current activity is a different one, if the activity has stopped since the last native call, or
+    /// if that call was at least 120 seconds ago.
     /// </para>
     /// <para>
     /// Android: before it sends the code, the native SDK runs app verification, which can show a reCAPTCHA challenge.
     /// The native SDK can drop the callbacks if the activity stops before the code is sent, for example when the user
     /// switches to another app. If the native SDK reports no sent code, completion or failure within five minutes of the
-    /// call, the task faults with <see cref="TimeoutException"/>; call this method again. Apply a shorter timeout of
-    /// your own if your UI needs one.
+    /// last native call, the task faults with <see cref="TimeoutException"/>; call this method again. A retry can
+    /// therefore keep an earlier call waiting for more than five minutes in total. Apply a shorter timeout of your own
+    /// if your UI needs one.
     /// </para>
     /// <para>
     /// Android: the task also completes if Firebase verifies the number without sending a code. In firebase-auth 23.x

@@ -81,6 +81,18 @@ On Android, a null or empty `filePath` passed to `PutFile` now throws `ArgumentE
 
 On Android, `GetStreamAsync(maxSize)` now returns a readable stream and enforces `maxSize`. The object is downloaded into memory, as on iOS, and the task fails when it is larger than `maxSize`. Previously the returned stream was already closed and `maxSize` was ignored. The public Android-only `StreamProcessor` class that caused this is removed; it has no replacement.
 
+On Android, `DownloadFile(destinationPath)` now treats `destinationPath` as a file system path, as `PutFile` and iOS do, and writes to exactly that path. Previously it was parsed as a URI, so `%20` was decoded, the name was cut at `#` or `?`, and names with a `:` or a bare `%` could fail. If you percent-encoded the path to work around this, pass the raw path instead; an encoded path now creates a file with that literal name:
+
+```c#
+// Before: saved as "report 1.pdf" on Android. Now saved as "report%201.pdf".
+reference.DownloadFile(Path.Combine(directory, "report%201.pdf"));
+
+// After: saved as "report 1.pdf" on both platforms.
+reference.DownloadFile(Path.Combine(directory, "report 1.pdf"));
+```
+
+Android still parses strings that start with `file:/` as URIs and decodes their percent escapes. iOS doesn't, so pass a plain path in shared code.
+
 Failures that the native Storage SDKs report now surface as `CrossPlatformFirebaseStorageException` on both platforms (see [Error handling](#error-handling)). These are breaking changes; update `catch` blocks and failure observers before upgrading:
 
 - On Android, tasks returned by `IStorageReference` methods and `IStorageTransferTask.AwaitAsync()` previously faulted with the native `Firebase.Storage.StorageException`. A `catch` for `Firebase.Storage.StorageException`, or for its native base types `Firebase.FirebaseException` and `Java.Lang.Exception`, no longer matches; catch `CrossPlatformFirebaseStorageException` and read `NativeErrorCode` and `NativeHttpResultCode`, or the native exception from `InnerException`. A `catch (FirebaseException)` for `Plugin.Firebase.Core.Exceptions.FirebaseException` didn't match these failures before and now does.

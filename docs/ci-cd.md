@@ -23,7 +23,10 @@ lightweight by building `net10.0` only, and optionally adding Android/iOS builds
 ```
 - uses: actions/setup-dotnet@v5
   with:
-    dotnet-version: '10.x'
+    # global.json selects the .NET 11 SDK; the net10.0 unit tests run on the .NET 10 runtime.
+    dotnet-version: |
+      10.x
+      11.x
 - run: dotnet restore tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj
 - run: dotnet restore src/Auth/Auth.csproj -p:TargetFrameworks=net10.0
 - run: dotnet build src/Auth/Auth.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0 --no-restore

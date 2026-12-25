@@ -17,7 +17,8 @@ emulators="${FIREBASE_EMULATORS:-auth,firestore,functions,storage}"
 cloud_functions_dir="${repo_root}/tests/cloud-functions"
 integration_project="${repo_root}/tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTests.csproj"
 
-export FUNCTIONS_DISCOVERY_TIMEOUT="${FUNCTIONS_DISCOVERY_TIMEOUT:-30}"
+# Cold Functions discovery on macOS CI can take more than 30 seconds.
+export FUNCTIONS_DISCOVERY_TIMEOUT="${FUNCTIONS_DISCOVERY_TIMEOUT:-120}"
 
 quote() {
   printf '%q' "$1"
@@ -29,8 +30,8 @@ run_android() {
   local command
   command="node scripts/seed-auth-emulator.js && "
   command+="dotnet test $(quote "${integration_project}") "
-  command+="-c Debug -f net10.0-android "
-  command+="-p:TargetFrameworks=net10.0-android "
+  command+="-c Debug -f net11.0-android "
+  command+="-p:TargetFrameworks=net11.0-android "
   command+="--logger trx "
   command+="--results-directory $(quote "${output_dir}") "
   command+="-p:DeviceRunnersConnectionTimeout=600 "
@@ -54,8 +55,8 @@ run_ios() {
   local command
   command="node scripts/seed-auth-emulator.js && "
   command+="dotnet test $(quote "${integration_project}") "
-  command+="-c Debug -f net10.0-ios "
-  command+="-p:TargetFrameworks=net10.0-ios "
+  command+="-c Debug -f net11.0-ios "
+  command+="-p:TargetFrameworks=net11.0-ios "
   command+="--logger trx "
   command+="--results-directory $(quote "${output_dir}") "
   command+="-p:RuntimeIdentifier=iossimulator-arm64 "

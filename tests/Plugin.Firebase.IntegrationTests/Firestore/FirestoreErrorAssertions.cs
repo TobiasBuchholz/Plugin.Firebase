@@ -9,6 +9,11 @@ internal static class FirestoreErrorAssertions
         return NativeFailure(exception, androidCode: "INVALID_ARGUMENT", iosCode: "InvalidArgument");
     }
 
+    public static CrossPlatformFirebaseFirestoreException PermissionDeniedFailure(Exception? exception)
+    {
+        return NativeFailure(exception, androidCode: "PERMISSION_DENIED", iosCode: "PermissionDenied");
+    }
+
     public static CrossPlatformFirebaseFirestoreException UnavailableFailure(Exception? exception)
     {
         return NativeFailure(exception, androidCode: "UNAVAILABLE", iosCode: "Unavailable");

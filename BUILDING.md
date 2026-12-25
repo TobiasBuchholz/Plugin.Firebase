@@ -54,7 +54,7 @@ Start the emulator suite from `tests/cloud-functions`:
 
 ```
 cd tests/cloud-functions/functions
-npm install --legacy-peer-deps
+npm install
 npm run build
 cd ..
 firebase emulators:start --only auth,firestore,functions,storage

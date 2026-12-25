@@ -159,7 +159,7 @@ Install and build the local Functions project once:
 
 ```sh
 cd tests/cloud-functions/functions
-npm install --legacy-peer-deps
+npm install
 npm run build
 ```
 
@@ -277,7 +277,7 @@ Then install dependencies and deploy:
 
 ```sh
 cd tests/cloud-functions/functions
-npm install --legacy-peer-deps
+npm install
 cd ..
 firebase deploy --only functions
 ```

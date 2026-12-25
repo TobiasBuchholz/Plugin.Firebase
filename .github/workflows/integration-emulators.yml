@@ -47,7 +47,7 @@ jobs:
 
       - name: Build Cloud Functions
         run: |
-          npm ci --prefix tests/cloud-functions/functions --legacy-peer-deps
+          npm ci --prefix tests/cloud-functions/functions
           npm --prefix tests/cloud-functions/functions run build
 
       - name: Enable KVM
@@ -131,7 +131,7 @@ jobs:
 
       - name: Build Cloud Functions
         run: |
-          npm ci --prefix tests/cloud-functions/functions --legacy-peer-deps
+          npm ci --prefix tests/cloud-functions/functions
           npm --prefix tests/cloud-functions/functions run build
 
       - name: Boot iOS simulator

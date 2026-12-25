@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFrameworks>net10.0;net10.0-android;net10.0-ios</TargetFrameworks>
+        <TargetFrameworks>net10.0;net10.0-android;net10.0-ios;net11.0;net11.0-android;net11.0-ios</TargetFrameworks>
         <SingleProject>true</SingleProject>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
@@ -80,7 +80,7 @@
 
     <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
       <PackageReference Include="GoogleGson" Version="2.11.0.3" />
-      <PackageReference Include="Xamarin.Firebase.Common" Version="121.0.0.6" />
+      <PackageReference Include="Xamarin.Firebase.Common" Version="122.1.0" />
     </ItemGroup>
 
 </Project>

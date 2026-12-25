@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFrameworks>net10.0;net10.0-android;net10.0-ios</TargetFrameworks>
+        <TargetFrameworks>net10.0;net10.0-android;net10.0-ios;net11.0;net11.0-android;net11.0-ios</TargetFrameworks>
         <SingleProject>true</SingleProject>
         <ImplicitUsings>enable</ImplicitUsings>
 
@@ -42,7 +42,7 @@
         <!--Version of C# to use -->
         <LangVersion>default</LangVersion>
         <XamarinFirebaseCrashlyticsVersion Condition="'$(XamarinFirebaseCrashlyticsVersion)' == ''">119.0.0</XamarinFirebaseCrashlyticsVersion>
-        <XamarinAndroidXDataStoreVersion Condition="'$(XamarinAndroidXDataStoreVersion)' == ''">1.1.1.8</XamarinAndroidXDataStoreVersion>
+        <XamarinAndroidXDataStoreVersion Condition="'$(XamarinAndroidXDataStoreVersion)' == ''">1.2.1</XamarinAndroidXDataStoreVersion>
     </PropertyGroup>
     
     <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">

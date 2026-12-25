@@ -1,9 +1,10 @@
 # Building Plugin.Firebase
 
 ## Prerequisites
-- .NET SDK version matching `global.json`
-- Android workload (for `net10.0-android`)
-- iOS workload + Xcode (for `net10.0-ios`, macOS only)
+- .NET 11 SDK version matching `global.json` (the packages target both `net10.0` and `net11.0`; the sample and integration test app target `net11.0`)
+- .NET 10 runtime (for the `net10.0` unit tests; the .NET 11 SDK does not include it)
+- Android workload (for `net10.0-android` and `net11.0-android`)
+- iOS workload + Xcode (for `net10.0-ios` and `net11.0-ios`, macOS only)
 
 Restore the pinned workloads (if needed):
 ```
@@ -96,8 +97,8 @@ Run the iOS suite on a specific simulator:
 ```
 dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTests.csproj \
   -c Debug \
-  -f net10.0-ios \
-  -p:TargetFrameworks=net10.0-ios \
+  -f net11.0-ios \
+  -p:TargetFrameworks=net11.0-ios \
   -p:RuntimeIdentifier=iossimulator-arm64 \
   -p:EnableCodeSigning=false \
   -p:DeviceRunnersDevice=<simulator-udid> \
@@ -109,8 +110,8 @@ Run the Android suite on the only connected emulator or device:
 ```
 dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTests.csproj \
   -c Debug \
-  -f net10.0-android \
-  -p:TargetFrameworks=net10.0-android \
+  -f net11.0-android \
+  -p:TargetFrameworks=net11.0-android \
   --logger trx \
   --results-directory artifacts/test-results/android
 ```
@@ -146,7 +147,7 @@ Harness notes:
 - Each test writes `[TEST START]` and `[TEST END]` breadcrumbs to the runner output. If a run appears hung, inspect `tcp-test-events.jsonl`, `ios-device-log.txt`, or `logcat.txt` in the selected results directory to see which test last started.
 - iOS simulator builds ad-hoc re-sign the generated app bundle and bundled .NET runtime libraries after `dotnet build`. This is a simulator-only workaround for Xcode 26 / macOS 26 code-signature validation and is not required for real-device builds.
 
-If you have multiple Xcode versions installed, make sure the selected Xcode matches the installed .NET iOS workload. You can either switch globally with `xcode-select --switch ...` or scope a single command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
+If you have multiple Xcode versions installed, make sure the selected Xcode matches the installed .NET iOS workload. The workload set pinned in `global.json` builds the sample and integration test apps with the iOS 27.3 SDK pack, which requires Xcode 27.3. You can either switch globally with `xcode-select --switch ...` or scope a single command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 
 ## Formatting
 ```

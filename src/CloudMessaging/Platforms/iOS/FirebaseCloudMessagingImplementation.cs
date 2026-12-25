@@ -51,6 +51,9 @@ public sealed class FirebaseCloudMessagingImplementation
         }
     }
 
+    /// <summary>
+    /// Requests an APNs device token and checks for an FCM token in token mode.
+    /// </summary>
     public static void RequestApnsDeviceToken()
     {
         UIApplication.SharedApplication.RegisterForRemoteNotifications();
@@ -64,7 +67,10 @@ public sealed class FirebaseCloudMessagingImplementation
     /// <returns>A completed task.</returns>
     public Task OnTokenRefreshAsync()
     {
-        OnTokenRefresh(Messaging.SharedInstance.FcmToken);
+        var messaging = Messaging.SharedInstance;
+        if(!messaging.InstallationIdEnabled) {
+            OnTokenRefresh(messaging.FcmToken);
+        }
         return Task.CompletedTask;
     }
 
@@ -107,9 +113,8 @@ public sealed class FirebaseCloudMessagingImplementation
     /// <remarks>
     /// Raises <see cref="NotificationReceived"/>, then calls <paramref name="completionHandler"/> exactly once.
     /// The presentation options are chosen after the subscribers return, so a subscriber can still set
-    /// <c>is_silent_in_foreground</c> in <see cref="FCMNotification.Data"/>. Check <see cref="FCMNotification.Data"/>
-    /// for <see langword="null"/> first: it is null when the payload has no alert or <c>notification</c> dictionary,
-    /// for example for local notifications, and such a notification can't be marked silent this way.
+    /// <c>is_silent_in_foreground</c> in <see cref="FCMNotification.Data"/>, which holds the payload's user info
+    /// entries, also for a payload without an alert or <c>notification</c> dictionary such as a local notification.
     /// A silent notification completes with <see cref="UNNotificationPresentationOptions.None"/>; any other
     /// notification completes with <see cref="UNNotificationPresentationOptions.Banner"/>,
     /// <see cref="UNNotificationPresentationOptions.List"/> and <see cref="UNNotificationPresentationOptions.Sound"/>.
@@ -176,8 +181,7 @@ public sealed class FirebaseCloudMessagingImplementation
     /// handler is still called and the exception then propagates out of this method.
     /// On both paths, <see cref="FCMNotification.Data"/> carries the response's
     /// <see cref="UNNotificationResponse.ActionIdentifier"/> under the <c>ActionIdentifier</c> key, replacing a
-    /// sender-supplied value with that key. A notification without <see cref="FCMNotification.Data"/> is raised
-    /// as a copy whose data holds only that entry.
+    /// sender-supplied value with that key.
     /// </remarks>
     /// <param name="center">The notification center.</param>
     /// <param name="response">The user's response to the notification.</param>
@@ -228,20 +232,8 @@ public sealed class FirebaseCloudMessagingImplementation
             return notification;
         }
 
-        const string key = nameof(UNNotificationResponse.ActionIdentifier);
-        if(notification.Data == null) {
-            // userInfo whose aps dictionary has no alert, or that has neither an aps nor a notification
-            // dictionary (such as a local notification), converts to FCMNotification.Empty(), whose Data is
-            // null and has no setter; copy it with a dictionary so the action is not dropped
-            return new FCMNotification(
-                notification.Body,
-                notification.Title,
-                notification.ImageUrl,
-                new Dictionary<string, string> { { key, actionIdentifier } }
-            ) { ChannelId = notification.ChannelId };
-        }
-
-        notification.Data[key] = actionIdentifier;
+        // the native conversion always gives a writable Data
+        notification.Data[nameof(UNNotificationResponse.ActionIdentifier)] = actionIdentifier;
         return notification;
     }
 
@@ -253,7 +245,39 @@ public sealed class FirebaseCloudMessagingImplementation
     [Export("messaging:didReceiveRegistrationToken:")]
     public void DidReceiveRegistrationToken(Messaging messaging, string fcmToken)
     {
-        OnTokenRefresh(fcmToken);
+        if(!messaging.InstallationIdEnabled) {
+            OnTokenRefresh(fcmToken);
+        }
+    }
+
+    /// <summary>
+    /// Forwards the Firebase Installation ID reported by the native registration callback.
+    /// </summary>
+    [Export("messaging:didReceiveRegistration:")]
+    public void DidReceiveRegistration(Messaging messaging, string installationId)
+    {
+        RegistrationReceived?.Invoke(this, new FCMRegistrationReceivedEventArgs(installationId));
+    }
+
+    /// <summary>
+    /// Forwards the Firebase Installation ID reported by the native unregistration callback.
+    /// </summary>
+    [Export("messaging:didUnregister:")]
+    public void DidUnregister(Messaging messaging, string installationId)
+    {
+        UnregistrationReceived?.Invoke(this, new FCMUnregistrationReceivedEventArgs(installationId));
+    }
+
+    /// <inheritdoc/>
+    public Task RegisterAsync()
+    {
+        return Messaging.SharedInstance.RegisterAsync();
+    }
+
+    /// <inheritdoc/>
+    public Task UnregisterAsync()
+    {
+        return Messaging.SharedInstance.UnregisterAsync();
     }
 
     /// <inheritdoc/>
@@ -281,6 +305,12 @@ public sealed class FirebaseCloudMessagingImplementation
     public event EventHandler<FCMTokenChangedEventArgs> TokenChanged;
 
     /// <inheritdoc/>
+    public event EventHandler<FCMRegistrationReceivedEventArgs> RegistrationReceived;
+
+    /// <inheritdoc/>
+    public event EventHandler<FCMUnregistrationReceivedEventArgs> UnregistrationReceived;
+
+    /// <inheritdoc/>
     public event EventHandler<FCMNotificationReceivedEventArgs> NotificationReceived;
 
     /// <inheritdoc/>
@@ -292,12 +322,14 @@ public sealed class FirebaseCloudMessagingImplementation
     public event EventHandler<FCMNotificationTappedEventArgs> NotificationTapped {
         add {
             _notificationTapped += value;
-            if(_missedTappedNotification != null) {
+            // take and clear the kept tap before raising it, so it is raised at most once even if a
+            // subscriber throws or two subscribers are added at the same time
+            var missedTappedNotification = Interlocked.Exchange(ref _missedTappedNotification, null);
+            if(missedTappedNotification != null) {
                 _notificationTapped?.Invoke(
                     this,
-                    new FCMNotificationTappedEventArgs(_missedTappedNotification)
+                    new FCMNotificationTappedEventArgs(missedTappedNotification)
                 );
-                _missedTappedNotification = null;
             }
         }
         remove => _notificationTapped -= value;

@@ -1,6 +1,6 @@
 # Cloud Messaging
 
-Firebase Cloud Messaging offers a broad range of messaging options and capabilities. I invite you to read the following [documentation](https://firebase.google.com/docs/cloud-messaging/concept-options) to have a better understanding about notification messages and data messages and what you can do with them using FCM's options.
+Firebase Cloud Messaging offers a broad range of messaging options and capabilities. I invite you to read the following [documentation](https://firebase.google.com/docs/cloud-messaging/customize-messages/set-message-type) to have a better understanding about notification messages and data messages and what you can do with them using FCM's options.
 
 ## Installation
 ### Nuget
@@ -146,42 +146,82 @@ You can find more specific instructions for android at the official [Firebase do
 
 ## Usage
 
+### Registration tokens (default)
+
+With the default app configuration, use `GetTokenAsync()` to read the FCM registration token and `TokenChanged` to track updates. Store the current token on your app server and use the token target when sending messages to that app instance.
+
+### Firebase Installation ID registration (opt-in)
+
+To switch to FID-based registration, add the following to the `<application>` element in the app's Android manifest.
+
+```xml
+<meta-data android:name="firebase_messaging_installation_id_enabled" android:value="true" />
+```
+
+On iOS, add this to the app's `Info.plist` and keep the existing APNs setup and plugin initialization.
+
+```xml
+<key>FirebaseMessagingInstallationIdEnabled</key>
+<true/>
+```
+
+Subscribe after Firebase Core setup and before calling `RegisterAsync()`. Subscribe before Cloud Messaging initialization where possible to receive callbacks from auto-initialization. The plugin forwards callbacks on the native callback thread.
+
+```csharp
+var messaging = CrossFirebaseCloudMessaging.Current;
+messaging.RegistrationReceived += (_, args) => SaveInstallationId(args.InstallationId);
+
+// After platform messaging setup, including APNs registration on iOS.
+await messaging.RegisterAsync();
+```
+
+`RegisterAsync()` reports completion or failure of the native operation. `RegistrationReceived` supplies the FID that Firebase registered for FCM. Firebase can report the same ID again after an explicit registration or report a new ID after rotation. Update your backend when the event fires and use `Message.Fid` in Firebase Admin .NET 3.6.0 or later for direct sends. If you disable Firebase Messaging auto-initialization, call `RegisterAsync()` explicitly at the appropriate point in your app startup. See [Firebase registration management](https://firebase.google.com/docs/cloud-messaging/manage-tokens) and [Firebase Admin .NET release notes](https://firebase.google.com/support/release-notes/admin/dotnet).
+
+In FID mode, use `RegistrationReceived` in place of `TokenChanged` and `RegisterAsync()` in place of fetching an FCM token. The plugin doesn't raise `TokenChanged` in FID mode, including from `CheckIfValidAsync()` and `OnTokenRefreshAsync()`. `CrossFirebaseInstallations.Current.GetIdAsync()` only retrieves the installation ID.
+
+Call `UnregisterAsync()` to remove the installation ID's FCM registration, for example on sign-out. `UnregistrationReceived` supplies the FID when Firebase reports an unregistration.
+
+For a custom Android messaging service, derive from `MyFirebaseMessagingService` and call its base `OnRegistered` and `OnUnregistered` implementations to forward the events. On iOS the plugin's Messaging delegate forwards the events.
+
+### Receiving notifications
+
 Take a look at the [documentation](https://github.com/AdamEssenmacher/GoogleApisForiOSComponents/blob/master/docs/Firebase/CloudMessaging/GettingStarted.md) for the AdamE.Firebase.iOS.CloudMessaging packages, because Plugin.Firebase's code is abstracted but still very similar.
 
 Since code should be documenting itself you can also take a look at the following classes:
-- [src/.../IFirebaseCloudMessaging.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Shared/CloudMessaging/IFirebaseCloudMessaging.cs)
+- [src/.../IFirebaseCloudMessaging.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/CloudMessaging/Shared/IFirebaseCloudMessaging.cs)
 - [sample/.../PushNotificationService.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/sample/Playground/Common/Services/PushNotification/PushNotificationService.cs)
 
-On iOS only, `NotificationTapped` puts the native `UNNotificationResponse.ActionIdentifier` in `e.Notification.Data["ActionIdentifier"]`, both for an immediate tap and for a cold-start tap kept until the first subscriber is added, and it overwrites a sender-supplied `ActionIdentifier` data key.
+On iOS only, `NotificationTapped` puts the native `UNNotificationResponse.ActionIdentifier` in `e.Notification.Data["ActionIdentifier"]`, both for an immediate tap and for a cold-start tap kept until the first subscriber is added, and it overwrites a sender-supplied `ActionIdentifier` data key. Android doesn't set this key, so check for it with `TryGetValue` in shared code.
 
 ## Test with curl
 
+Use the [FCM HTTP v1 API](https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages) with an OAuth 2.0 access token authorized for your Firebase project.
+
+```sh
+curl "https://fcm.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/messages:send" \
+  --header "Authorization: Bearer ${FCM_ACCESS_TOKEN}" \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "message": {
+      "fid": "<registered-installation-id>",
+      "notification": {
+        "title": "Knock knock",
+        "body": "Test notification"
+      },
+      "data": {
+        "is_silent_in_foreground": "false"
+      }
+    }
+  }'
 ```
-curl --location 'https://fcm.googleapis.com/fcm/send' \
---header 'Authorization: key=<your-api-token-from-firebase-console-cloud-messaging-project-settings>' \
---header 'Content-Type: application/json' \
---data '{
- "to" : "<your-device-fcm-token>",
- "collapse_key" : "type_a",
- "mutable_content": true,
- "notification" : {
-     "title": "Knock knock",
-     "body" : "Who's there?",
-     "badge": 1
- },
- "data" : {
-     "body" : "body of your notification in data",
-     "title": "title of your notification in data",
-     "is_silent_in_foreground": "false"
- }
-}'
-```
+
+For a token-mode app, replace the `fid` field with `"token": "<fcm-registration-token>"`.
 
 #### Extra flags
 ##### is_silent_in_foreground
 Add `"is_silent_in_foreground": "true"` to the `data` payload to prevent showing the local push notification. The flag prevents a notification to be generated if the app is in foreground - otherwise the notifications will still be shown.  Event `CrossFirebaseCloudMessaging.Current.NotificationReceived` is still triggered to allow for manual notification handling.
 
-The flag is read after the `NotificationReceived` subscribers return. On iOS, a subscriber can set it in `e.Notification.Data` to suppress the banner, and a silent notification completes the `willPresentNotification` delegate with `UNNotificationPresentationOptions.None`. Check `e.Notification.Data` for `null` before writing to it: it is `null` when the payload has no alert or `notification` dictionary, for example for local notifications, and such a notification can't be marked silent this way.
+The flag is read after the `NotificationReceived` subscribers return. On iOS, a subscriber can set it in `e.Notification.Data` to suppress the banner, and a silent notification completes the `willPresentNotification` delegate with `UNNotificationPresentationOptions.None`. This also works for a payload without an alert or `notification` dictionary, such as a local notification, because `Data` holds its user info entries.
 
 Note: this is a Plugin.Firebase custom field and hence not documented with google FCM documentation.
 
@@ -193,18 +233,28 @@ If you publish for iOS with Native AOT (`PublishAot`), see [iOS NativeAOT (`Publ
 
 ## Next-release migration notes
 
+Apps can opt into Firebase Installation ID registration using the [FID setup](#firebase-installation-id-registration-opt-in). Projects implementing or mocking `IFirebaseCloudMessaging` need to add `RegisterAsync()`, `UnregisterAsync()`, `RegistrationReceived` and `UnregistrationReceived`.
+
+On Android, Cloud Messaging now references `Xamarin.Firebase.Messaging` 125.1.0, and Core references `Xamarin.Firebase.Common` 122.1.0. These raise the transitive AndroidX and Kotlin versions for every package that depends on Core, not only Cloud Messaging. Apps that reference AndroidX packages such as Activity, Fragment, Collection or Lifecycle directly may get NU1605 package downgrade errors until they raise those versions to at least the ones NuGet resolves transitively.
+
 On iOS, the `willPresentNotification` and `didReceiveNotificationResponse` delegates now call their completion handler exactly once on every path, as Apple requires:
 
 - A foreground notification with `is_silent_in_foreground` set to `true` completes with `UNNotificationPresentationOptions.None`. Previously the completion handler was never called. The notification is still not shown.
-- The presentation options are chosen after the `NotificationReceived` subscribers return, so a subscriber can set `is_silent_in_foreground` in `e.Notification.Data` to suppress the banner. Android already read the flag after its subscribers. `Data` is `null` for notifications without an alert or `notification` dictionary (for example local notifications), so check it before writing.
+- The presentation options are chosen after the `NotificationReceived` subscribers return, so a subscriber can set `is_silent_in_foreground` in `e.Notification.Data` to suppress the banner. Android already read the flag after its subscribers.
+- A local notification with `is_silent_in_foreground` set to `true` in its user info is no longer shown while the app is in the foreground. Previously the flag was ignored on local notifications. If you schedule a local notification in response to a silent push and copy `e.Notification.Data` into its user info, remove the flag from the copy.
 - If a `NotificationReceived` subscriber throws, or the notification can't be converted, iOS now completes with `Banner`, `List` and `Sound`, so the notification is shown unless it was marked silent before the throw. Previously the completion handler was skipped and nothing was shown. Android still skips its local notification when a subscriber throws.
 - If a `NotificationTapped` subscriber throws, `didReceiveNotificationResponse` now still completes.
 - In both delegates the exception still propagates out of the delegate method into the native caller, as before, so it remains unhandled in your app. Catch exceptions in your subscribers.
 
-On iOS, every `NotificationTapped` notification now carries `Data["ActionIdentifier"]`:
+On iOS, `NotificationTapped` and `NotificationReceived` deliver more of the payload:
 
 - A tap that arrives before the first `NotificationTapped` subscriber, such as the tap that cold-starts the app, keeps its action identifier when it is raised for that subscriber. Previously only an immediate tap had it. On this path too, it overwrites a sender-supplied `ActionIdentifier` data key.
-- A tapped notification has no `Data` when its payload has an `aps` dictionary without `alert`, or has neither an `aps` nor a `notification` dictionary (for example a local notification). It is now raised as a copy whose `Data` holds only `ActionIdentifier`. Previously an immediate tap of such a notification threw a `NullReferenceException`, and a kept tap was raised with `Data` set to `null`.
+- A payload with neither an `aps.alert` nor a `notification` dictionary (for example a local notification) now converts with `Data` holding its user info entries. `Body` and `Title` come from `Data["body"]` and `Data["title"]` when present, as on Android. If that leaves either one missing or empty, it comes from the request's displayed `UNNotificationContent.Body` or `Title`, so a local notification raised to `NotificationReceived` or `NotificationTapped` carries the title and body it shows. A payload with an `aps.alert` or `notification` dictionary never uses the displayed values; a field missing from that dictionary still comes from `Data["body"]` or `Data["title"]`. A `notification` dictionary is now also read when the payload has an `aps` dictionary without `alert`. Previously `Data` was `null` and `Body` and `Title` were empty, even for a local notification with a displayed title and body: the custom keys were dropped, an immediate tap threw a `NullReferenceException`, and a `NotificationReceived` subscriber couldn't mark such a notification `is_silent_in_foreground`.
+
+On iOS and Android, a kept `NotificationTapped` tap, such as the tap that cold-starts the app, is now raised at most once:
+
+- If the first subscriber throws while the kept tap is replayed to it, the tap is no longer kept. Subscribers added later don't receive it. Previously it stayed kept and was raised again to every subscriber, including the one that threw, each time another subscriber was added.
+- As before, the exception propagates out of `+=` and the throwing handler stays subscribed.
 
 ## Release notes
 - Version 4.0.1

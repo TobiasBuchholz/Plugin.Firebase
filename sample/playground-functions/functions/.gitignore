@@ -1,6 +1,8 @@
 ## Compiled JavaScript files
 **/*.js
 **/*.js.map
+# the lint config is the one hand-written JavaScript file
+!eslint.config.js
 
 # Typescript v1 declaration files
 typings/

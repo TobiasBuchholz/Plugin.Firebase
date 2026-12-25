@@ -68,7 +68,7 @@ dotnet build tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationT
 Integration tests require local Firebase config files and a real device or simulator. See `BUILDING.md` for setup and test commands.
 
 ### Manual testing with Playground sample
-Use the [Playground](sample/Playground) sample app for manual integration testing and exploratory validation on device/simulator. The app demonstrates real-world Firebase API usage and serves as a live integration test ground. See `sample/README.md` and `BUILDING.md` for setup and deployment instructions.
+Use the [Playground](sample/Playground) sample app for manual integration testing and exploratory validation on device/simulator. The app demonstrates real-world Firebase API usage and serves as a live integration test ground. See [Documentation and samples](README.md#documentation-and-samples) in the README for the Firebase config files the sample needs, and `BUILDING.md` for build setup.
 
 ## Formatting modified files
 

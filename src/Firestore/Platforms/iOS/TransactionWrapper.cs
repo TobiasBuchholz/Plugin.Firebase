@@ -21,7 +21,7 @@ public sealed class TransactionWrapper : ITransaction
     }
 
     /// <inheritdoc/>
-    public override string ToString()
+    public override string? ToString()
     {
         return _wrapped.ToString();
     }

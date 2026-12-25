@@ -138,8 +138,8 @@ public static class DictionaryExtensions
         }
 
         foreach(var pair in @this) {
-            // a map key is the field name of its value
-            var field = pair.Key.ToString();
+            // a map key is the field name of its value, and always an NSString, so never null
+            var field = pair.Key.ToString()!;
             var key = FirestoreValueConversion.ToKeyType(field, keyType);
             dict[key] = pair.Value.ToObject(valueType, field);
         }

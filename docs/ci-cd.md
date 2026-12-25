@@ -1,7 +1,8 @@
 # CI/CD Guidance
 
-This repo targets multiple TFMs (`net10.0`, `net10.0-android`, `net10.0-ios`). CI can be kept
-lightweight by building `net10.0` only, and optionally adding Android/iOS builds on macOS.
+This repo targets multiple TFMs (`net10.0`, `net10.0-android`, `net10.0-ios` and the matching `net11.0`
+frameworks). CI can be kept lightweight by building `net10.0` only, and optionally adding Android/iOS
+builds on macOS.
 
 ## Suggested CI stages
 1) **Restore + build (net10.0 only)**

@@ -327,8 +327,8 @@ public static class NSObjectExtensions
     public static NSObject ToNSObject(this object? @this)
     {
         if(FirestoreNumericWrites.TryWiden(@this, out var number)) {
-            // the native SDK stores an NSNumber whose objCType is 'c' or 'C' (sbyte, byte) as a boolean, so every
-            // integral value goes through the int64 overload
+            // the native SDK stores an NSNumber created from an sbyte as a boolean, because its objCType is 'c' like
+            // that of a BOOL, so every integral value goes through the int64 overload
             return number is long int64 ? new NSNumber(int64) : new NSNumber((double) number);
         }
 

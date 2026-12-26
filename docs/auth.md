@@ -57,6 +57,12 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
 ```xml
   <PackageReference Include="Xamarin.AndroidX.Browser" Version="1.6.0.2" />
 ```
+- With .NET MAUI 11, restore reports `NU1608` for `Xamarin.AndroidX.Credentials.PlayServicesAuth`, which fails the build when warnings are treated as errors. MAUI 11 resolves `Xamarin.AndroidX.Credentials` 1.6.x, while `Xamarin.Firebase.Auth` 123.0.0 asks for the 1.2.x Play Services provider. Until the package resolves this itself ([#807](https://github.com/TobiasBuchholz/Plugin.Firebase/issues/807)), reference the matching provider in your app:
+```xml
+<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+  <PackageReference Include="Xamarin.AndroidX.Credentials.PlayServicesAuth" Version="1.6.0.1" />
+</ItemGroup>
+```
 
 For more specific instructions take a look at the official [Firebase documentation](https://firebase.google.com/docs/auth/android/start?hl=en)
 
@@ -65,8 +71,8 @@ For more specific instructions take a look at the official [Firebase documentati
 Take a look at the [documentation](https://github.com/AdamEssenmacher/GoogleApisForiOSComponents/blob/master/docs/Firebase/Auth/GettingStarted.md) for the AdamE.Firebase.iOS.Auth packages, because Plugin.Firebase's code is abstracted but still very similar.
 
 Since code should be documenting itself you can also take a look at the following classes:
-- [src/.../IFirebaseAuth.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Shared/Auth/IFirebaseAuth.cs)
-- [src/.../IFirebaseUser.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Shared/Auth/IFirebaseUser.cs)
+- [src/.../IFirebaseAuth.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Auth/Shared/IFirebaseAuth.cs)
+- [src/.../IFirebaseUser.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Auth/Shared/IFirebaseUser.cs)
 - [tests/.../AuthFixture.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/Plugin.Firebase.IntegrationTests/Auth/AuthFixture.cs)
 - [sample/.../AuthService.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/sample/Playground/Common/Services/Auth/AuthService.cs)
 
@@ -181,15 +187,19 @@ In v5:
 `SignInWithEmailAndPasswordAsync(email, password)` no longer has a `createsUserAutomatically` parameter, and it no longer creates an account when sign-in fails. It only signs in, like the native call, and throws the native sign-in error (#764).
 
 - Calls that pass `createsUserAutomatically` no longer compile. Remove the argument.
-- Calls that relied on the default (`true`) to create accounts now get the sign-in error instead. Call `CreateUserAsync` yourself where your app should create an account:
+- If your app relied on automatic creation, add an explicit sign-up action and call `CreateUserAsync` from that action.
+  Handle sign-in failures in the sign-in flow so the user sees the original error.
+
+In the sign-in action:
 
 ```csharp
-try {
-    await CrossFirebaseAuth.Current.SignInWithEmailAndPasswordAsync(email, password);
-} catch(CrossPlatformFirebaseAuthException) {
-    // Your app decides which sign-in failures should lead to creating an account.
-    await CrossFirebaseAuth.Current.CreateUserAsync(email, password);
-}
+await CrossFirebaseAuth.Current.SignInWithEmailAndPasswordAsync(email, password);
+```
+
+In the sign-up action, after the user chooses to create an account:
+
+```csharp
+await CrossFirebaseAuth.Current.CreateUserAsync(email, password);
 ```
 
 ### Android phone verification
@@ -240,6 +250,7 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
   - iOS: `GetClaim<T>` throws `KeyNotFoundException` for a missing claim, as on Android, instead of `NullReferenceException` (#778).
   - iOS: a JSON `null` inside a list claim is kept, or throws `ArgumentNullException` for a non-nullable element type, instead of always throwing `NullReferenceException` (#777).
   - Set `CrossPlatformFirebaseAuthException.NativeErrorCode` on Android in trimmed (Release) builds, where it was always `null`.
+  - Add `net11.0`, `net11.0-android` and `net11.0-ios` target frameworks alongside `net10.0`. .NET MAUI 11 Android apps need an explicit `Xamarin.AndroidX.Credentials.PlayServicesAuth` reference; see [Android specifics](#android-specifics).
 - Version 5.0.1
   - Fix for wrong Core project version dependency at nuget.org
 - Version 5.0.0

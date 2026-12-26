@@ -1,4 +1,5 @@
 using System.Collections;
+using Plugin.Firebase.Firestore.Internal;
 using NativeFieldValue = Firebase.CloudFirestore.FieldValue;
 
 namespace Plugin.Firebase.Firestore.Platforms.iOS.Extensions;
@@ -137,11 +138,10 @@ public static class DictionaryExtensions
         }
 
         foreach(var pair in @this) {
-            var key = pair.Key.ToObject(keyType);
-            if(key is null) {
-                throw new ArgumentException("Dictionary contains a null key.");
-            }
-            dict[key] = pair.Value.ToObject(valueType);
+            // a map key is the field name of its value, and always an NSString, so never null
+            var field = pair.Key.ToString()!;
+            var key = FirestoreValueConversion.ToKeyType(field, keyType);
+            dict[key] = pair.Value.ToObject(valueType, field);
         }
         return dict;
     }
@@ -165,6 +165,22 @@ public static class DictionaryExtensions
     )
     {
         return @this.ToDictionary(x => x.Key, x => (object) x.Value.ToNSObject());
+    }
+
+    /// <summary>
+    /// Converts a dictionary to the keys and values of a native update call. Unlike a set, an update accepts
+    /// <see cref="FieldPath"/> keys next to dot-separated string keys.
+    /// </summary>
+    /// <param name="this">The dictionary to convert.</param>
+    /// <returns>A dictionary with field paths and values converted to their native types.</returns>
+    internal static Dictionary<object, object> ToNSObjectUpdateDictionary(
+        this Dictionary<object, object?> @this
+    )
+    {
+        return @this.ToDictionary(
+            x => x.Key is FieldPath fieldPath ? fieldPath.ToNative() : x.Key,
+            x => (object) x.Value.ToNSObject()
+        );
     }
 
     /// <summary>

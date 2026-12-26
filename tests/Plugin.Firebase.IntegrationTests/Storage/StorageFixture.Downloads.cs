@@ -22,6 +22,27 @@ public sealed partial class StorageFixture
         Assert.Equal(await reference.GetBytesAsync(1 * 1024 * 1024), contents.ToArray());
     }
 
+    [Fact]
+    public async Task gets_empty_object_as_empty_stream()
+    {
+        await using var scope = StorageTestPathScope.FromPath("files_to_delete");
+        var reference = scope.Child(IntegrationTestData.UniqueFileName("empty", ".txt"));
+        await reference
+            .PutBytes([])
+            .AwaitAsync()
+            .WaitForTestAsync(IntegrationTestTimeouts.LongCallback, "empty storage object upload");
+
+        using var stream = await reference
+            .GetStreamAsync(1024)
+            .WaitForTestAsync(IntegrationTestTimeouts.LongCallback, "empty storage object stream download");
+        using var contents = new MemoryStream();
+        await stream.CopyToAsync(contents);
+
+        Assert.True(stream.CanRead);
+        Assert.Equal(0, stream.Length);
+        Assert.Equal(0, contents.Length);
+    }
+
 
     [Fact]
     public async Task gets_data_as_bytes()

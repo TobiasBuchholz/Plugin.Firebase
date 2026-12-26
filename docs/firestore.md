@@ -104,6 +104,27 @@ var name = data["name"] as string;
 
 A snapshot converts its data the first time `Data` is read. For a class model, later reads of the same snapshot return that same instance, so changes you make to it stay visible through the snapshot, but they are not written to Firestore. A failed conversion isn't kept, so the next read of `Data` tries again. Query snapshots likewise return the same document snapshots each time you enumerate `Documents`, `DocumentChanges` or `GetDocumentChanges(...)`. Each of those lists has its own snapshots, so a change made through `Data` in one list isn't visible in another.
 
+### Updating fields
+
+`UpdateDataAsync` on a document and `UpdateData` on a batch or transaction take a dictionary whose keys are either
+strings or `FieldPath` objects. Both can be mixed in one update.
+
+- A string key is split on dots, so `"scores.total"` updates the `total` entry of the `scores` map.
+- A `FieldPath` key takes each field name literally. Use one when a field name itself contains a dot, such as an email
+  address. The string `"scores.a@b.com"` would write to `com` in a map called `a@b` instead.
+
+```c#
+await CrossFirebaseFirestore.Current
+    .GetDocument("games/1")
+    .UpdateDataAsync(new Dictionary<object, object?> {
+        { "scores.total", FieldValue.IntegerIncrement(5) },
+        { FieldPath.Of(["scores", "a@b.com"]), 5 }
+    });
+```
+
+`SetDataAsync` and `SetData` don't take `FieldPath` keys. Their dictionary keys are field names and aren't split on
+dots, so nest dictionaries to write a map.
+
 ### Error handling
 
 Every failure that the native Firestore SDK reports as a `com.google.firebase.FirebaseException` (Android, which
@@ -170,17 +191,85 @@ inside the update function, for example with `ToList()`, if it depends on the tr
 
 Firestore stores dates as instants. A `DateTimeOffset` always identifies one. A `DateTime` must have `DateTimeKind.Utc` or `DateTimeKind.Local` and is stored as its UTC instant; writing one with `DateTimeKind.Unspecified`, such as `default(DateTime)`, throws `ArgumentException`. Use `DateTime.SpecifyKind` to say which time zone such a value is in. Dates are read back in UTC.
 
+### Reading numbers
+
+Firestore stores whole numbers as 64-bit integers and fractional numbers as doubles. Reading a
+document into a property of a numeric type (`byte`, `sbyte`, `short`, `ushort`, `int`, `uint`,
+`long`, `ulong`, `float`, `double`, `decimal`, and their nullable forms) or an enum converts the
+stored value with the same rules on both platforms:
+
+- A fractional value read into an integral or enum property is truncated toward zero, as the
+  native Android SDK does. A stored `2.7` gives `2`, `-2.7` gives `-2`, and `3.5` gives `3`.
+- A value outside the property's range throws an `OverflowException` rather than silently
+  wrapping to an unrelated number. As in the native Android SDK, a fractional value is range
+  checked as stored, before it is truncated, so `255.5` doesn't fit a `byte` and `-0.5` doesn't
+  fit a `uint`. For a `float` property, a double too large for a `float` throws rather than
+  becoming infinity.
+- A stored NaN or infinity read into an integral, enum or `decimal` property throws an
+  `OverflowException`. `float` and `double` properties keep it.
+- An enum is range checked against its underlying type, so a value that doesn't fit throws an
+  `OverflowException`: `300` or `-1` for a `byte`-backed enum, `2147483648` for an `int`-backed
+  one, and `-1` for a `uint`- or `ulong`-backed one. A value in that range that isn't a named
+  member still converts, as with a cast in C#, and so does a combination of `[Flags]` members. A
+  fractional value is range checked as stored and then truncated, as for integral properties, so
+  `2.7` gives the member with value `2` and `255.5` doesn't fit a `byte`-backed enum. Nullable
+  enums, enum list elements and enum dictionary values follow the same rules.
+- `decimal` and `decimal?` properties are supported.
+
+Numbers are the only values a typed read converts. A stored value whose type doesn't match the
+property, list element, dictionary key or dictionary value it is read into throws an
+`InvalidCastException` on both platforms. The message names the stored type, the target type and
+the field. This follows the native Android SDK, with one difference: the native SDK reads an enum
+from the text of a member name, while the plugin writes enums as numbers and reads them only from
+numbers. For example, these throw:
+
+- a number read into a `string`, and text read into a number or an enum
+- a boolean read into a number, and a number read into a `bool`
+- a number or text read into a `DateTime` or `DateTimeOffset`
+- a map read into anything other than `object`, a dictionary or a model, such as a `string`, a
+  number or a list
+- an array read into anything other than `object` or a list, such as a `string`, a number, a
+  dictionary or a model
+- a field name or map key read into a dictionary whose key type can't hold text, such as `int`
+- any value read into a `char`, because `char` isn't a Firestore type
+
+Text reads into `string`, booleans into `bool`, numbers into numeric and enum types as described
+above, timestamps into `DateTime` and `DateTimeOffset`, geo points into `GeoPoint`, references
+into `IDocumentReference`, arrays into lists and maps into dictionaries or models.
+
+```c#
+public enum Level : byte { Low = 1, High = 2 }
+
+// "quantity" and "level" hold 300 in Firestore
+[FirestoreProperty("quantity")]
+public byte Quantity { get; private set; } // throws OverflowException on read
+
+[FirestoreProperty("level")]
+public Level SkillLevel { get; private set; } // throws OverflowException on read
+
+// "code" holds the number 123 in Firestore
+[FirestoreProperty("code")]
+public string Code { get; private set; } // throws InvalidCastException on read
+```
+
+Conversion happens when you read `snapshot.Data`, not when the snapshot arrives, so guard that
+access inside snapshot listener callbacks if documents may hold values your model can't
+represent.
+
+Writing a `decimal` property is not supported on either platform and throws an
+`ArgumentException`; store the value as a `double` or `long` instead.
+
 ### Further information
 
 Take a look at the [documentation](https://github.com/AdamEssenmacher/GoogleApisForiOSComponents/blob/master/docs/Firebase/CloudFirestore/GettingStarted.md) for the AdamE.Firebase.iOS.CloudFirestore packages, because Plugin.Firebase's code is abstracted but still very similar.
 
 Since code should be documenting itself you can also take a look at the following classes:
-- [src/.../IFirebaseFirestore.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Shared/Firestore/IFirebaseFirestore.cs)
-- [src/.../ICollectionReference.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Shared/Firestore/ICollectionReference.cs)
-- [src/.../IDocumentReference.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Shared/Firestore/IDocumentReference.cs)
-- [src/.../IQuery.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Shared/Firestore/IQuery.cs)
-- [src/.../ITransaction.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Shared/Firestore/ITransaction.cs)
-- [src/.../IWriteBatch.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Shared/Firestore/IWriteBatch.cs)
+- [src/.../IFirebaseFirestore.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Firestore/Shared/IFirebaseFirestore.cs)
+- [src/.../ICollectionReference.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Firestore/Shared/ICollectionReference.cs)
+- [src/.../IDocumentReference.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Firestore/Shared/IDocumentReference.cs)
+- [src/.../IQuery.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Firestore/Shared/IQuery.cs)
+- [src/.../ITransaction.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Firestore/Shared/ITransaction.cs)
+- [src/.../IWriteBatch.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Firestore/Shared/IWriteBatch.cs)
 - [tests/.../FirestoreFixture.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/Plugin.Firebase.IntegrationTests/Firestore/FirestoreFixture.cs)
 
 ## Next-release migration notes
@@ -274,6 +363,85 @@ Numeric writes follow one set of rules on both platforms (see [Writing numbers](
 - On iOS, `byte`- and `sbyte`-backed enums were stored as booleans. They are now stored as integers.
 
 Because of the last two changes, anything that compares those enum values with documents that earlier versions wrote with the wrapped or boolean value stops matching them: `WhereEqualsTo`, `WhereFieldIn`, `WhereArrayContains` and `WhereArrayContainsAny` filters, range filters such as `WhereGreaterThan`, and cursors such as `StartingAt`. `FieldValue.ArrayRemove` won't remove the old elements, and `OrderBy` places the old values elsewhere in the order, because wrapped values are negative and booleans sort before all numbers. Rewrite the affected documents if you query, order or remove on those fields.
+
+Typed reads of numbers now follow the same rules on both platforms (see [Usage](#usage)). Compared
+with Plugin.Firebase.Firestore 4.0.0:
+
+- On iOS, a value outside the range of an integral property wrapped silently, so a stored `300`
+  read into a `byte` gave `44`. It now throws `OverflowException`. `decimal` properties, which
+  were left at `0` (`null` for `decimal?`), now read the stored value.
+- On Android, `int` and `int?` properties and `IList<int>` and `IList<long>` elements rounded
+  fractional values (`Convert.ToInt32`, `Convert.ToInt64`), so `2.5` gave `2` and `3.5` gave
+  `4`. They now truncate, so `3.5` gives `3`.
+- A fractional value read into any integral or enum property truncates toward zero on both
+  platforms, after a range check on the stored value. On iOS, a value just outside the range,
+  like `255.5` for a `byte`, read as `255`; it now throws `OverflowException`. On Android, a
+  fractional value read into an integral property other than `int` threw `ArgumentException`;
+  it now converts.
+- Enum properties are range checked against their underlying type on both platforms, so a value
+  that doesn't fit throws `OverflowException`. Before, iOS wrapped it silently, so a stored `300`
+  read into a `byte`-backed enum gave `(Level) 44`. Android threw `ArgumentException` for enums
+  that aren't `long`-backed, whether in a model property, a list or a dictionary; values in range
+  now read.
+- Android wrote `uint`-backed enum values above `int.MaxValue`, and `ulong`-backed values above
+  `long.MaxValue`, as negative numbers when they went through update, list, query or
+  transaction-result writes. Those stored values now throw `OverflowException` when read into
+  the enum on either platform, including on iOS, where they previously wrapped back to the
+  original member.
+- To recover a wrapped value, read the document as a `Dictionary<string, object>` to get the
+  stored `long`. For a `uint`-backed enum, recover the value with `unchecked((uint) value)` and
+  write it back as a Firestore integer (for example, as `(long) unchecked((uint) value)`). For a
+  `ulong`-backed enum, `unchecked((ulong) value)` recovers a value above `long.MaxValue`. Firestore
+  integers are signed 64-bit, and the plugin rejects writes of `ulong` values above that limit.
+  To preserve the exact value, store it in another form, such as an invariant-culture decimal
+  string, and update the app to read that form and convert it to the enum.
+- If a list contains wrapped values, rewrite the entire field. `FieldValue.ArrayUnion` adds the
+  corrected element alongside the wrapped one, and `FieldValue.ArrayRemove` with the corrected
+  value leaves the wrapped element in place.
+- A stored NaN or infinity read into an integral, enum or `decimal` property throws
+  `OverflowException`, and so does a double too large for a `float` property.
+- On iOS, `char` properties read the stored number through a byte, so values above 255 wrapped.
+  `char` isn't a Firestore type, so reading any value into a `char` now throws
+  `InvalidCastException` on both platforms.
+
+Typed reads no longer convert between types other than numbers (see [Usage](#usage)). A value of
+the wrong type now throws `InvalidCastException` on both platforms, in model properties, list
+elements, and dictionary keys and values. Compared with Plugin.Firebase.Firestore 4.0.0:
+
+- On iOS, a number read into a `string` gave `null`, and a number read into a `DateTime` or another
+  type that isn't numeric gave the type's default value. Booleans and numbers converted into each
+  other, so `true` read into an `int` gave `1`, and a number read into a `bool` gave `true` or
+  `false`. These now throw.
+- On iOS, other mismatches, such as text read into an `int` or an enum, or a timestamp read into a
+  `string`, threw `ArgumentException`. They now throw `InvalidCastException`.
+- On Android, a value of the wrong type usually threw `ArgumentException`, which is now
+  `InvalidCastException`. A few reads converted instead, using the device culture: `int`, `int?`
+  and `float` properties parsed text and read booleans as `1` and `0`, and elements of `string`,
+  `int`, `long`, `float`, `double`, `decimal` and `bool` lists were converted with
+  `Convert.ToString`, `Convert.ToInt32` and so on. These now throw.
+- On both platforms, a map read into a number, `bool`, enum, `char`, `DateTime` or
+  `DateTimeOffset` gave the type's default value, and into a `List<T>` it gave an empty list. Into
+  a `string`, an interface such as `IList<T>`, an array or a `GeoPoint` it threw
+  `MissingMethodException`. An array read into a single value, a model or a dictionary threw an
+  exception that didn't name the mismatch. These now throw `InvalidCastException`.
+- The same check applies to the type a whole document is read as, for example with
+  `GetDocumentSnapshotAsync<T>`. A document that exists reads into `object`, a dictionary or a
+  model. Any other `T` now throws `InvalidCastException` when `Data` is read. Previously `int` gave
+  `0` and `List<string>` gave an empty list. A missing document still gives the default value of
+  `T` (#784). A struct, or a class that implements `IEnumerable`, is a model when it implements
+  `IFirestoreObject` or has properties with the Firestore attributes. That holds for a whole
+  document and for a map read into a property, so such a type that read before still reads. A
+  nullable struct needs `IFirestoreObject`.
+- Earlier iOS versions stored the values of `byte`- and `sbyte`-backed enums as booleans, so every
+  value other than `0` read back as `1`. Reading such a field into the enum now throws
+  `InvalidCastException`. Rewrite the affected fields with this release, which stores the actual
+  value (#747).
+- Unreleased builds of the `development` branch briefly converted these values on Android with
+  `Convert.ChangeType`: any value read into a `string` became text, and text read into a number,
+  `bool`, `char` or `DateTime` was parsed. No release did this.
+
+If your documents hold values of mixed types, read them into a property of type `object`, or as
+`Dictionary<string, object>`, and convert them yourself.
 
 ## Release notes
 - Version 3.1.3

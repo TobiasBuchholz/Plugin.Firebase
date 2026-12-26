@@ -62,7 +62,7 @@ public sealed class DocumentReferenceWrapper : IDocumentReference
     /// <inheritdoc/>
     public Task UpdateDataAsync(Dictionary<object, object?> data)
     {
-        var nsData = data.ToNSObjectDictionary();
+        var nsData = data.ToNSObjectUpdateDictionary();
         return FirestoreExceptionFactory.Wrap(() => Wrapped.UpdateDataAsync(nsData));
     }
 

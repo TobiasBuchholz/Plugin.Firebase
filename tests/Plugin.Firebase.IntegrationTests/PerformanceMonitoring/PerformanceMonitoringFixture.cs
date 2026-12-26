@@ -117,6 +117,61 @@ public sealed class PerformanceMonitoringFixture
         }
     }
 
+    [Fact]
+    public void ignores_custom_traces_while_collection_is_disabled()
+    {
+        var sut = CrossFirebasePerformanceMonitoring.Current;
+        var originalValue = sut.IsDataCollectionEnabled;
+
+        try {
+            sut.IsDataCollectionEnabled = false;
+
+            PerformanceAssertions.InactiveTraceContract(sut.NewTrace("test_disabled_trace"), "test_disabled_trace");
+            PerformanceAssertions.InactiveTraceContract(
+                sut.StartTrace("test_disabled_started_trace"),
+                "test_disabled_started_trace"
+            );
+        }
+        finally {
+            sut.IsDataCollectionEnabled = originalValue;
+        }
+    }
+
+    [Fact]
+    public void ignores_custom_traces_with_an_invalid_name()
+    {
+        var sut = CrossFirebasePerformanceMonitoring.Current;
+
+        // Both native SDKs reserve the leading underscore.
+        PerformanceAssertions.InactiveTraceContract(sut.NewTrace("_test_invalid_trace"), "_test_invalid_trace");
+        PerformanceAssertions.InactiveTraceContract(
+            sut.StartTrace("_test_invalid_started_trace"),
+            "_test_invalid_started_trace"
+        );
+    }
+
+    [Fact]
+    public void ignores_http_metrics_while_collection_is_disabled()
+    {
+        var sut = CrossFirebasePerformanceMonitoring.Current;
+        var originalValue = sut.IsDataCollectionEnabled;
+        const string url = "https://example.com/performance-monitoring/disabled";
+
+        try {
+            sut.IsDataCollectionEnabled = false;
+
+            PerformanceAssertions.InactiveHttpMetricContract(sut.NewHttpMetric(url, HttpMethod.Get));
+            PerformanceAssertions.InactiveHttpMetricContract(sut.NewHttpMetric(new Uri(url), HttpMethod.Get));
+
+            // Invalid arguments are still rejected.
+            PerformanceAssertions.NullHttpMetricUriThrows(sut);
+            PerformanceAssertions.UnsupportedStringHttpMetricMethodThrows(sut);
+        }
+        finally {
+            sut.IsDataCollectionEnabled = originalValue;
+        }
+    }
+
     [Theory]
     [MemberData(nameof(HttpMethods))]
     public void records_string_http_metric_for_each_method(HttpMethod method)

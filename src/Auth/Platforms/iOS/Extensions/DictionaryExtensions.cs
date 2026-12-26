@@ -52,7 +52,7 @@ public static class DictionaryExtensions
     {
         var dict = new Dictionary<string, object>();
         foreach(var (key, value) in @this) {
-            dict[key.ToString()] = value.ToObject()!;
+            dict[key.ToString()!] = value.ToObject()!;
         }
         return dict;
     }

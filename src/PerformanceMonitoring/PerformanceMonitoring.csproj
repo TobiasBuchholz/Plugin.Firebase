@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFrameworks>net10.0;net10.0-android;net10.0-ios</TargetFrameworks>
+        <TargetFrameworks>net10.0;net10.0-android;net10.0-ios;net11.0;net11.0-android;net11.0-ios</TargetFrameworks>
         <SingleProject>true</SingleProject>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
@@ -43,7 +43,7 @@
 
         <!--Version of C# to use -->
         <LangVersion>default</LangVersion>
-        <XamarinAndroidXLifecycleProcessVersion Condition="'$(XamarinAndroidXLifecycleProcessVersion)' == ''">2.8.7.4</XamarinAndroidXLifecycleProcessVersion>
+        <XamarinAndroidXLifecycleProcessVersion Condition="'$(XamarinAndroidXLifecycleProcessVersion)' == ''">2.10.0.2</XamarinAndroidXLifecycleProcessVersion>
     </PropertyGroup>
 
     <!-- Define what happens on build and release -->

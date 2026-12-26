@@ -15,7 +15,7 @@ This is a wrapper library around the native Android and iOS Firebase SDKs which 
 ### Removed Auth provider implementations (Facebook, Apple, Google)
 The discontinued v3 packages `Plugin.Firebase.Auth.Google` and `Plugin.Firebase.Auth.Facebook` are incompatible with `Plugin.Firebase.Auth` 5.0 and later. Remove them when upgrading.
 
-For Google, Facebook, Apple and other providers, use the [native provider SDKs](https://firebase.google.com/docs/auth) in platform-specific code to obtain a Firebase credential. See [Native provider credentials](docs/auth.md#native-provider-credentials) for how to sign in or link that credential with Plugin.Firebase.Auth.
+For Google, Facebook, Apple and other providers, use the [native provider SDKs](https://firebase.google.com/docs/auth) in platform-specific code to obtain a Firebase credential. With `Plugin.Firebase.Auth` 5.0.1 and earlier, sign in through the native default Auth instance or link the credential through its current user. The plugin observes the resulting auth state. See [Native provider credentials](docs/auth.md#native-provider-credentials) for the platform entry points and the new methods in the next Auth release.
 
 View the [v4.0 pull request](https://github.com/TobiasBuchholz/Plugin.Firebase/pull/553) for more information.
 

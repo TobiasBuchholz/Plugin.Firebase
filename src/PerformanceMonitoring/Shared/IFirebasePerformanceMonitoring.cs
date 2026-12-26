@@ -47,8 +47,14 @@ public interface IFirebasePerformanceMonitoring : IDisposable
     /// Creates a custom HTTP network request metric.
     /// </summary>
     /// <param name="url">The request URL.</param>
-    /// <param name="httpMethod">The request HTTP method.</param>
+    /// <param name="httpMethod">
+    /// The request HTTP method. Must be one of GET, PUT, POST, DELETE, HEAD, PATCH, OPTIONS, TRACE or CONNECT
+    /// (compared case-insensitively).
+    /// </param>
     /// <returns>A new custom HTTP metric.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="httpMethod"/> is not one of the supported HTTP methods.
+    /// </exception>
     IFirebasePerformanceHttpMetric NewHttpMetric(
         string url,
         HttpMethod httpMethod
@@ -58,8 +64,14 @@ public interface IFirebasePerformanceMonitoring : IDisposable
     /// Creates a custom HTTP network request metric.
     /// </summary>
     /// <param name="url">The request URL.</param>
-    /// <param name="httpMethod">The request HTTP method.</param>
+    /// <param name="httpMethod">
+    /// The request HTTP method. Must be one of GET, PUT, POST, DELETE, HEAD, PATCH, OPTIONS, TRACE or CONNECT
+    /// (compared case-insensitively).
+    /// </param>
     /// <returns>A new custom HTTP metric.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="httpMethod"/> is not one of the supported HTTP methods.
+    /// </exception>
     IFirebasePerformanceHttpMetric NewHttpMetric(
         Uri url,
         HttpMethod httpMethod

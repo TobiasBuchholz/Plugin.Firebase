@@ -163,18 +163,24 @@ public sealed class StorageReferenceWrapper : IStorageReference
         _wrapped.GetData(
             maxSize,
             (data, error) => {
-                if(error == null && data != null) {
-                    if((long)data.Length > maxSize) {
-                        tcs.SetException(StorageExceptionFactory.CreateDownloadSizeExceeded((long) data.Length, maxSize));
+                // An exception escaping this native callback would never reach the caller's task.
+                try {
+                    if(error == null && data != null) {
+                        if((long)data.Length > maxSize) {
+                            tcs.SetException(StorageExceptionFactory.CreateDownloadSizeExceeded((long) data.Length, maxSize));
+                        } else {
+                            // Empty NSData has a null bytes pointer, which NSData.AsStream() rejects.
+                            tcs.SetResult(data.Length == 0 ? new MemoryStream([], writable: false) : data.AsStream());
+                        }
                     } else {
-                        tcs.SetResult(data.AsStream());
+                        tcs.SetException(
+                            error != null
+                                ? StorageExceptionFactory.Create(error)
+                                : new FirebaseException("Data is null")
+                        );
                     }
-                } else {
-                    tcs.SetException(
-                        error != null
-                            ? StorageExceptionFactory.Create(error)
-                            : new FirebaseException("Data is null")
-                    );
+                } catch(Exception e) {
+                    tcs.TrySetException(e);
                 }
             }
         );

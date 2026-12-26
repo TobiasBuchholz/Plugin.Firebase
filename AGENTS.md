@@ -6,7 +6,7 @@ Do **not** include private app details, proprietary business context, or secrets
 **See [CONTRIBUTING.md](CONTRIBUTING.md) for the complete contribution guide**, including design philosophy, API principles, versioning, and PR expectations.
 
 ## Repository map
-- `src/`: Package implementations (multi-targeted `net10.0`, `net10.0-android`, `net10.0-ios`)
+- `src/`: Package implementations (multi-targeted `net10.0`, `net10.0-android`, `net10.0-ios` and the matching `net11.0` frameworks)
 - `docs/`: Feature docs and setup guides
 - `sample/`: MAUI sample app
 - `tests/`: Integration test harness (runs on device)

@@ -1,7 +1,8 @@
 # CI/CD Guidance
 
-This repo targets multiple TFMs (`net10.0`, `net10.0-android`, `net10.0-ios`). CI can be kept
-lightweight by building `net10.0` only, and optionally adding Android/iOS builds on macOS.
+This repo targets multiple TFMs (`net10.0`, `net10.0-android`, `net10.0-ios` and the matching `net11.0`
+frameworks). CI can be kept lightweight by building `net10.0` only, and optionally adding Android/iOS
+builds on macOS.
 
 ## Suggested CI stages
 1) **Restore + build (net10.0 only)**
@@ -36,6 +37,22 @@ lightweight by building `net10.0` only, and optionally adding Android/iOS builds
 ## Publishing
 There is no publish workflow in this repository. To pack the component packages locally, see
 [Publishing a local debug pack](BUILDING.md#publishing-a-local-debug-pack--local).
+
+## Dependency updates
+Dependabot is configured in `.github/dependabot.yml`:
+
+- **GitHub Actions**: one grouped pull request per month.
+- **npm** (`tests/cloud-functions/functions`, `sample/playground-functions/functions`): grouped
+  security updates only. These folders back the emulator tests and the sample app and are not
+  part of any published package. Upgrade `firebase-admin` / `firebase-functions` majors by hand.
+- **NuGet**: unit test tooling only (`tests/Plugin.Firebase.UnitTests`). The native Firebase
+  bindings referenced from `src/` are bumped manually because they track the public API surface.
+
+To clear npm advisories locally without changing `package.json`:
+```
+npm audit fix --package-lock-only
+```
+Then run `npm ci` and `npm run build` in the same folder before committing.
 
 ## Repository workflows
 - CI (build + unit tests): `.github/workflows/ci.yml`

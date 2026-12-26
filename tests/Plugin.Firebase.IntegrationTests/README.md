@@ -66,6 +66,7 @@
 - `scripts/run-integration-emulators.sh android|ios` calls preflight automatically. Set `SKIP_INTEGRATION_PREFLIGHT=1` only for CI edge cases where another step has already guaranteed the environment.
 - GitHub summaries from `scripts/write-trx-github-summary.rb` include totals, failures, skips, slowest tests, and recent `[TEST START]` breadcrumbs when logs are present.
 - CI runs both suites in a non-UTC time zone, `Asia/Kolkata` (+05:30): the Android emulator starts with `-timezone Asia/Kolkata`, and the iOS app gets `SIMCTL_CHILD_TZ=Asia/Kolkata`. Use the same settings to reproduce a failure that only shows up outside UTC, and keep tests independent of the device time zone.
+- The app targets Android API 37, which blocks local network access, including the emulator's `10.0.2.2` host alias, until `ACCESS_LOCAL_NETWORK` is granted. The project grants it with `adb` after install, so emulator runs need no manual step; a direct `adb install` on an API 37 device does.
 
 The project references `DeviceRunners.Testing.Targets`, which provides the device implementation of `dotnet test` and bundles its CLI. It builds, deploys, starts the app in headless mode, and writes TRX results without a separately installed runner tool.
 
@@ -74,8 +75,8 @@ Run Android tests on the only connected emulator or device:
 ```sh
 dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTests.csproj \
   -c Debug \
-  -f net10.0-android \
-  -p:TargetFrameworks=net10.0-android \
+  -f net11.0-android \
+  -p:TargetFrameworks=net11.0-android \
   --logger trx \
   --results-directory artifacts/test-results/android
 ```
@@ -85,8 +86,8 @@ Run iOS tests on a specific simulator:
 ```sh
 dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTests.csproj \
   -c Debug \
-  -f net10.0-ios \
-  -p:TargetFrameworks=net10.0-ios \
+  -f net11.0-ios \
+  -p:TargetFrameworks=net11.0-ios \
   -p:RuntimeIdentifier=iossimulator-arm64 \
   -p:EnableCodeSigning=false \
   -p:DeviceRunnersDevice=<simulator-udid> \

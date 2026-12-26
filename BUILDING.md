@@ -1,10 +1,10 @@
 # Building Plugin.Firebase
 
 ## Prerequisites
-- .NET 11 SDK version matching `global.json` (the projects still target `net10.0`)
+- .NET 11 SDK version matching `global.json` (the packages target both `net10.0` and `net11.0`; the sample and integration test app target `net11.0`)
 - .NET 10 runtime (for the `net10.0` unit tests; the .NET 11 SDK does not include it)
-- Android workload (for `net10.0-android`)
-- iOS workload + Xcode (for `net10.0-ios`, macOS only)
+- Android workload (for `net10.0-android` and `net11.0-android`)
+- iOS workload + Xcode (for `net10.0-ios` and `net11.0-ios`, macOS only)
 
 Restore the pinned workloads (if needed):
 ```
@@ -54,7 +54,7 @@ Start the emulator suite from `tests/cloud-functions`:
 
 ```
 cd tests/cloud-functions/functions
-npm install --legacy-peer-deps
+npm install
 npm run build
 cd ..
 firebase emulators:start --only auth,firestore,functions,storage
@@ -97,8 +97,8 @@ Run the iOS suite on a specific simulator:
 ```
 dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTests.csproj \
   -c Debug \
-  -f net10.0-ios \
-  -p:TargetFrameworks=net10.0-ios \
+  -f net11.0-ios \
+  -p:TargetFrameworks=net11.0-ios \
   -p:RuntimeIdentifier=iossimulator-arm64 \
   -p:EnableCodeSigning=false \
   -p:DeviceRunnersDevice=<simulator-udid> \
@@ -110,8 +110,8 @@ Run the Android suite on the only connected emulator or device:
 ```
 dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTests.csproj \
   -c Debug \
-  -f net10.0-android \
-  -p:TargetFrameworks=net10.0-android \
+  -f net11.0-android \
+  -p:TargetFrameworks=net11.0-android \
   --logger trx \
   --results-directory artifacts/test-results/android
 ```

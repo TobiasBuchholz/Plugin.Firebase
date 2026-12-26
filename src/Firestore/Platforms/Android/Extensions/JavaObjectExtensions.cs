@@ -15,6 +15,8 @@ public static class JavaObjectExtensions
 {
     public static T Cast<T>(this IDictionary<string, Java.Lang.Object> @this, string? documentId = null)
     {
+        // without this a target that isn't a model, such as int or List<string>, came back as its default or empty
+        FirestoreValueConversion.EnsureDocumentTarget(typeof(T));
         return (T) ((IDictionary) @this).Cast(typeof(T), documentId);
     }
 

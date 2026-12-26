@@ -87,6 +87,8 @@ When selecting package versions for Android, best practice is to [choose a Fireb
 
 Plugin.Firebase 4.x defaults to Firebase BoM 33.0 as its minimum Android Firebase SDK line. Newer BoM lines, such as BoM 34.x / Crashlytics 20.x, should be adopted intentionally across the full Android Firebase dependency set rather than by upgrading one `Xamarin.Firebase.*` package in isolation.
 
+The packages include `net10.0` and `net11.0` assets. On `net11.0-android` the minimum Android version is API 24, the lowest level .NET 11 for Android supports. With .NET MAUI 11, `Plugin.Firebase.Auth` needs one explicit AndroidX package reference on Android; see the [Auth setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/auth.md#android-specifics).
+
 - Xamarin.Firebase.Analytics
 - Xamarin.Firebase.Auth
 - Xamarin.Firebase.AppCheck

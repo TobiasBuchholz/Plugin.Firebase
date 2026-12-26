@@ -79,22 +79,18 @@ public sealed partial class FirestoreFixture
     }
 
     [Fact]
-    public async Task reads_no_value_when_a_document_is_read_as_a_nullable_number()
+    public async Task reads_a_map_into_a_struct_property_with_firestore_properties()
     {
         var sut = CrossFirebaseFirestore.Current;
-        var document = GetTestingDocument(sut, "typed-nullable-number-root");
+        var document = GetTestingDocument(sut, "typed-nested-attributed-struct");
         await document.SetDataAsync(new Dictionary<object, object?> {
-            { "count", 7L }
+            { AttributedStructDocument.CounterField, new Dictionary<object, object?> { { AttributedCounter.CountField, 7L } } }
         });
 
-        var snapshot = await document.GetDocumentSnapshotAsync<int?>();
+        var data = (await document.GetDocumentSnapshotAsync<AttributedStructDocument>()).Data!;
 
-        // A document isn't a number. Until whole-document targets are validated (#784), Android fails to create
-        // the target and iOS reads null. Neither may make up a value such as 0.
-        int? data = null;
-        var error = Record.Exception(() => data = snapshot.Data);
-        Assert.Null(data);
-        Assert.True(error is null or InvalidOperationException, $"Unexpected error: {error}");
+        // a struct without IFirestoreObject has always been filled from a map, so the target check lets it through
+        Assert.Equal(7L, data.Counter.Count);
     }
 
     [Fact]

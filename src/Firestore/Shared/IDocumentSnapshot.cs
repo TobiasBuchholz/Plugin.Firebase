@@ -18,6 +18,12 @@ public interface IDocumentSnapshot<out T> : IDocumentSnapshot
     /// type, each read returns a copy of the converted value. A failed conversion isn't kept, so the next read converts
     /// again.
     /// </remarks>
+    /// <exception cref="InvalidCastException">
+    /// The document exists and <typeparamref name="T"/> isn't <see cref="object"/>, a dictionary or a model, or a
+    /// stored value doesn't match the type it is read into. A struct, or a class that can be enumerated, is a model
+    /// when it implements <see cref="IFirestoreObject"/> or has properties with the Firestore attributes. The same
+    /// holds for a map read into a property.
+    /// </exception>
     T? Data { get; }
 
     /// <summary>

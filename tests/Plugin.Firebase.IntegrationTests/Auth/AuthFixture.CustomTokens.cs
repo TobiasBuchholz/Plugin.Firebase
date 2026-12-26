@@ -186,5 +186,21 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             Assert.False(string.IsNullOrWhiteSpace(idTokenResult.SignInProvider));
         }
 
+
+        [Fact]
+        public async Task throws_key_not_found_for_missing_claim()
+        {
+            var sut = CrossFirebaseAuth.Current;
+            var email = IntegrationTestData.UniqueEmail("missing-claim");
+            await using var user = await AuthTestUserScope.CreateWithEmailAndPasswordAsync(sut, email);
+
+            var idTokenResult = await user.User.GetIdTokenResultAsync();
+
+            Assert.False(idTokenResult.Claims.ContainsKey("absent_claim"));
+            Assert.Throws<KeyNotFoundException>(() => idTokenResult.GetClaim<string>("absent_claim"));
+            Assert.Throws<KeyNotFoundException>(() => idTokenResult.GetClaim<int>("absent_claim"));
+            Assert.Throws<KeyNotFoundException>(() => idTokenResult.GetClaim<int?>("absent_claim"));
+        }
+
     }
 }

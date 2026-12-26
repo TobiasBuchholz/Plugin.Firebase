@@ -302,7 +302,9 @@ On iOS, `DateTime` and `DateTimeOffset` values now also convert directly to and 
 
 ### Null properties in iOS writes
 
-On iOS, a null `[FirestoreProperty]` value of a model is now written as an explicit Firestore null, as on Android. Previously iOS left the field out. This also applies to models nested in other models and lists. Every model that reads such a field needs a nullable property for it, or the writer has to leave the field out.
+On iOS, a null `[FirestoreProperty]` value of a model is now written as an explicit Firestore null, as on Android. Previously iOS left the field out. This also applies to models nested in other models and lists.
+
+To preserve a stored `null` when reading a model, use a nullable property such as `DateTime?`. On both platforms, a stored `null` resets a non-nullable `DateTime` property to `default(DateTime)`. A missing field leaves the property's initial value unchanged.
 
 - `SetDataAsync(model, SetOptions.Merge())`, and `SetData` with the same options on a batch or transaction, now replace a stored value with null when the model's property is null. Previously iOS kept the stored value. If you use a partially filled model as a patch, name the fields to write, or use a dictionary without the others:
 
@@ -342,7 +344,7 @@ Writing a `DateTime` whose `Kind` is `DateTimeKind.Unspecified` now throws `Argu
 - Common sources of Unspecified values:
   - `new DateTime(...)` without a kind, and `DateTime.Parse` of a string without an offset.
   - `DateTimeOffset.DateTime`, which drops the offset. Use `DateTimeOffset.UtcDateTime` instead.
-  - A model's `DateTime` property whose field is missing or null in the document. It reads as `default(DateTime)`, so writing the model back throws.
+  - A stored `null` resets a `DateTime` property to `default(DateTime)`, so writing the model back throws. The same happens if the field is missing and the property still has its default value.
   - UI controls: .NET MAUI `DatePicker.Date` can be Unspecified.
 - `DateTime` values read from Firestore are `Utc`, so writing them back is unaffected.
 

@@ -57,6 +57,22 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     }
 
     /// <summary>
+    /// Returns the task of a call for <paramref name="phoneNumber"/> that was made after <paramref name="callOrder"/>
+    /// and has already started: the call with <paramref name="callOrder"/> shares its result instead of starting.
+    /// Returns null if the call still starts, as a resend does, and as a call does that only a call for another number
+    /// overtook. <see cref="Start"/> checks this itself. A call that waited for another thread checks it before it
+    /// looks up what its start needs (the activity on Android), so a call that no longer starts can't fail on that.
+    /// </summary>
+    public Task? GetTaskIfSuperseded(string phoneNumber, long callOrder, bool forceResend = false)
+    {
+        lock(_gate) {
+            return !forceResend && _latestByNumber.TryGetValue(phoneNumber, out var later) && callOrder < later.LastCallOrder
+                ? later.Task
+                : null;
+        }
+    }
+
+    /// <summary>
     /// Starts a verification request for <paramref name="phoneNumber"/>, or returns the task of a pending request for the
     /// same number unless <paramref name="forceResend"/> is set.
     /// </summary>
@@ -110,8 +126,8 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     {
         lock(_gate) {
             var order = callOrder ?? NextCallOrder();
-            if(!forceResend && _latestByNumber.TryGetValue(phoneNumber, out var later) && order < later.LastCallOrder) {
-                return later.Task;
+            if(GetTaskIfSuperseded(phoneNumber, order, forceResend) is { } superseded) {
+                return superseded;
             }
             if(!forceResend && FindPending(phoneNumber) is { } pending) {
                 if(!pending.CanStillReportTo(host)) {

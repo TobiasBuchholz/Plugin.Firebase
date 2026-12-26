@@ -1503,6 +1503,92 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
+    public void posted_start_looks_up_host_and_starts_after_later_call_for_different_number()
+    {
+        var posted = new List<Action>();
+        var lookups = 0;
+        var taskA = PostVerifyWithHostLookup(PhoneNumberA, posted, () => {
+            lookups++;
+            return _host;
+        });
+        var (taskB, _) = Verify(PhoneNumberB);
+
+        Assert.Single(posted)();
+
+        Assert.Equal(1, lookups);
+        Assert.Equal(2, _nativeCalls.Count);
+        Assert.False(taskA.IsCompleted);
+        Assert.False(taskB.IsCompleted);
+    }
+
+    [Fact]
+    public async Task posted_start_does_not_look_up_host_after_later_call_for_same_number()
+    {
+        var posted = new List<Action>();
+        var first = PostVerifyWithHostLookup(PhoneNumberA, posted, () => throw new InvalidOperationException("no host"));
+        var (_, later) = Verify(PhoneNumberA);
+
+        Assert.Single(posted)();
+
+        Assert.False(first.IsCompleted);
+        later.OnCodeSent("vid-a", "token-a");
+        await first.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
+        Assert.Single(_nativeCalls);
+    }
+
+    [Fact]
+    public async Task posted_start_that_still_starts_faults_with_host_lookup_failure()
+    {
+        var posted = new List<Action>();
+        var (earlier, _) = Verify(PhoneNumberB);
+        var task = PostVerifyWithHostLookup(PhoneNumberA, posted, () => throw new InvalidOperationException("no host"));
+
+        Assert.Single(posted)();
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => task.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken));
+        Assert.Equal("no host", exception.Message);
+        Assert.Single(_nativeCalls);
+        Assert.False(earlier.IsCompleted);
+    }
+
+    [Fact]
+    public void posted_resend_looks_up_host_and_starts_after_later_call_for_same_number()
+    {
+        var posted = new List<Action>();
+        var lookups = 0;
+        var resend = PostVerifyWithHostLookup(PhoneNumberA, posted, () => {
+            lookups++;
+            return _host;
+        }, forceResend: true);
+        var (later, _) = Verify(PhoneNumberA);
+
+        Assert.Single(posted)();
+
+        Assert.Equal(1, lookups);
+        Assert.Equal(new[] { false, true }, _nativeCalls);
+        Assert.NotSame(later, resend);
+    }
+
+    [Fact]
+    public void call_is_only_superseded_by_a_later_call_for_its_number_that_started()
+    {
+        var first = _sut.NextCallOrder();
+        Assert.Null(_sut.GetTaskIfSuperseded(PhoneNumberA, first));
+
+        var later = _sut.NextCallOrder();
+        Assert.Throws<ArgumentException>(() => StartWithSynchronousFailure(PhoneNumberA, later));
+        Assert.Null(_sut.GetTaskIfSuperseded(PhoneNumberA, first));
+
+        Verify(PhoneNumberB);
+        Assert.Null(_sut.GetTaskIfSuperseded(PhoneNumberA, first));
+
+        var (task, _) = Verify(PhoneNumberA);
+        Assert.Same(task, _sut.GetTaskIfSuperseded(PhoneNumberA, first));
+        Assert.Null(_sut.GetTaskIfSuperseded(PhoneNumberA, first, forceResend: true));
+        Assert.Null(_sut.GetTaskIfSuperseded(PhoneNumberA, _sut.NextCallOrder()));
+    }
+
+    [Fact]
     public async Task start_that_cannot_be_posted_faults_task_without_running()
     {
         var task = CallbackThreadStart.Run(
@@ -1544,9 +1630,32 @@ public class PhoneNumberVerificationTrackerTests
         );
     }
 
-    private void StartWithSynchronousFailure(string phoneNumber)
+    // like PhoneNumberAuth: the host (there the activity) is only looked up if the posted call still starts
+    private Task PostVerifyWithHostLookup(
+        string phoneNumber,
+        List<Action> posted,
+        Func<object> getHost,
+        bool forceResend = false)
     {
-        _ = _sut.Start(phoneNumber, _host, (_, _) => throw new ArgumentException("native verification failed to start"));
+        var callOrder = _sut.NextCallOrder();
+        return CallbackThreadStart.Run(
+            isOnCallbackThread: false,
+            post: x => {
+                posted.Add(x);
+                return true;
+            },
+            () => _sut.GetTaskIfSuperseded(phoneNumber, callOrder, forceResend)
+                ?? _sut.Start(phoneNumber, getHost(), (_, passResendToken) => _nativeCalls.Add(passResendToken), callOrder, forceResend)
+        );
+    }
+
+    private void StartWithSynchronousFailure(string phoneNumber, long? callOrder = null)
+    {
+        _ = _sut.Start(
+            phoneNumber,
+            _host,
+            (_, _) => throw new ArgumentException("native verification failed to start"),
+            callOrder);
     }
 
     private string GetCredential(string verificationCode)

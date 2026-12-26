@@ -13,7 +13,7 @@ public interface IDocumentReference
     /// </summary>
     /// <param name="data">The data to write to the document.</param>
     /// <param name="options">An object to configure the set behavior.</param>
-    /// <exception cref="ArgumentException">A key of a map in the data is a <see cref="FieldPath"/>.</exception>
+    /// <exception cref="ArgumentException">A key of a map in the data isn't a string.</exception>
     Task SetDataAsync(object data, SetOptions? options = null);
 
     /// <summary>
@@ -25,7 +25,7 @@ public interface IDocumentReference
     /// supported by updates.
     /// </param>
     /// <param name="options">An object to configure the set behavior.</param>
-    /// <exception cref="ArgumentException">A key, also of a nested map, is a <see cref="FieldPath"/>.</exception>
+    /// <exception cref="ArgumentException">A key, also of a nested map, isn't a string.</exception>
     Task SetDataAsync(Dictionary<object, object?> data, SetOptions? options = null);
 
     /// <summary>
@@ -33,7 +33,7 @@ public interface IDocumentReference
     /// pass <c>SetOptions</c>, the provided data can be merged into an existing document.
     /// </summary>
     /// <param name="data">The data to write to the document.</param>
-    /// <exception cref="ArgumentException">A key, also of a nested map, is a <see cref="FieldPath"/>.</exception>
+    /// <exception cref="ArgumentException">A key, also of a nested map, isn't a string.</exception>
     Task SetDataAsync(params (object, object?)[] data);
 
     /// <summary>
@@ -42,7 +42,7 @@ public interface IDocumentReference
     /// </summary>
     /// <param name="options">An object to configure the set behavior.</param>
     /// <param name="data">The data to write to the document.</param>
-    /// <exception cref="ArgumentException">A key, also of a nested map, is a <see cref="FieldPath"/>.</exception>
+    /// <exception cref="ArgumentException">A key, also of a nested map, isn't a string.</exception>
     Task SetDataAsync(SetOptions options, params (object, object?)[] data);
 
     /// <summary>
@@ -51,8 +51,11 @@ public interface IDocumentReference
     /// <param name="data">
     /// The fields to update. A string key is a path that is split on dots. A <see cref="FieldPath"/> key takes each field name literally,
     /// so it can address a field whose name contains a dot. Both kinds of keys can be mixed.
-    /// Maps inside the values can't have <see cref="FieldPath"/> keys.
+    /// Maps inside the values only take string keys.
     /// </param>
+    /// <exception cref="ArgumentException">
+    /// A top-level key is neither a string nor a <see cref="FieldPath"/>, or a key of a nested map isn't a string.
+    /// </exception>
     Task UpdateDataAsync(Dictionary<object, object?> data);
 
     /// <summary>

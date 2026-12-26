@@ -123,9 +123,11 @@ await CrossFirebaseFirestore.Current
 ```
 
 `SetDataAsync` and `SetData` don't take `FieldPath` keys. Their dictionary keys are field names and aren't split on
-dots, so nest dictionaries to write a map. The same goes for `AddDocumentAsync` and for maps inside the values of an
-update. A `FieldPath` key in any of these throws `ArgumentException` and nothing is written. Inside a transaction's update
-function, `RunTransactionAsync` reports it as described in [Error handling](#error-handling).
+dots, so nest dictionaries to write a map.
+
+Every other key has to be a string: in `SetDataAsync`, `SetData` and `AddDocumentAsync`, at the top level of an update,
+and in maps inside written values. Any other key throws `ArgumentException` and nothing is written. Inside a
+transaction's update function, `RunTransactionAsync` reports it as described in [Error handling](#error-handling).
 
 ### Error handling
 
@@ -343,19 +345,21 @@ await document.SetDataAsync(("due", DateTime.SpecifyKind(dueDate, DateTimeKind.L
 await document.SetDataAsync(("due", new DateTimeOffset(dueDate, TimeSpan.FromHours(-5))));
 ```
 
-### FieldPath map key migration
+### Map key migration
 
-A `FieldPath` key in a dictionary passed to `SetDataAsync`, `SetData` or `AddDocumentAsync`, or in a map inside any written value, query filter value or cursor value, now throws `ArgumentException` on both platforms (see [Updating fields](#updating-fields)). Previously Android, and iOS for nested maps, wrote the value to a field named `Plugin.Firebase.Firestore.FieldPath`, and several such keys could collapse into one field. Top-level `FieldPath` keys of an update are unaffected.
+A dictionary key that isn't a string now throws `ArgumentException` on both platforms, in every write, query filter value and cursor value, and at every depth. The only exception is a `FieldPath` as a top-level key of an update (see [Updating fields](#updating-fields)). Previously Android, and iOS for nested maps, converted such keys with `ToString()`, so `1` became the field `1` and a `FieldPath` became a field named `Plugin.Firebase.Firestore.FieldPath`. On iOS, top-level keys such as an `int` or an enum failed inside the native SDK.
 
-- Nest dictionaries with string keys instead. Keys of a set aren't split on dots, so a field name that contains a dot needs no `FieldPath` there.
+- Convert the key yourself. For keys such as numbers and enums, `ToString()` gives the field name that earlier versions stored, so existing data still matches.
+- Nest dictionaries instead of using a `FieldPath` in a set. Keys of a set aren't split on dots.
+- On iOS, top-level native keys were passed through: `NSString`, and `Firebase.CloudFirestore.FieldPath` in updates. Use a `string` or `Plugin.Firebase.Firestore.FieldPath` instead.
 - In a transaction, `RunTransactionAsync` throws a `FirebaseException` with the `ArgumentException` as `InnerException`, and nothing is committed.
 
 ```c#
-// Before: wrote a field named "Plugin.Firebase.Firestore.FieldPath" on Android. Now: throws ArgumentException.
-await document.SetDataAsync((FieldPath.Of(["scores", "a@b.com"]), 5));
+// Before: wrote a field named "1" on Android. Now: throws ArgumentException.
+await document.SetDataAsync(new Dictionary<object, object?> { { 1, "a" } });
 
 // Works on both platforms.
-await document.SetDataAsync(("scores", new Dictionary<string, object?> { { "a@b.com", 5 } }));
+await document.SetDataAsync(new Dictionary<object, object?> { { 1.ToString(), "a" } });
 ```
 
 ### Transaction result migration

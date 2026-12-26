@@ -170,7 +170,7 @@ public static class DictionaryExtensions
             if(ReferenceEquals(key, firstFieldPath)) {
                 continue;
             }
-            moreFieldsAndValues.Add(key is FieldPath fieldPath ? fieldPath.ToNative() : key.ToString());
+            moreFieldsAndValues.Add(key is FieldPath fieldPath ? fieldPath.ToNative() : FirestoreMapKey.ToFieldName(key));
             moreFieldsAndValues.Add(value.ToJavaObject());
         }
         return (firstFieldPath.ToNative(), first.Value.ToJavaObject(), moreFieldsAndValues.ToArray());

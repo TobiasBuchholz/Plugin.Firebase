@@ -54,7 +54,7 @@ public static class CrossFirebase
                     + (firebaseOptions != null && name != null
                         ? "Initializing a named app does not create the default app. "
                         : "Check google-services.json and its package_name against ApplicationId, or supply explicit "
-                            + "FirebaseOptions only when TryGetDefaultApp(out _) returns false. ")
+                            + "FirebaseOptions only when TryGetDefaultApp(out var _) returns false. ")
                     + "AppCheck and other after-initialize hooks were skipped."
             );
         }

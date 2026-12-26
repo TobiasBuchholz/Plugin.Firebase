@@ -28,7 +28,9 @@ public interface IQuerySnapshot<T>
     /// Every read returns the same <c>IDocumentSnapshot</c> instances. They are separate from the snapshots in the
     /// document changes, so a change made through one snapshot's <c>Data</c> isn't visible through the other. This query
     /// snapshot keeps the snapshots it has returned, and any data already read from them, in memory for as long as it is
-    /// referenced.
+    /// referenced. On Android even reading the first document wraps the whole result. Each cached
+    /// document holds a JNI global reference, separately for this list and each distinct change list.
+    /// Page large results with <c>LimitedTo</c> and a cursor such as <c>StartingAfter</c>.
     /// </remarks>
     IEnumerable<IDocumentSnapshot<T>> Documents { get; }
 

@@ -102,7 +102,15 @@ var data = snapshot.Data;
 var name = data["name"] as string;
 ```
 
+**Next Firestore release** — Firestore 4.0.0 recreates class instances when reading snapshot data. The caching and native reference lifetime described below apply after upgrading.
+
 A snapshot converts its data the first time `Data` is read. For a class model, later reads of the same snapshot return that same instance, so changes you make to it stay visible through the snapshot, but they are not written to Firestore. A failed conversion isn't kept, so the next read of `Data` tries again. Query snapshots likewise return the same document snapshots each time you enumerate `Documents`, `DocumentChanges` or `GetDocumentChanges(...)`. Each of those lists has its own snapshots, so a change made through `Data` in one list isn't visible in another.
+
+On Android, accessing `Documents` wraps the entire result even if you only read the first item. Each cached document holds a JNI global reference while the query snapshot is reachable. The document list and each distinct change list retain their own references. Page large queries with `LimitedTo` and a cursor such as `StartingAfter`, and release earlier snapshots as you go.
+
+### Restarting Firestore
+
+After awaiting `TerminateAsync()`, only `ClearPersistenceAsync()` is supported on the terminated native instance. Other operations can raise `IllegalStateException` on Android or an Objective-C exception on iOS. Call `Restart()` to switch the wrapper to a fresh native instance. Reapply any custom `Settings` and call `UseEmulator` again if applicable before using it. Obtain new document, collection and query references.
 
 ### Updating fields
 
@@ -131,6 +139,8 @@ transaction's update function, `RunTransactionAsync` reports it as described in 
 
 ### Error handling
 
+> **Next Firestore release** — The exception wrapper and catch filter below require the next release. Firestore 4.0.0 exposes platform-specific failures. Keep your existing handlers until you upgrade. See [Firestore exception migration](#firestore-exception-migration) for the mapping.
+
 Every failure that the native Firestore SDK reports as a `com.google.firebase.FirebaseException` (Android, which
 includes `FirebaseFirestoreException`) or an `NSError` (iOS) is surfaced as `CrossPlatformFirebaseFirestoreException` (`Plugin.Firebase.Core.Exceptions`). That covers the tasks
 returned by `IFirebaseFirestore`, `IDocumentReference`, `ICollectionReference`, `IQuery` and `IWriteBatch`, the
@@ -150,9 +160,15 @@ Only native Firebase failures are wrapped. Argument validation by the native SDK
 `Java.Lang.IllegalArgumentException` on Android, or an Objective-C exception on iOS) and managed exceptions, such
 as data conversion errors, propagate unchanged.
 
+In shared code, match both native spellings of `NativeErrorCode`. For example, permission denial is
+`PERMISSION_DENIED` on Android and `PermissionDenied` on iOS.
+
 ```c#
 try {
     await CrossFirebaseFirestore.Current.GetDocument("pokemons/1").UpdateDataAsync(("name", "Bulbasaur"));
+} catch(CrossPlatformFirebaseFirestoreException e)
+    when(e.NativeErrorCode is "PERMISSION_DENIED" or "PermissionDenied") {
+    Console.WriteLine("Write denied.");
 } catch(CrossPlatformFirebaseFirestoreException e) {
     Console.WriteLine($"{e.NativeErrorDomain} {e.NativeErrorCode}: {e.NativeErrorMessage}");
 }
@@ -186,8 +202,7 @@ silently discarded, and an exception it throws is never observed. Custom task-li
 `ConfiguredTaskAwaitable` aren't detected, so don't return those either. Do asynchronous work before or after the
 transaction.
 
-`RunTransactionAsync` returns the value that the update function returned in the attempt that committed, as-is: the
-same instance, never converted to or from a Firestore value. A lazily evaluated result, such as a LINQ query over
+In the next release, `RunTransactionAsync` returns the value from the committed attempt as-is, preserving `DateTime.Kind` and `DateTimeOffset.Offset`. The result stays in .NET without conversion to a Firestore value. A lazily evaluated result, such as a LINQ query over
 transactional reads, is enumerated only after the transaction has finished, as with the native SDKs, so materialize it
 inside the update function, for example with `ToList()`, if it depends on the transaction.
 
@@ -196,6 +211,8 @@ inside the update function, for example with `ToList()`, if it depends on the tr
 Firestore stores dates as instants. A `DateTimeOffset` always identifies one. A `DateTime` must have `DateTimeKind.Utc` or `DateTimeKind.Local` and is stored as its UTC instant; writing one with `DateTimeKind.Unspecified`, such as `default(DateTime)`, throws `ArgumentException`. Use `DateTime.SpecifyKind` to say which time zone such a value is in. Dates are read back in UTC.
 
 ### Reading numbers
+
+Mapping a stored integer below −2⁵³ or above 2⁵³ to `double` can round the value. A `float` loses precision sooner. Use `long` for exact counters, including list elements and dictionary values.
 
 Firestore stores whole numbers as 64-bit integers and fractional numbers as doubles. Reading a
 document into a property of a numeric type (`byte`, `sbyte`, `short`, `ushort`, `int`, `uint`,
@@ -292,7 +309,6 @@ On iOS, `DateTime` and `DateTimeOffset` values now also convert directly to and 
 - Reads of such dates return the stored instant. Previously iOS shifted them the other way: the smallest timestamp read as 0001-01-03, and some instants, such as 1500-03-10, threw `ArgumentOutOfRangeException`. Values that older iOS builds wrote before 1582-10-15 were stored shifted, so they now read back at the shifted instant they were stored at, which Android and other clients already read. Rewrite them if you need the original values.
 - `DateTime.MinValue` with `DateTimeKind.Utc`, and `DateTimeOffset.MinValue`, can now be written on iOS. Previously the write failed with an "Invalid timestamp" exception from the native SDK.
 - Reads return exactly the stored microsecond. Previously the `NSDate` conversion could move a value into the previous microsecond, so a value read from a document didn't always match that document in `WhereEqualsTo` or work as a `StartingAfter` cursor.
-- On iOS, a `DateTime` returned from the `RunTransactionAsync<DateTime>` update function now comes back as the same instant, to the tick, instead of throwing `InvalidCastException`. Its `Kind` is `Utc` even if the returned value was `Local`. A `DateTimeOffset` result also comes back as the same instant to the tick, with a zero offset as before.
 - Public iOS helpers in `Plugin.Firebase.Firestore.Platforms.iOS.Extensions`:
   - `NSObjectExtensions.ToNSObject` now returns a `Firebase.Core.Timestamp` for `DateTime` and `DateTimeOffset` values instead of an `NSDate`.
   - `DateExtensions.ToDateTimeOffset(Timestamp)` and `DateExtensions.ToDateTime(Timestamp)` return the exact instant described above, instead of the calendar-shifted value.

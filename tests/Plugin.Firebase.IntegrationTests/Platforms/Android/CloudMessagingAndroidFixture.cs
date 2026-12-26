@@ -158,6 +158,7 @@ public sealed class CloudMessagingAndroidFixture
     public void raises_tap_once_when_remote_notification_intent_is_handled_twice()
     {
         using var intent = CreateRemoteTapIntent();
+        var extras = GetExtras(intent);
         var taps = new List<FCMNotificationTappedEventArgs>();
         using var subscription = SubscribeToTaps(taps.Add);
 
@@ -168,10 +169,42 @@ public sealed class CloudMessagingAndroidFixture
         var tap = Assert.Single(taps);
         Assert.Equal(("Remote body", "Remote title"), (tap.Notification.Body, tap.Notification.Title));
         Assert.Equal("orders/42", tap.Notification.Data["route"]);
-        Assert.DoesNotContain(FirebaseCloudMessagingImplementation.IntentKeyTapHandled, tap.Notification.Data.Keys);
-        // the payload stays on the intent for the app to read
-        Assert.Equal("orders/42", intent.GetStringExtra("route"));
-        Assert.Equal(RemoteMessageId, intent.GetStringExtra(RemoteMessageIdKey));
+        // the payload stays on the intent for the app to read, with nothing added to it
+        Assert.Equal(extras, GetExtras(intent));
+    }
+
+    [Fact]
+    public void raises_tap_once_when_remote_notification_intent_is_handled_again_as_a_copy()
+    {
+        using var intent = CreateRemoteTapIntent();
+        // Android starts a finished activity again with a new copy of its original intent
+        using var copy = new Intent(intent);
+        var taps = new List<FCMNotificationTappedEventArgs>();
+        using var subscription = SubscribeToTaps(taps.Add);
+
+        FirebaseCloudMessagingImplementation.OnNewIntent(intent);
+        FirebaseCloudMessagingImplementation.OnNewIntent(copy);
+
+        Assert.Single(taps);
+    }
+
+    [Fact]
+    public void raises_tap_for_another_remote_message_in_an_intent_copied_from_a_handled_one()
+    {
+        using var firstIntent = CreateRemoteTapIntent();
+        var taps = new List<FCMNotificationTappedEventArgs>();
+        using var subscription = SubscribeToTaps(taps.Add);
+        FirebaseCloudMessagingImplementation.OnNewIntent(firstIntent);
+        using var secondIntent = new Intent(firstIntent);
+        secondIntent.PutExtra(RemoteMessageIdKey, CreateRemoteMessageId());
+        secondIntent.PutExtra("route", "orders/43");
+
+        FirebaseCloudMessagingImplementation.OnNewIntent(secondIntent);
+        FirebaseCloudMessagingImplementation.OnNewIntent(secondIntent);
+        FirebaseCloudMessagingImplementation.OnNewIntent(firstIntent);
+
+        Assert.Equal(new[] { "orders/42", "orders/43" }, taps.Select(x => x.Notification.Data["route"]));
+        Assert.Equal(GetExtras(secondIntent).Keys.Order(), taps[1].Notification.Data.Keys.Order());
     }
 
     [Fact]
@@ -219,7 +252,7 @@ public sealed class CloudMessagingAndroidFixture
         var taps = new List<FCMNotificationTappedEventArgs>();
         using var subscription = SubscribeToTaps(taps.Add);
         FirebaseCloudMessagingImplementation.OnNewIntent(remoteIntent);
-        // an app can build the tap intent of a local notification from its activity's intent, which is marked by now
+        // an app can build the tap intent of a local notification from its activity's intent, which is handled by now
         using var localIntent = new Intent(remoteIntent);
         using var bundle = new FCMNotification(
             body: "Local body",
@@ -230,7 +263,6 @@ public sealed class CloudMessagingAndroidFixture
         FirebaseCloudMessagingImplementation.OnNewIntent(localIntent);
         FirebaseCloudMessagingImplementation.OnNewIntent(localIntent);
 
-        Assert.True(remoteIntent.GetBooleanExtra(FirebaseCloudMessagingImplementation.IntentKeyTapHandled, false));
         Assert.Equal(2, taps.Count);
         Assert.Equal("Remote body", taps[0].Notification.Body);
         Assert.Equal("Local body", taps[1].Notification.Body);
@@ -283,17 +315,26 @@ public sealed class CloudMessagingAndroidFixture
         FirebaseCloudMessagingImplementation.OnNewIntent(intent);
 
         Assert.Empty(taps);
-        Assert.False(intent.HasExtra(FirebaseCloudMessagingImplementation.IntentKeyTapHandled));
     }
 
     private const string RemoteMessageIdKey = "google.message_id";
-    private const string RemoteMessageId = "0:1700000000000000%0000000000000000";
+
+    // the plugin remembers handled message IDs for the whole process, so every test needs its own
+    private static string CreateRemoteMessageId()
+    {
+        return $"0:{Guid.NewGuid():N}";
+    }
+
+    private static Dictionary<string, string?> GetExtras(Intent intent)
+    {
+        return intent.Extras!.KeySet()!.ToDictionary(x => x, x => intent.GetStringExtra(x));
+    }
 
     // the extras the system tray notification of a remote message puts on the launch intent
     private static Intent CreateRemoteTapIntent()
     {
         var intent = new Intent();
-        intent.PutExtra(RemoteMessageIdKey, RemoteMessageId);
+        intent.PutExtra(RemoteMessageIdKey, CreateRemoteMessageId());
         intent.PutExtra("title", "Remote title");
         intent.PutExtra("body", "Remote body");
         intent.PutExtra("route", "orders/42");

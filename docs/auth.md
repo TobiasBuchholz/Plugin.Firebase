@@ -43,7 +43,7 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
 
 - Make sure you have added the SHA-1 fingerprint matching the keystore you've used for signing the app bundle to the android project settings in the firebase console: 
 
-![firestore_poco.png](../art/project_settings_sha1.png)
+![SHA-1 certificate fingerprints in the Android app settings in Firebase Console](https://raw.githubusercontent.com/TobiasBuchholz/Plugin.Firebase/58f3b92cfb580ce3a7536619e202bffafc113abc/art/project_settings_sha1.png)
 
 - On Android, .NET MAUI 11 resolves `Xamarin.AndroidX.Credentials` 1.6.x, while `Xamarin.Firebase.Auth` 123.0.0 pulls in the 1.2.x Play Services provider. To avoid `NU1608`, reference a provider version that matches the Credentials version in your app. For example, with Credentials 1.6.0.1, add this to your `.csproj`:
 
@@ -64,6 +64,16 @@ Since code should be documenting itself you can also take a look at the followin
 - [src/.../IFirebaseUser.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Auth/Shared/IFirebaseUser.cs)
 - [tests/.../AuthFixture.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/Plugin.Firebase.IntegrationTests/Auth/AuthFixture.cs)
 - [sample/.../AuthService.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/sample/Playground/Common/Services/Auth/AuthService.cs)
+
+### Email-link sign-in
+
+Set `ActionCodeSettings.HandleCodeInApp` to `true` before calling `SendSignInLink`. Call `SignInWithEmailLinkAsync` only if `IsSignInWithEmailLink(link)` returns true. On iOS, violating either precondition terminates the app during [sending](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Auth/Auth.swift#L1224-L1227) or [sign-in](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Auth/Auth.swift#L2195-L2205). On Android the task faults with `Java.Lang.IllegalArgumentException`, which the plugin does not wrap.
+
+### Reading integer claims
+
+For token expiry, use `result.ExpirationDate` on both platforms. In Auth 5.0.1, `GetClaim<long>` can throw `InvalidCastException` for a small integer on Android. Reading `Claims` can also throw `ArgumentException` for nested objects.
+
+In the **next Auth release**, use `GetClaim<long>` for signed integer claims instead of casting a boxed value. Android boxes small integers as `int` and larger ones within the signed 64-bit range as `long`. iOS typically boxes both as `long`. The same difference applies to `object` elements and values in collections returned by `GetClaim<T>`. For an existing boxed integer in range, use `Convert.ToInt64`.
 
 ### Native provider credentials
 
@@ -89,7 +99,7 @@ Use `LinkWithCredentialAsync(credential)` the same way when linking a provider c
 
 ### Updating profile data
 
-Use `UserProfileChangeRequest.Builder` when updating profile fields. Fields omitted from the request remain unchanged, `null` clears a field, and `""` is passed through to Firebase as an explicit value.
+Auth 5.0.1 exposes `UpdateProfileAsync(displayName, photoUrl)`. The **next Auth release** adds `UserProfileChangeRequest.Builder` to select which fields to update. Fields omitted from the request remain unchanged, `null` clears a field, and `""` is passed through to Firebase as an explicit value.
 
 ```csharp
 await CrossFirebaseAuth.Current.CurrentUser.UpdateProfileAsync(
@@ -100,11 +110,13 @@ await CrossFirebaseAuth.Current.CurrentUser.UpdateProfileAsync(
 );
 ```
 
-The legacy `UpdateProfileAsync(string? displayName = "", string? photoUrl = "")` overload treats `""` as omitted and is obsolete.
+The string overload treats `""` as omitted and becomes obsolete in the next release.
 
 ### Phone number verification
 
-Await `VerifyPhoneNumberAsync(phoneNumber)` before calling `SignInWithPhoneNumberVerificationCodeAsync(code)` or `LinkWithPhoneNumberVerificationCodeAsync(code)`. The task completes when the verification code has been sent and faults with `CrossPlatformFirebaseAuthException` when verification fails, for example for an invalid phone number or when the SMS quota is exceeded.
+On iOS, sign-in and linking use the last verification ID stored after a successful call. A failed call keeps the previous ID. Overlapping calls update the ID in completion order, even for different numbers. Await each verification before starting another.
+
+Await `VerifyPhoneNumberAsync(phoneNumber)` before calling `SignInWithPhoneNumberVerificationCodeAsync(code)` or `LinkWithPhoneNumberVerificationCodeAsync(code)`. In Auth 5.0.1 on Android the task returns before the SMS callback. The example and Android behavior below describe the **next Auth release**, where the task waits for verification and faults with `CrossPlatformFirebaseAuthException` when verification fails, for example for an invalid phone number or when the SMS quota is exceeded.
 
 ```csharp
 await CrossFirebaseAuth.Current.VerifyPhoneNumberAsync("+15555550100");
@@ -127,7 +139,9 @@ Call `UseAppLanguage()` to reset to the app language.
 
 ## User reauthentication and reload
 
-Call `CurrentUser.ReauthenticateWithEmailAndPasswordAsync(email, password)` before sensitive email/password user operations that require recent authentication.
+In Auth 5.0.1, use `CrossFirebaseAuth.Current.ReloadCurrentUserAsync()` to refresh the current user. Reauthenticate through the native SDK.
+
+The **next Auth release** adds two methods to `IFirebaseUser`. Call `CurrentUser.ReauthenticateWithEmailAndPasswordAsync(email, password)` before sensitive email/password user operations that require recent authentication.
 Call `CurrentUser.ReloadAsync()` to refresh that user from the backend. This is the preferred thin-wrapper API because Firebase exposes reload on the user object.
 
 For example, after sending an email-verification message, reload the user before reading `IsEmailVerified` again:
@@ -140,17 +154,25 @@ if(user is not null) {
 }
 ```
 
-`ReloadCurrentUserAsync()` remains available for existing code, but is obsolete. New code should prefer `CurrentUser.ReloadAsync()` after checking `CurrentUser` is not `null`.
+`ReloadCurrentUserAsync()` becomes obsolete in that release.
 
 ## Error handling
+
+Check for empty email and password inputs before calling Auth. Android rejects them before making a request with `Java.Lang.IllegalArgumentException`, which bypasses the plugin's exception handler. In the next release, `ReauthenticateWithEmailAndPasswordAsync` can throw during the call itself, before returning a task.
 
 Native Firebase Auth failures are wrapped in `CrossPlatformFirebaseAuthException`. The wrapper preserves the original native exception in `InnerException` and exposes stable inspection fields for the native exception type, domain, code, and message.
 
 `FirebaseAuthErrorClassifier.TryClassify(...)` is an optional, best-effort helper for common failures such as invalid credentials, missing users, user collisions, weak passwords, recent-login requirements, and throttling. Call it explicitly in your app code when you want a simple cross-platform branch. When classification returns `null`, fall back to `NativeExceptionTypeName`, `NativeErrorDomain`, `NativeErrorCode`, `NativeErrorMessage`, or `InnerException`.
 
+The example uses the **next release** sign-in method. On Auth 5.0.1, pass `createsUserAutomatically: false` as the third argument to avoid creating an account after a failed sign-in.
+
 ```csharp
 public async Task<string?> SignInAsync(string email, string password)
 {
+    if(string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password)) {
+        return "Enter an email address and password.";
+    }
+
     try {
         await CrossFirebaseAuth.Current.SignInWithEmailAndPasswordAsync(email, password);
         return null;

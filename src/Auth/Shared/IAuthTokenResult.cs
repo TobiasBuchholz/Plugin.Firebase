@@ -58,6 +58,10 @@ public interface IAuthTokenResult
     /// A JSON <c>null</c> claim read as a non-nullable value type throws; currently that is a
     /// <see cref="NullReferenceException"/>.
     /// </para>
+    /// <para>
+    /// Collection elements or values requested as <see cref="object"/> preserve the platform-specific
+    /// integer types described on <see cref="Claims"/>. Use a typed collection for consistent numeric types.
+    /// </para>
     /// </remarks>
     /// <param name="key">Key of the claim</param>
     /// <typeparam name="T">Type of the claim</typeparam>
@@ -87,6 +91,11 @@ public interface IAuthTokenResult
     /// set by the developer via the Admin SDK. Nested JSON objects are represented as dictionaries, and nested JSON arrays are represented
     /// as lists.
     /// </summary>
+    /// <remarks>
+    /// Android boxes integers in the signed 32-bit range as <see cref="int"/> and larger signed integers
+    /// as <see cref="long"/>. iOS typically uses <see cref="long"/> for both. For signed 64-bit values,
+    /// use <c>GetClaim&lt;long&gt;</c> or <c>Convert.ToInt64</c> instead of casting the boxed value.
+    /// </remarks>
     IDictionary<string, object> Claims { get; }
 
     /// <summary>

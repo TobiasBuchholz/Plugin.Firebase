@@ -10,6 +10,10 @@ public partial interface IFirebaseAuth : IDisposable
     /// </summary>
     /// <remarks>
     /// <para>
+    /// On iOS each success replaces the stored verification ID in completion order. Failure preserves
+    /// the previous ID. Await each verification before starting another, even for a different number.
+    /// </para>
+    /// <para>
     /// The returned task completes when the verification code has been sent, so a following
     /// <see cref="SignInWithPhoneNumberVerificationCodeAsync"/> or <see cref="LinkWithPhoneNumberVerificationCodeAsync"/>
     /// call can use it. The task faults with <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseAuthException"/>
@@ -59,7 +63,8 @@ public partial interface IFirebaseAuth : IDisposable
     Task<IFirebaseUser> SignInWithCustomTokenAsync(string token);
 
     /// <summary>
-    /// Signs in using the verification code that was send to the given phone number after calling <c>VerifyPhoneNumberAsync(phoneNumber)</c>.
+    /// Signs in using the verification code sent to the phone number.
+    /// On iOS this uses the last successfully completed verification. See <see cref="VerifyPhoneNumberAsync"/>.
     /// </summary>
     /// <remarks>
     /// Android: uses the verification of the latest <see cref="VerifyPhoneNumberAsync"/> call. While a repeat call for
@@ -82,6 +87,11 @@ public partial interface IFirebaseAuth : IDisposable
     /// <summary>
     /// Signs in using an email address and email sign-in link.
     /// </summary>
+    /// <remarks>
+    /// Call only if <see cref="IsSignInWithEmailLink"/> returns true for this link.
+    /// Otherwise iOS terminates the process and Android faults the task with an unwrapped
+    /// <c>Java.Lang.IllegalArgumentException</c>.
+    /// </remarks>
     /// <param name="email">The user’s email address.</param>
     /// <param name="link">The email sign-in link.</param>
     /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
@@ -95,7 +105,8 @@ public partial interface IFirebaseAuth : IDisposable
     Task<IFirebaseUser> SignInAnonymouslyAsync();
 
     /// <summary>
-    /// Link the signed in user with a phone number.
+    /// Links the signed-in user with a phone number.
+    /// On iOS this uses the last successfully completed verification. See <see cref="VerifyPhoneNumberAsync"/>.
     /// </summary>
     /// <remarks>
     /// Android: uses the verification of the latest <see cref="VerifyPhoneNumberAsync"/> call. While a repeat call for
@@ -118,6 +129,11 @@ public partial interface IFirebaseAuth : IDisposable
     /// <summary>
     /// Sends a sign in with email link to provided email address.
     /// </summary>
+    /// <remarks>
+    /// Set <see cref="ActionCodeSettings.HandleCodeInApp"/> to true before calling.
+    /// Otherwise iOS terminates the process and Android faults the task with an unwrapped
+    /// <c>Java.Lang.IllegalArgumentException</c>.
+    /// </remarks>
     /// <param name="toEmail">The email address of the user.</param>
     /// <param name="actionCodeSettings">An <c>ActionCodeSettings</c> object containing settings related to handling action codes.</param>
     Task SendSignInLink(string toEmail, ActionCodeSettings actionCodeSettings);

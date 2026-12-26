@@ -50,5 +50,6 @@ public sealed class ActionCodeSettings
     /// <summary>
     /// Gets or sets whether the action code link will open in a mobile app or web browser.
     /// </summary>
+    /// <remarks>Required to be true for <see cref="IFirebaseAuth.SendSignInLink"/>.</remarks>
     public bool HandleCodeInApp { get; set; }
 }

@@ -276,8 +276,9 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
-    public void retry_after_host_stopped_passes_resend_token()
+    public void retry_of_pending_resend_after_host_stopped_passes_no_resend_token()
     {
+        // with the token, native would start a second verification and send another code
         var (_, first) = Verify(PhoneNumberA);
         first.OnCodeSent("vid-a1", "token-a1");
         var (_, resend) = Verify(PhoneNumberA);
@@ -285,8 +286,81 @@ public class PhoneNumberVerificationTrackerTests
 
         Verify(PhoneNumberA);
 
-        Assert.Equal(new[] { null, "token-a1", "token-a1" }, _resendTokensPassed);
+        Assert.Equal(new[] { null, "token-a1", null }, _resendTokensPassed);
         Assert.Equal("vid-a1:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void retry_of_pending_resend_with_different_host_passes_no_resend_token()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        first.OnCodeSent("vid-a1", "token-a1");
+        Verify(PhoneNumberA);
+
+        Verify(PhoneNumberA, new object());
+
+        Assert.Equal(new[] { null, "token-a1", null }, _resendTokensPassed);
+    }
+
+    [Fact]
+    public void retry_of_pending_resend_after_reuse_window_passes_no_resend_token()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        first.OnCodeSent("vid-a1", "token-a1");
+        Verify(PhoneNumberA);
+        _time.Advance(Tracker.NativeSessionReuseWindow);
+
+        Verify(PhoneNumberA);
+
+        Assert.Equal(new[] { null, "token-a1", null }, _resendTokensPassed);
+    }
+
+    [Fact]
+    public void timeout_of_previous_verification_does_not_end_pending_resend()
+    {
+        // native can attach the retry to the previous verification, whose auto-retrieval then times out
+        var (_, first) = Verify(PhoneNumberA);
+        first.OnCodeSent("vid-a1", "token-a1");
+        var (task, resend) = Verify(PhoneNumberA);
+        resend.OnHostStopped(_host);
+        var (_, retry) = Verify(PhoneNumberA);
+
+        retry.OnCodeAutoRetrievalTimeOut("vid-a1");
+
+        Assert.False(task.IsCompleted);
+        var failure = new InvalidOperationException("quota exceeded");
+        resend.OnVerificationFailed(failure);
+        Assert.Same(failure, AssertFaultedWith<InvalidOperationException>(task));
+        Assert.Equal("vid-a1:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void timeout_callback_of_resend_without_code_sent_supplies_new_verification_id()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        first.OnCodeSent("vid-a1", "token-a1");
+        var (task, resend) = Verify(PhoneNumberA);
+
+        resend.OnCodeAutoRetrievalTimeOut("vid-a2");
+
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal("vid-a2:654321", GetCredential("654321"));
+    }
+
+    [Fact]
+    public void request_after_retried_resend_completed_passes_latest_resend_token()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        first.OnCodeSent("vid-a1", "token-a1");
+        var (_, resend) = Verify(PhoneNumberA);
+        resend.OnHostStopped(_host);
+        var (_, retry) = Verify(PhoneNumberA);
+        retry.OnCodeSent("vid-a2", "token-a2");
+
+        var (task, _) = Verify(PhoneNumberA);
+
+        Assert.Equal(new[] { null, "token-a1", null, "token-a2" }, _resendTokensPassed);
+        Assert.False(task.IsCompleted);
     }
 
     [Fact]

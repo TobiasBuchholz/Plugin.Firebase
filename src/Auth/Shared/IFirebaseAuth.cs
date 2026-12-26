@@ -25,7 +25,8 @@ public partial interface IFirebaseAuth : IDisposable
     /// Android: a call for the same number while the previous call is still pending shares that call's result. A
     /// double tap calls the native SDK only once. The plugin calls it again, and restarts the timeout for all pending
     /// callers, if the current activity is a different one, if the plugin saw an activity used for this pending
-    /// verification stop since the last native call, or if that call was at least 120 seconds ago.
+    /// verification stop since the last native call, or if that call was at least 120 seconds ago. Such a repeat call
+    /// doesn't pass the resend token, so it doesn't force a new code.
     /// </para>
     /// <para>
     /// Android: before it sends the code, the native SDK runs app verification, which can show a reCAPTCHA challenge.

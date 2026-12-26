@@ -28,7 +28,8 @@ public sealed class PhoneNumberAuth
                 .SetActivity(activity)
                 .SetCallbacks(callbacks);
             if(resendToken is not null) {
-                // with a resend token, native skips its per-number session reuse and starts a new verification
+                // With a resend token, native skips its per-number session reuse and starts a new verification. The
+                // tracker only passes it for a new request, not when it repeats the native call of a pending one.
                 options.SetForceResendingToken(resendToken);
             }
 

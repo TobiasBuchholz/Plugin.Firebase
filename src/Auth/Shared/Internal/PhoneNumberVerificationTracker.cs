@@ -51,29 +51,32 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     /// of the last native call, no host of this request has reported a stop since (see
     /// <see cref="Request.OnHostStopped"/>), and that call is more recent than <see cref="NativeSessionReuseWindow"/>.
     /// Otherwise it runs <paramref name="startNativeVerification"/> again for the same request and restarts its
-    /// timeout. The earlier callbacks stay valid too: if the host stopped during app verification, the native SDK can
-    /// still report to them and ignore the repeated call.
+    /// timeout. That call gets no resend token: with one the native SDK would start a second verification and send
+    /// another code. Without one it attaches the call to the session it has for the number, ignores it while a call
+    /// without a token is still in app verification, or starts a new verification if it has no session. The earlier
+    /// callbacks stay valid too and can still complete the request.
     /// <para>
     /// The time limit is needed because a retry can attach to a native session that already reported its result while the
     /// host was stopped. That session never reports again, and only a call after the window replaces it.
     /// </para>
     /// <para>
-    /// <paramref name="startNativeVerification"/> receives the request its callbacks report to, and the resend token from
-    /// the last code sent to this number, if any. It runs under the tracker's lock: if it throws, the previous request
-    /// stays the latest. The native call only schedules work; its callbacks are delivered later.
+    /// <paramref name="startNativeVerification"/> receives the request its callbacks report to and, for a new request,
+    /// the resend token from the last code sent to this number, if any. It runs under the tracker's lock: if it throws,
+    /// the previous request stays the latest. The native call only schedules work; its callbacks are delivered later.
     /// </para>
     /// </remarks>
     public Task Start(string phoneNumber, object host, Action<Request, TResendToken?> startNativeVerification)
     {
         lock(_gate) {
-            _resendTokens.TryGetValue(phoneNumber, out var resendToken);
             if(_latest is { IsPending: true } pending && pending.PhoneNumber == phoneNumber) {
                 if(!pending.CanStillReportTo(host)) {
-                    startNativeVerification(pending, resendToken);
+                    // no resend token: with one, native would start a second verification and send another code
+                    startNativeVerification(pending, null);
                     pending.OnStarted(host);
                 }
                 return pending.Task;
             }
+            _resendTokens.TryGetValue(phoneNumber, out var resendToken);
             var previous = _latest;
             var request = new Request(this, phoneNumber);
             if(previous?.PhoneNumber == phoneNumber) {
@@ -201,6 +204,11 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         {
             lock(_owner._gate) {
                 if(!IsLatest || _ended) {
+                    return;
+                }
+                if(!_codeSent && verificationId == VerificationId) {
+                    // The previous verification for this number timed out: native attached a repeat call to it because
+                    // this request's own verification didn't exist yet. That one reports a new ID.
                     return;
                 }
                 _ended = true;

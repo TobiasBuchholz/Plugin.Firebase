@@ -56,6 +56,26 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     }
 
     /// <summary>
+    /// Returns how the call with <paramref name="callOrder"/> ends if a call made after it has already started: the
+    /// latest request's task if that is for the same number, otherwise a canceled task. Returns null if the call can
+    /// still start, as a resend for the same number does. <see cref="Start"/> checks this itself. A call that waited
+    /// for another thread checks it before it looks up what its start needs (the activity on Android), so a call that
+    /// no longer starts can't fail on that.
+    /// </summary>
+    public Task? GetTaskIfSuperseded(string phoneNumber, long callOrder, bool forceResend = false)
+    {
+        lock(_gate) {
+            if(_latest is not { } later || callOrder >= _latestStartedCallOrder) {
+                return null;
+            }
+            if(later.PhoneNumber != phoneNumber) {
+                return Task.FromCanceled(new CancellationToken(canceled: true));
+            }
+            return forceResend ? null : later.Task;
+        }
+    }
+
+    /// <summary>
     /// Starts a verification request for <paramref name="phoneNumber"/>, or returns the task of a pending request for the
     /// same number unless <paramref name="forceResend"/> is set.
     /// </summary>
@@ -108,13 +128,8 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     {
         lock(_gate) {
             var order = callOrder ?? NextCallOrder();
-            if(_latest is { } later && order < _latestStartedCallOrder) {
-                if(later.PhoneNumber != phoneNumber) {
-                    return Task.FromCanceled(new CancellationToken(canceled: true));
-                }
-                if(!forceResend) {
-                    return later.Task;
-                }
+            if(GetTaskIfSuperseded(phoneNumber, order, forceResend) is { } superseded) {
+                return superseded;
             }
             if(!forceResend && FindPending(phoneNumber) is { } pending) {
                 if(!pending.CanStillReportTo(host)) {

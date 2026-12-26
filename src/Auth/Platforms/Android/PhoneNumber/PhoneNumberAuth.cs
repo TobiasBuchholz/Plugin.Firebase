@@ -20,8 +20,9 @@ public sealed class PhoneNumberAuth
     /// Starts the verification on the main thread, where the native SDK delivers its callbacks and Android reports
     /// activity stops. <paramref name="getActivity"/> runs there too, so a call from another thread uses the activity
     /// that is current when the verification starts. Calls keep the order in which they were made: one that is still
-    /// waiting for the main thread doesn't replace a later call that has already started there. With
-    /// <paramref name="forceResendingToken"/> the call always starts a new native verification.
+    /// waiting for the main thread doesn't replace a later call that has already started there, and doesn't look up
+    /// the activity either. With <paramref name="forceResendingToken"/> the call always starts a new native
+    /// verification.
     /// </summary>
     internal Task VerifyPhoneNumberAsync(
         Func<Activity> getActivity,
@@ -29,7 +30,10 @@ public sealed class PhoneNumberAuth
         PhoneAuthProvider.ForceResendingToken? forceResendingToken = null)
     {
         var callOrder = _verifications.NextCallOrder();
-        return StartOnMainThread(() => Start(getActivity(), phoneNumber, forceResendingToken, callOrder));
+        return StartOnMainThread(
+            () => _verifications.GetTaskIfSuperseded(phoneNumber, callOrder, forceResend: forceResendingToken is not null)
+                ?? Start(getActivity(), phoneNumber, forceResendingToken, callOrder)
+        );
     }
 
     internal PhoneAuthProvider.ForceResendingToken? GetForceResendingToken(string phoneNumber)

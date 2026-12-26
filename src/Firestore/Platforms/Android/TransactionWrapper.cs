@@ -55,6 +55,9 @@ public sealed class TransactionWrapper : ITransaction
 
     public ITransaction UpdateData(IDocumentReference document, Dictionary<object, object?> data)
     {
+        if(data.ToFieldPathUpdate() is var (fieldPath, value, moreFieldsAndValues)) {
+            return _wrapped.Update(document.ToNative(), fieldPath, value, moreFieldsAndValues).ToAbstract();
+        }
         return _wrapped.Update(document.ToNative(), data.ToJavaObjectDictionary()).ToAbstract();
     }
 

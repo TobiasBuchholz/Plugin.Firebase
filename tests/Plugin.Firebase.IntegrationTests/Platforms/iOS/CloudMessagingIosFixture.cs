@@ -258,14 +258,14 @@ public sealed class CloudMessagingIosFixture
     }
 
     [IosFact]
-    public void converts_string_alert_payload_without_image_to_empty_image_url()
+    public void converts_string_alert_payload_without_image_to_null_image_url()
     {
         var userInfo = new NSDictionary("aps", new NSDictionary("alert", "Hello"));
 
         var notification = userInfo.ToFCMNotification();
 
         Assert.Equal(("Hello", ""), (notification.Body, notification.Title));
-        Assert.Equal("", notification.ImageUrl);
+        Assert.Null(notification.ImageUrl);
     }
 
     [IosFact]

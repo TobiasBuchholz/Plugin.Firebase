@@ -223,7 +223,7 @@ As of .NET 10 and the AdamE Firebase iOS bindings 12.x, Native AOT needs the tri
 - Don't use `MtouchLink=SdkOnly`/`None`, `TrimMode=partial`, or a per-assembly `TrimMode=copy` on a `Firebase.*` assembly: these leave the binding assemblies unprocessed. Rooting them with `TrimmerRootAssembly` is fine.
 - Symptoms of an unprocessed binding assembly: the build warns `MT2387: It's not safe to remove the dynamic registrar, because Firebase.<Name> references 'ObjCRuntime.BlockLiteral..ctor ...'`, and at runtime any call that passes a block throws `System.Diagnostics.UnreachableException` from `BlockLiteral.FindTrampoline`. That includes `SubscribeToTopicAsync` and listeners such as `AddAuthStateListener` and `AddSnapshotListener`, which apps often register at startup.
 - Reflection-based code isn't trim-safe either: Firestore's model mapping is not currently compatible with full trimming or Native AOT (see the [Firestore docs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/firestore.md)), and Functions `CallAsync<TResponse>` deserializes the response with reflection-based `System.Text.Json`.
-- If you can't meet these requirements, remove `PublishAot`. iOS Release builds then use Mono, whose default `SdkOnly` link mode leaves the binding assemblies untrimmed, and the SDK keeps the dynamic registrar for them.
+- If you can't meet these requirements, remove `PublishAot`. iOS Release builds then default to Mono on .NET 10 and CoreCLR on .NET 11. On devices, both default to partial trimming (`SdkOnly`), which leaves the binding assemblies untrimmed and keeps the dynamic registrar available.
 
 ## Contributions
 

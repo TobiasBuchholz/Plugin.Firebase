@@ -22,7 +22,8 @@ public interface IDocumentSnapshot<out T> : IDocumentSnapshot
     /// The document exists and <typeparamref name="T"/> isn't <see cref="object"/>, a dictionary or a model, or a
     /// stored value doesn't match the type it is read into. A struct, or a class that can be enumerated, is a model
     /// when it implements <see cref="IFirestoreObject"/> or has properties with the Firestore attributes. The same
-    /// holds for a map read into a property.
+    /// holds for a map read into a property. A stored null read into a property of a non-nullable value type also
+    /// throws, except for <see cref="DateTime"/> and <see cref="DateTimeOffset"/>, which get their default value.
     /// </exception>
     T? Data { get; }
 

@@ -70,7 +70,9 @@ This class is represented in firestore like this:
 
 ![firestore_poco.png](../art/firestore_poco.png)
 
-A stored array can contain `null` entries. Reading it into a list property keeps them as `null` when the element type is a reference type such as `string` or `object`, or a nullable value type such as `int?`. A list of a non-nullable value type such as `IList<int>` can't hold `null`, so reading an array with a `null` entry into it throws an `ArgumentNullException` when you read `snapshot.Data`. Both platforms behave the same way.
+A stored array can contain `null` entries. Reading it into a list property keeps them as `null` when the element type is a reference type such as `string` or `object`, or a nullable value type such as `int?`. A list of a non-nullable value type such as `IList<int>` can't hold `null`, so reading an array with a `null` entry into it throws an `ArgumentNullException` when you read `snapshot.Data`. The same applies to a `null` value read into a dictionary with a non-nullable value type, such as `Dictionary<string, int>`, dates included. Both platforms behave the same way.
+
+A stored `null` read into a `[FirestoreProperty]` property replaces the property's initial value with `null` if its type is a reference type or a nullable value type. A property of a non-nullable value type, such as `int`, `bool`, an enum, `char` or a struct model, throws an `InvalidCastException` when you read `snapshot.Data`. Only `DateTime` and `DateTimeOffset` get their default value instead, because a server timestamp is `null` in local snapshots until the server confirms the write. A field that is missing from the document leaves the property unchanged.
 
 ### Writing numbers
 
@@ -236,6 +238,8 @@ numbers. For example, these throw:
   dictionary or a model
 - a field name or map key read into a dictionary whose key type can't hold text, such as `int`
 - any value read into a `char`, because `char` isn't a Firestore type
+- a `null` read into a model property of a non-nullable value type other than `DateTime` and
+  `DateTimeOffset` (see [Usage](#usage))
 
 Text reads into `string`, booleans into `bool`, numbers into numeric and enum types as described
 above, timestamps into `DateTime` and `DateTimeOffset`, geo points into `GeoPoint`, references
@@ -303,6 +307,14 @@ On iOS, `DateTime` and `DateTimeOffset` values now also convert directly to and 
 - On Android, a list of `string` keeps the `null` entry. Previously it became an empty string. A list of `int`, `long`, `float`, `double`, `decimal` or `bool` throws `ArgumentNullException` when you read `snapshot.Data`. Previously the entry became `0` or `false`.
 - On iOS, `null` entries were dropped, so the list was shorter than the stored array and later entries moved to lower indexes: `["a", null, "b"]` read into an `IList<string>` gave two entries. They're now kept, so that list has three entries. A list of a non-nullable value type such as `IList<int>` throws `ArgumentNullException` when you read `snapshot.Data`. Previously `[1, null, 3]` gave `[1, 3]`.
 - If a stored array can contain `null`, use a nullable element type such as `IList<int?>` for a list of a value type.
+
+### Null fields in typed reads
+
+A stored `null` now reads into a `[FirestoreProperty]` property the same way on both platforms (see [Usage](#usage)). Compared with Plugin.Firebase.Firestore 4.0.0:
+
+- On Android, `null` replaces the property's initial value, such as `= new List<string>()`. Previously the property kept it. Now only a missing field does.
+- A `null` read into a property of a non-nullable value type other than `DateTime` and `DateTimeOffset` throws `InvalidCastException` when you read `snapshot.Data`. This includes numbers, `bool`, enums, `char` and struct models. Previously Android kept the initial value and iOS set the default, such as `0` or `false`. Use a nullable type such as `int?` if the field can be `null`.
+- On Android, a `null` read into a `DateTime` or `DateTimeOffset` property sets its default value. Previously the property kept its initial value.
 
 ### Firestore exception migration
 

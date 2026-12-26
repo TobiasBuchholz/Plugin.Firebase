@@ -300,6 +300,24 @@ On iOS, `DateTime` and `DateTimeOffset` values now also convert directly to and 
 - On iOS, `null` entries were dropped, so the list was shorter than the stored array and later entries moved to lower indexes: `["a", null, "b"]` read into an `IList<string>` gave two entries. They're now kept, so that list has three entries. A list of a non-nullable value type such as `IList<int>` throws `ArgumentNullException` when you read `snapshot.Data`. Previously `[1, null, 3]` gave `[1, 3]`.
 - If a stored array can contain `null`, use a nullable element type such as `IList<int?>` for a list of a value type.
 
+### Null properties in iOS writes
+
+On iOS, a null `[FirestoreProperty]` value of a model is now written as an explicit Firestore null, as on Android. Previously iOS left the field out. This also applies to models nested in other models and lists. Every model that reads such a field needs a nullable property for it, or the writer has to leave the field out.
+
+- `SetDataAsync(model, SetOptions.Merge())`, and `SetData` with the same options on a batch or transaction, now replace a stored value with null when the model's property is null. Previously iOS kept the stored value. If you use a partially filled model as a patch, name the fields to write, or use a dictionary without the others:
+
+```c#
+// "note" holds "keep" in Firestore, and model.Note is null.
+// Before: iOS kept "keep". Now: "note" becomes null on both platforms.
+await document.SetDataAsync(model, SetOptions.Merge());
+
+// Either of these keeps "note".
+await document.SetDataAsync(model, SetOptions.MergeFields("name"));
+await document.SetDataAsync(new Dictionary<object, object?> { { "name", model.Name } }, SetOptions.Merge());
+```
+
+- A model with a null property no longer matches a map that earlier iOS versions stored without that field, because Firestore compares whole maps. `FieldValue.ArrayRemove` leaves the old element in place without an error, and `FieldValue.ArrayUnion` adds a second one. `WhereEqualsTo`, `WhereArrayContains`, `WhereArrayContainsAny` and `WhereFieldIn` don't match it. `SetOptions.MergeFields` doesn't change this. Rewrite the affected documents, or pass a dictionary without the null fields to match the old maps. Maps written by Android already contained the nulls, so they now match on iOS too.
+
 ### Firestore exception migration
 
 Firestore methods and snapshot listeners expose native Firebase failures as `CrossPlatformFirebaseFirestoreException` on both platforms. See [Error handling](#error-handling) for the exception and its native metadata.
@@ -350,6 +368,11 @@ await document.SetDataAsync(("due", new DateTimeOffset(dueDate, TimeSpan.FromHou
 - A lazily evaluated result, such as a LINQ query, is returned as-is too, so it's enumerated only after the transaction has finished. Materialize it inside the update function, for example with `ToList()`, if it reads from the transaction.
 - An `async` update function, or one that returns a task through an `object` result, now makes `RunTransactionAsync` throw `ArgumentException` without committing (see [Error handling](#error-handling)). Previously the conversion failed on the task inside the update function. On Android that aborted the transaction, and `RunTransactionAsync` threw the native task's `Java.Lang.RuntimeException`. On iOS the failure didn't abort the transaction, so the writes made before the first `await` were committed, and `RunTransactionAsync` then threw a `FirebaseException` carrying the conversion error's message.
 - On Android, `Plugin.Firebase.Firestore.Platforms.Android.TransactionFunction<TResult>` is now internal. It was an implementation detail of `RunTransactionAsync`; call `RunTransactionAsync` instead.
+
+### Settings and snapshot data migration
+
+- `FirestoreSettings` now requires a `host`. To use the default backend, leave `CrossFirebaseFirestore.Current.Settings` alone. Previously `new FirestoreSettings()` compiled, but assigning it to `Settings` failed because the native SDKs don't accept a null host.
+- Reading `snapshot.Data` again now returns the same instance for a class model. Previously each read created a new object, so changes you made to one weren't visible in the next (see [Usage](#usage)).
 
 ### Numeric write migration
 

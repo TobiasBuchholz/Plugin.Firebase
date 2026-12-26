@@ -43,6 +43,40 @@ public sealed partial class FirestoreNullabilityFixture
     }
 
     [Fact]
+    public async Task merges_write_null_model_properties_unless_the_field_is_left_out()
+    {
+        var sut = CrossFirebaseFirestore.Current;
+        var document = GetTestingDocument(sut, "merge-null-properties");
+        await document.SetDataAsync(new Dictionary<object, object?> {
+            { NullableFirestoreItem.NullableStringField, "keep" },
+            { NullableFirestoreItem.QueryMarkerField, "seed" }
+        });
+
+        await document.SetDataAsync(
+            new NullableFirestoreItem { QueryMarker = "merge-fields" },
+            SetOptions.MergeFields(NullableFirestoreItem.QueryMarkerField));
+        await AssertStoredAsync("keep", "merge-fields");
+
+        await document.SetDataAsync(
+            new Dictionary<object, object?> { { NullableFirestoreItem.QueryMarkerField, "dictionary" } },
+            SetOptions.Merge());
+        await AssertStoredAsync("keep", "dictionary");
+
+        await document.SetDataAsync(new NullableFirestoreItem { QueryMarker = "model" }, SetOptions.Merge());
+        await AssertStoredAsync(null, "model");
+
+        async Task AssertStoredAsync(string? expectedString, string expectedMarker)
+        {
+            var stored = FirestoreAssertions.Require(
+                (await document.GetDocumentSnapshotAsync<Dictionary<string, object?>>(Source.Server)).Data
+            );
+            // the indexer throws if the field is missing, so null here means a stored null
+            Assert.Equal(expectedString, stored[NullableFirestoreItem.NullableStringField]);
+            Assert.Equal(expectedMarker, stored[NullableFirestoreItem.QueryMarkerField]);
+        }
+    }
+
+    [Fact]
     public async Task updates_nested_object_dictionary_maps_from_document_batch_and_transaction_writes()
     {
         var sut = CrossFirebaseFirestore.Current;

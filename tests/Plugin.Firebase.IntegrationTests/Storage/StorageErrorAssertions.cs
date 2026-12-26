@@ -28,6 +28,18 @@ internal static class StorageErrorAssertions
         }
     }
 
+    // StorageException.ERROR_CANCELED on Android.
+    public static void Canceled(Exception? exception)
+    {
+        Assert.Equal("-13040", NativeStorageFailure(exception).NativeErrorCode);
+    }
+
+    // Android reports a download it can't write to the local file as ERROR_UNKNOWN.
+    public static void LocalFileNotWritable(Exception? exception)
+    {
+        Assert.Equal("-13000", NativeStorageFailure(exception).NativeErrorCode);
+    }
+
     private static CrossPlatformFirebaseStorageException NativeStorageFailure(Exception? exception)
     {
         var storageException = Assert.IsType<CrossPlatformFirebaseStorageException>(exception);

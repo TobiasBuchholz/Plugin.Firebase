@@ -95,6 +95,8 @@ reference.DownloadFile(Path.Combine(directory, "report 1.pdf"));
 
 Android still parses strings that start with `file:/` as URIs and decodes their percent escapes. iOS doesn't, so pass a plain path in shared code.
 
+`IStorageTransferTask.RemoveObserver` now removes the observer from every status it was added for, on both platforms. Previously only the last `AddObserver` call for the same delegate was undone, so an observer added for `Progress` and then `Success` kept receiving progress updates after it was removed.
+
 Failures that the native Storage SDKs report now surface as `CrossPlatformFirebaseStorageException` on both platforms (see [Error handling](#error-handling)). These are breaking changes; update `catch` blocks and failure observers before upgrading:
 
 - On Android, tasks returned by `IStorageReference` methods and `IStorageTransferTask.AwaitAsync()` previously faulted with the native `Firebase.Storage.StorageException`. A `catch` for `Firebase.Storage.StorageException`, or for its native base types `Firebase.FirebaseException` and `Java.Lang.Exception`, no longer matches; catch `CrossPlatformFirebaseStorageException` and read `NativeErrorCode` and `NativeHttpResultCode`, or the native exception from `InnerException`. A `catch (FirebaseException)` for `Plugin.Firebase.Core.Exceptions.FirebaseException` didn't match these failures before and now does.

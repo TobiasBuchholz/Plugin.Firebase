@@ -25,7 +25,7 @@ public interface IStorageTransferTask
     void AddObserver(StorageTaskStatus status, Action<IStorageTaskSnapshot> observer);
 
     /// <summary>
-    /// Removes the single observer action.
+    /// Removes the observer action from every status it was added for.
     /// </summary>
     /// <param name="observer">The observer action of the task to remove.</param>
     void RemoveObserver(Action<IStorageTaskSnapshot> observer);

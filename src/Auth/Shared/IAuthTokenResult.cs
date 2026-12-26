@@ -33,22 +33,33 @@ public interface IAuthTokenResult
     /// <item><description>
     /// Claims are not coerced between JSON types. Reading a string or boolean claim as a numeric type or an enum, a
     /// numeric or boolean claim as a <see cref="string"/>, a numeric claim as a <see cref="bool"/>, or any claim as
-    /// <see cref="char"/> throws <see cref="InvalidCastException"/>.
+    /// <see cref="char"/> throws <see cref="InvalidCastException"/>. So does reading an array or object claim as a
+    /// type that isn't a list or dictionary.
     /// </description></item>
     /// </list>
     /// <para>
-    /// The elements of a requested list type follow the same rules.
+    /// The elements of a requested list type and the values of a requested dictionary type follow the same rules, so a
+    /// numeric value, or a nested object, in a dictionary read with <see cref="string"/> values throws
+    /// <see cref="InvalidCastException"/>.
+    /// </para>
+    /// <para>
+    /// Numbers are converted, and range checked, from the value the native JSON parser stores. Digits the parser has
+    /// already rounded away can't be recovered. On iOS, the parser stores some numbers that don't fit a 64-bit integer
+    /// or a <see cref="double"/>, such as integers outside the 64-bit range, as a decimal number with more digits, and
+    /// those stored digits are used. Android parses such numbers as <see cref="double"/>, so there they keep only
+    /// <see cref="double"/> precision and can convert differently.
     /// </para>
     /// <para>
     /// A JSON <c>null</c> claim read as a non-nullable value type throws; currently that is a
-    /// <see cref="NullReferenceException"/>. If the token has no claim named <paramref name="key"/>, the call throws.
-    /// The exception type is platform-specific and not part of this contract: currently it is
-    /// <see cref="KeyNotFoundException"/> on Android and <see cref="NullReferenceException"/> on iOS.
+    /// <see cref="NullReferenceException"/>.
     /// </para>
     /// </remarks>
     /// <param name="key">Key of the claim</param>
     /// <typeparam name="T">Type of the claim</typeparam>
     /// <returns>The claim value converted to <typeparamref name="T"/>.</returns>
+    /// <exception cref="KeyNotFoundException">
+    /// The token has no claim named <paramref name="key"/>.
+    /// </exception>
     /// <exception cref="OverflowException">
     /// The claim is numeric and its value doesn't fit <typeparamref name="T"/>.
     /// </exception>

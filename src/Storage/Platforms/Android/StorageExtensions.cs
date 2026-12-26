@@ -52,12 +52,23 @@ public static class StorageExtensions
 
     public static NativeStorageMetadata ToNative(this IStorageMetadata @this)
     {
-        var builder = new NativeStorageMetadata.Builder()
-            .SetCacheControl(@this.CacheControl)
-            .SetContentDisposition(@this.ContentDisposition)
-            .SetContentEncoding(@this.ContentEncoding)
-            .SetContentLanguage(@this.ContentLanguage)
-            .SetContentType(@this.ContentType);
+        // The native builder sends every field that was set, and an explicit null deletes the stored value.
+        var builder = new NativeStorageMetadata.Builder();
+        if(@this.CacheControl != null) {
+            builder.SetCacheControl(@this.CacheControl);
+        }
+        if(@this.ContentDisposition != null) {
+            builder.SetContentDisposition(@this.ContentDisposition);
+        }
+        if(@this.ContentEncoding != null) {
+            builder.SetContentEncoding(@this.ContentEncoding);
+        }
+        if(@this.ContentLanguage != null) {
+            builder.SetContentLanguage(@this.ContentLanguage);
+        }
+        if(@this.ContentType != null) {
+            builder.SetContentType(@this.ContentType);
+        }
 
         @this
             .CustomMetadata?

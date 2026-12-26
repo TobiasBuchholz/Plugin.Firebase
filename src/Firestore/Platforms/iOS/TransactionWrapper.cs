@@ -21,7 +21,7 @@ public sealed class TransactionWrapper : ITransaction
     }
 
     /// <inheritdoc/>
-    public override string ToString()
+    public override string? ToString()
     {
         return _wrapped.ToString();
     }
@@ -94,7 +94,7 @@ public sealed class TransactionWrapper : ITransaction
     /// <inheritdoc/>
     public ITransaction UpdateData(IDocumentReference document, Dictionary<object, object?> data)
     {
-        return _wrapped.UpdateData(data.ToNSObjectDictionary(), document.ToNative()).ToAbstract();
+        return _wrapped.UpdateData(data.ToNSObjectUpdateDictionary(), document.ToNative()).ToAbstract();
     }
 
     /// <inheritdoc/>

@@ -88,15 +88,21 @@ public sealed class FirebaseFirestoreImplementation : DisposableBase, IFirebaseF
                     return null;
                 }
             );
-        } catch(Exception) when(exception != null) {
-            // the task faulted with the error assigned in the last attempt; surface its managed failure instead
-            if(exception is CrossPlatformFirebaseFirestoreException) {
-                // rethrow without resetting the stack trace of the call that failed inside the update function
-                ExceptionDispatchInfo.Throw(exception);
+        } catch(Exception e) {
+            // No exception filters here: the .NET 11.0 CoreCLR interpreter, which runs iOS Debug builds, skips a
+            // filter in a generic async method (https://github.com/dotnet/runtime/issues/137632).
+            if(exception != null) {
+                // the task faulted with the error assigned in the last attempt; surface its managed failure instead
+                if(exception is CrossPlatformFirebaseFirestoreException) {
+                    // rethrow without resetting the stack trace of the call that failed inside the update function
+                    ExceptionDispatchInfo.Throw(exception);
+                }
+                throw exception;
             }
-            throw exception;
-        } catch(Exception e) when(FirestoreExceptionFactory.IsNativeFirestoreException(e)) {
-            throw FirestoreExceptionFactory.Create(e);
+            if(FirestoreExceptionFactory.IsNativeFirestoreException(e)) {
+                throw FirestoreExceptionFactory.Create(e);
+            }
+            throw;
         }
         return result;
     }

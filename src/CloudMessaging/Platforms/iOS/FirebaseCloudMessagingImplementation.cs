@@ -1,5 +1,6 @@
 using Firebase.CloudMessaging;
 using Plugin.Firebase.CloudMessaging.EventArgs;
+using Plugin.Firebase.CloudMessaging.Internal;
 using Plugin.Firebase.CloudMessaging.Platforms.iOS.Extensions;
 using Plugin.Firebase.Core.Exceptions;
 using UserNotifications;
@@ -16,7 +17,7 @@ public sealed class FirebaseCloudMessagingImplementation
         IUNUserNotificationCenterDelegate,
         IMessagingDelegate
 {
-    private FCMNotification _missedTappedNotification;
+    private readonly NotificationTapRelay _notificationTaps = new();
 
     /// <summary>
     /// Initializes the Firebase Cloud Messaging service and registers for remote notifications.
@@ -113,9 +114,8 @@ public sealed class FirebaseCloudMessagingImplementation
     /// <remarks>
     /// Raises <see cref="NotificationReceived"/>, then calls <paramref name="completionHandler"/> exactly once.
     /// The presentation options are chosen after the subscribers return, so a subscriber can still set
-    /// <c>is_silent_in_foreground</c> in <see cref="FCMNotification.Data"/>. Check <see cref="FCMNotification.Data"/>
-    /// for <see langword="null"/> first: it is null when the payload has no alert or <c>notification</c> dictionary,
-    /// for example for local notifications, and such a notification can't be marked silent this way.
+    /// <c>is_silent_in_foreground</c> in <see cref="FCMNotification.Data"/>, which holds the payload's user info
+    /// entries, also for a payload without an alert or <c>notification</c> dictionary such as a local notification.
     /// A silent notification completes with <see cref="UNNotificationPresentationOptions.None"/>; any other
     /// notification completes with <see cref="UNNotificationPresentationOptions.Banner"/>,
     /// <see cref="UNNotificationPresentationOptions.List"/> and <see cref="UNNotificationPresentationOptions.Sound"/>.
@@ -182,8 +182,7 @@ public sealed class FirebaseCloudMessagingImplementation
     /// handler is still called and the exception then propagates out of this method.
     /// On both paths, <see cref="FCMNotification.Data"/> carries the response's
     /// <see cref="UNNotificationResponse.ActionIdentifier"/> under the <c>ActionIdentifier</c> key, replacing a
-    /// sender-supplied value with that key. A notification without <see cref="FCMNotification.Data"/> is raised
-    /// as a copy whose data holds only that entry.
+    /// sender-supplied value with that key.
     /// </remarks>
     /// <param name="center">The notification center.</param>
     /// <param name="response">The user's response to the notification.</param>
@@ -213,16 +212,20 @@ public sealed class FirebaseCloudMessagingImplementation
             // response arriving before any subscriber keeps its ActionIdentifier too
             var notification = WithActionIdentifier(getNotification(), getActionIdentifier());
 
-            if(_notificationTapped == null) {
-                _missedTappedNotification = notification;
-            } else {
-                _notificationTapped.Invoke(this, new FCMNotificationTappedEventArgs(notification));
-            }
+            OnNotificationTapped(notification);
         }
         finally {
             // the delegate contract requires completing exactly once, even if a subscriber throws
             completionHandler();
         }
+    }
+
+    /// <summary>
+    /// Raises <see cref="NotificationTapped"/>, or keeps the notification until the first subscriber is added.
+    /// </summary>
+    internal void OnNotificationTapped(FCMNotification notification)
+    {
+        _notificationTaps.Raise(this, notification);
     }
 
     private static FCMNotification WithActionIdentifier(
@@ -234,20 +237,8 @@ public sealed class FirebaseCloudMessagingImplementation
             return notification;
         }
 
-        const string key = nameof(UNNotificationResponse.ActionIdentifier);
-        if(notification.Data == null) {
-            // userInfo whose aps dictionary has no alert, or that has neither an aps nor a notification
-            // dictionary (such as a local notification), converts to FCMNotification.Empty(), whose Data is
-            // null and has no setter; copy it with a dictionary so the action is not dropped
-            return new FCMNotification(
-                notification.Body,
-                notification.Title,
-                notification.ImageUrl,
-                new Dictionary<string, string> { { key, actionIdentifier } }
-            ) { ChannelId = notification.ChannelId };
-        }
-
-        notification.Data[key] = actionIdentifier;
+        // the native conversion always gives a writable Data
+        notification.Data[nameof(UNNotificationResponse.ActionIdentifier)] = actionIdentifier;
         return notification;
     }
 
@@ -270,7 +261,10 @@ public sealed class FirebaseCloudMessagingImplementation
     [Export("messaging:didReceiveRegistration:")]
     public void DidReceiveRegistration(Messaging messaging, string installationId)
     {
-        RegistrationReceived?.Invoke(this, new FCMRegistrationReceivedEventArgs(installationId));
+        // native also reports a nil ID when the registration is cleared or not loaded yet
+        if(!string.IsNullOrEmpty(installationId)) {
+            RegistrationReceived?.Invoke(this, new FCMRegistrationReceivedEventArgs(installationId));
+        }
     }
 
     /// <summary>
@@ -330,20 +324,9 @@ public sealed class FirebaseCloudMessagingImplementation
     /// <inheritdoc/>
     public event EventHandler<FCMErrorEventArgs> Error;
 
-    private event EventHandler<FCMNotificationTappedEventArgs> _notificationTapped;
-
     /// <inheritdoc/>
     public event EventHandler<FCMNotificationTappedEventArgs> NotificationTapped {
-        add {
-            _notificationTapped += value;
-            if(_missedTappedNotification != null) {
-                _notificationTapped?.Invoke(
-                    this,
-                    new FCMNotificationTappedEventArgs(_missedTappedNotification)
-                );
-                _missedTappedNotification = null;
-            }
-        }
-        remove => _notificationTapped -= value;
+        add => _notificationTaps.Add(this, value);
+        remove => _notificationTaps.Remove(value);
     }
 }

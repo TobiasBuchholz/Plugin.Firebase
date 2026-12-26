@@ -38,17 +38,13 @@ namespace Plugin.Firebase.IntegrationTests.CloudMessaging
         [Fact]
         public async Task replays_notification_tap_when_handler_is_registered_late()
         {
-            var sut = CrossFirebaseCloudMessaging.Current;
-            var missedNotificationField = sut.GetType().GetField(
-                "_missedTappedNotification",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            Assert.NotNull(missedNotificationField);
-
+            var sut = (FirebaseCloudMessagingImplementation) CrossFirebaseCloudMessaging.Current;
             var expectedNotification = new FCMNotification(
                 body: "Tapped body",
                 title: "Tapped title",
-                data: new Dictionary<string, string> { { "source", "reflection" } });
-            missedNotificationField.SetValue(sut, expectedNotification);
+                data: new Dictionary<string, string> { { "source", "kept" } });
+            // no subscriber yet, so the tap is kept
+            sut.OnNotificationTapped(expectedNotification);
 
             using var notificationTapped = new EventProbe<FCMNotificationTappedEventArgs>(
                 handler => sut.NotificationTapped += handler,
@@ -60,7 +56,65 @@ namespace Plugin.Firebase.IntegrationTests.CloudMessaging
 
             Assert.Equal("Tapped title", args.Notification.Title);
             Assert.Equal("Tapped body", args.Notification.Body);
-            Assert.Equal("reflection", args.Notification.Data["source"]);
+            Assert.Equal("kept", args.Notification.Data["source"]);
+        }
+
+        [Fact]
+        public void does_not_replay_kept_tap_again_after_first_subscriber_throws()
+        {
+            var sut = (FirebaseCloudMessagingImplementation) CrossFirebaseCloudMessaging.Current;
+            sut.OnNotificationTapped(new FCMNotification(body: "Kept body", title: "Kept title"));
+            var throwingCalls = 0;
+            var laterTaps = new List<FCMNotificationTappedEventArgs>();
+            EventHandler<FCMNotificationTappedEventArgs> throwing = (_, _) => {
+                throwingCalls++;
+                throw new InvalidOperationException("subscriber failure");
+            };
+            EventHandler<FCMNotificationTappedEventArgs> later = (_, args) => laterTaps.Add(args);
+
+            try {
+                var exception = Assert.Throws<InvalidOperationException>(() => sut.NotificationTapped += throwing);
+                sut.NotificationTapped += later;
+
+                Assert.Equal("subscriber failure", exception.Message);
+                Assert.Equal(1, throwingCalls);
+                Assert.Empty(laterTaps);
+            }
+            finally {
+                sut.NotificationTapped -= later;
+                sut.NotificationTapped -= throwing;
+            }
+        }
+
+        [Fact]
+        public async Task raises_each_tap_once_when_the_first_subscriber_is_added_during_delivery()
+        {
+            var sut = (FirebaseCloudMessagingImplementation) CrossFirebaseCloudMessaging.Current;
+            const int rounds = 200;
+
+            for(var round = 0; round < rounds; round++) {
+                var taps = 0;
+                EventHandler<FCMNotificationTappedEventArgs> handler = (_, _) => Interlocked.Increment(ref taps);
+                using var start = new Barrier(2);
+
+                try {
+                    var delivery = Task.Run(() => {
+                        start.SignalAndWait();
+                        sut.OnNotificationTapped(new FCMNotification(body: "Racing body"));
+                    });
+                    var subscription = Task.Run(() => {
+                        start.SignalAndWait();
+                        sut.NotificationTapped += handler;
+                    });
+                    await Task.WhenAll(delivery, subscription).WaitAsync(IntegrationTestTimeouts.ShortCallback);
+
+                    // raised directly or replayed, but never left kept for a second subscriber
+                    Assert.Equal(1, Volatile.Read(ref taps));
+                }
+                finally {
+                    sut.NotificationTapped -= handler;
+                }
+            }
         }
 
 #if FCM_INSTALLATION_ID_ENABLED

@@ -2,14 +2,18 @@ namespace Plugin.Firebase.Firestore;
 
 /// <summary>
 /// A <c>IDocumentSnapshot</c> object contains data read from a document in your Firestore database. The data can be extracted with the data
-/// property. For a <c>IDocumentSnapshot</c> object that points to a non-existing document, any data access will return null. You can use
-/// the exists property to explicitly verify a documents existence.
+/// property. For a <c>IDocumentSnapshot</c> object that points to a non-existing document, the data property returns the default value of
+/// <typeparamref name="T"/>: null for a reference type or a nullable value type, and otherwise the type's default, such as <c>0</c> for
+/// <see cref="int"/> or a struct with default fields. With a reference type, null therefore means that the document doesn't exist. With a
+/// value type that isn't nullable, a non-existing document can't be told from one that holds default values.
 /// </summary>
 /// <typeparam name="T">The type of the document item.</typeparam>
 public interface IDocumentSnapshot<out T> : IDocumentSnapshot
 {
     /// <summary>
-    /// Retrieves all fields in the document as the given generic type. Returns null if the document doesn't exist.
+    /// Retrieves all fields in the document as the given generic type. Returns the default value of <typeparamref name="T"/> if the
+    /// document doesn't exist: null for a reference type or a nullable value type, and otherwise the type's default, such as
+    /// <c>0</c> for <see cref="int"/> or a struct with default fields.
     /// </summary>
     /// <remarks>
     /// The document is converted to <typeparamref name="T"/> the first time this property is read. When

@@ -29,7 +29,7 @@ public static class FCMNotificationExtensions
             bundle.GetString(BundleKeyBody),
             bundle.GetString(BundleKeyTitle),
             bundle.GetString(BundleKeyImageUrl),
-            bundle.GetBundle(BundleKeyData).ToDictionary()) {
+            bundle.GetBundle(BundleKeyData)?.ToDictionary()) {
             ChannelId = bundle.GetString(BundleKeyChannelId)
         };
     }

@@ -44,29 +44,37 @@ public sealed class StorageTransferTaskWrapper : IStorageTransferTask
     private void ObserveStatusPause(Action<IStorageTaskSnapshot> observer)
     {
         var listener = new OnPausedListener(x => observer.Invoke(x.ToAbstract()));
-        _observerRegistrations.Add(observer, () => _transferTask.RemoveOnPausedListener(listener));
-        _transferTask.AddOnPausedListener(listener);
+        _observerRegistrations.Add(observer, () => {
+            _transferTask.AddOnPausedListener(listener);
+            return () => _transferTask.RemoveOnPausedListener(listener);
+        });
     }
 
     private void ObserveStatusProgress(Action<IStorageTaskSnapshot> observer)
     {
         var listener = new OnProgressListener(x => observer.Invoke(x.ToAbstract()));
-        _observerRegistrations.Add(observer, () => _transferTask.RemoveOnProgressListener(listener));
-        _transferTask.AddOnProgressListener(listener);
+        _observerRegistrations.Add(observer, () => {
+            _transferTask.AddOnProgressListener(listener);
+            return () => _transferTask.RemoveOnProgressListener(listener);
+        });
     }
 
     private void ObserveStatusSuccess(Action<IStorageTaskSnapshot> observer)
     {
         var listener = new OnSuccessListener(x => observer.Invoke(x.ToAbstract()));
-        _observerRegistrations.Add(observer, () => _transferTask.RemoveOnSuccessListener(listener));
-        _transferTask.AddOnSuccessListener(listener);
+        _observerRegistrations.Add(observer, () => {
+            _transferTask.AddOnSuccessListener(listener);
+            return () => _transferTask.RemoveOnSuccessListener(listener);
+        });
     }
 
     private void ObserveStatusFailure(Action<IStorageTaskSnapshot> observer)
     {
         var listener = new OnFailureListener(x => observer.Invoke(StorageTaskTaskSnapshotWrapper.FromError(x)));
-        _observerRegistrations.Add(observer, () => _transferTask.RemoveOnFailureListener(listener));
-        _transferTask.AddOnFailureListener(listener);
+        _observerRegistrations.Add(observer, () => {
+            _transferTask.AddOnFailureListener(listener);
+            return () => _transferTask.RemoveOnFailureListener(listener);
+        });
     }
 
     public void RemoveObserver(Action<IStorageTaskSnapshot> observer)

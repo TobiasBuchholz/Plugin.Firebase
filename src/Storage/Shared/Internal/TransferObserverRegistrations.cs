@@ -4,22 +4,32 @@ namespace Plugin.Firebase.Storage.Internal;
 /// Tracks the native registrations of each transfer observer. The same observer can be added for several statuses, or
 /// more than once for the same status, and every call creates its own native registration.
 /// </summary>
+/// <remarks>
+/// Adding and removing are serialized, like on the native tasks, so a removal on one thread can't miss a registration
+/// that another thread is making.
+/// </remarks>
 internal sealed class TransferObserverRegistrations
 {
+    private readonly Lock _gate = new();
     private readonly Dictionary<Action<IStorageTaskSnapshot>, List<Action>> _detachActions = new();
 
     /// <summary>
-    /// Records one native registration of <paramref name="observer"/>.
+    /// Creates one native registration of <paramref name="observer"/> and records it.
     /// </summary>
-    /// <param name="observer">The observer that was added.</param>
-    /// <param name="detach">Removes this registration from the native task.</param>
-    public void Add(Action<IStorageTaskSnapshot> observer, Action detach)
+    /// <param name="observer">The observer to add.</param>
+    /// <param name="register">
+    /// Adds the observer to the native task and returns the action that removes this registration again.
+    /// </param>
+    public void Add(Action<IStorageTaskSnapshot> observer, Func<Action> register)
     {
-        if(!_detachActions.TryGetValue(observer, out var detachActions)) {
-            detachActions = new List<Action>();
-            _detachActions[observer] = detachActions;
+        lock(_gate) {
+            var detach = register();
+            if(!_detachActions.TryGetValue(observer, out var detachActions)) {
+                detachActions = new List<Action>();
+                _detachActions[observer] = detachActions;
+            }
+            detachActions.Add(detach);
         }
-        detachActions.Add(detach);
     }
 
     /// <summary>
@@ -28,9 +38,11 @@ internal sealed class TransferObserverRegistrations
     /// <param name="observer">The observer to remove.</param>
     public void Remove(Action<IStorageTaskSnapshot> observer)
     {
-        if(_detachActions.Remove(observer, out var detachActions)) {
-            foreach(var detach in detachActions) {
-                detach();
+        lock(_gate) {
+            if(_detachActions.Remove(observer, out var detachActions)) {
+                foreach(var detach in detachActions) {
+                    detach();
+                }
             }
         }
     }

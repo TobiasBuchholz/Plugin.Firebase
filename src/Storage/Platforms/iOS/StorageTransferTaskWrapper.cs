@@ -48,11 +48,19 @@ public sealed class StorageTransferTaskWrapper<TStorageTransferTask, TCompletion
     {
         var transferTask = GetTransferTask();
 
+        _observerRegistrations.Add(observer, () => Register(transferTask, status, observer));
+    }
+
+    private static Action Register(
+        TStorageTransferTask transferTask,
+        StorageTaskStatus status,
+        Action<IStorageTaskSnapshot> observer)
+    {
         var handle = transferTask.ObserveStatus(
             status.ToNative(),
             x => observer.Invoke(x!.ToAbstract())
         );
-        _observerRegistrations.Add(observer, CreateDetachAction(transferTask, handle));
+        return CreateDetachAction(transferTask, handle);
     }
 
     // Separate method so that the block the native task retains doesn't share a closure that references that task.

@@ -25,6 +25,7 @@ internal static class AuthTestPayloads
             ["flag"] = true,
             ["numeric_text"] = "123",
             ["levels"] = new[] { 7, 300 },
+            ["single_level"] = new[] { 1 },
             ["limits"] = new Dictionary<string, object?> {
                 ["daily"] = 7,
                 ["ratio"] = 2.7,

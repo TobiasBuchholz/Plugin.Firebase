@@ -27,6 +27,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _timeout;
     private readonly Dictionary<string, TResendToken> _resendTokens = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _verificationIds = new(StringComparer.Ordinal);
     private Request? _latest;
 
     public PhoneNumberVerificationTracker()
@@ -85,9 +86,9 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             _resendTokens.TryGetValue(phoneNumber, out var resendToken);
             var previous = _latest;
             var request = new Request(this, phoneNumber);
-            if(previous?.PhoneNumber == phoneNumber) {
+            if(_verificationIds.TryGetValue(phoneNumber, out var previousVerificationId)) {
                 // until the new code is sent, the previous code for this number stays usable
-                request.VerificationId = previous.VerificationId;
+                request.VerificationId = previousVerificationId;
             }
             _latest = request;
             try {
@@ -171,11 +172,15 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             lock(_owner._gate) {
                 // any token for this number makes the next request for it start a new native verification
                 _owner._resendTokens[PhoneNumber] = resendToken;
+                _owner._verificationIds[PhoneNumber] = verificationId;
                 if(!IsLatest) {
                     return;
                 }
                 VerificationId = verificationId;
                 _codeSent = true;
+                // set if a retry was attached to the previous verification and its SMS was auto-retrieved: the new code
+                // replaces that credential
+                InstantCredential = null;
             }
             Finish(x => x.TrySetResult());
         }
@@ -220,6 +225,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                 _ended = true;
                 if(!_codeSent) {
                     // the native SDK attached these callbacks to a session whose onCodeSent had already fired
+                    _owner._verificationIds[PhoneNumber] = verificationId;
                     VerificationId = verificationId;
                     _codeSent = true;
                 }

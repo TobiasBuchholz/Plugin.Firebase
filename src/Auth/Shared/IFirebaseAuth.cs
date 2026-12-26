@@ -40,7 +40,9 @@ public partial interface IFirebaseAuth : IDisposable
     /// Android: the task also completes if Firebase verifies the number without sending a code. In firebase-auth 23.x
     /// that only happens for test numbers set up with the native
     /// <c>FirebaseAuthSettings.setAutoRetrievedSmsCodeForPhoneNumber</c> setting; in production a code is always sent.
-    /// Sign-in and link then use that credential and ignore their verification code until the next call to this method.
+    /// Sign-in and link then use that credential and ignore their verification code until a code is sent or the next
+    /// call to this method. A repeat call that attaches to the number's previous verification can also complete this
+    /// way, if Android retrieves the previous SMS automatically before the new code is sent.
     /// </para>
     /// <para>
     /// Android delivers the verification callbacks on the main thread, and the plugin starts the native verification

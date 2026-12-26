@@ -337,6 +337,92 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
+    public void timeout_of_previous_verification_does_not_end_pending_resend_after_other_number()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        first.OnCodeSent("vid-a1", "token-a1");
+        var (_, other) = Verify(PhoneNumberB);
+        other.OnCodeSent("vid-b", "token-b");
+        var (task, resend) = Verify(PhoneNumberA);
+        resend.OnHostStopped(_host);
+        var (_, retry) = Verify(PhoneNumberA);
+
+        retry.OnCodeAutoRetrievalTimeOut("vid-a1");
+
+        Assert.False(task.IsCompleted);
+        var failure = new InvalidOperationException("quota exceeded");
+        resend.OnVerificationFailed(failure);
+        Assert.Same(failure, AssertFaultedWith<InvalidOperationException>(task));
+        Assert.Equal("vid-a1:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void timeout_of_verification_whose_code_came_after_other_number_does_not_end_pending_resend()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        // the superseded request's late code
+        first.OnCodeSent("vid-a1", "token-a1");
+        var (task, resend) = Verify(PhoneNumberA);
+        resend.OnHostStopped(_host);
+        var (_, retry) = Verify(PhoneNumberA);
+
+        retry.OnCodeAutoRetrievalTimeOut("vid-a1");
+
+        Assert.False(task.IsCompleted);
+        retry.OnCodeSent("vid-a2", "token-a2");
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal("vid-a2:654321", GetCredential("654321"));
+    }
+
+    [Fact]
+    public void timeout_of_verification_whose_code_only_reached_superseded_request_completes_pending_request()
+    {
+        // native ignored the second call for A during app verification, so only the first call's callbacks got the code
+        var (_, first) = Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        var (task, second) = Verify(PhoneNumberA);
+        first.OnCodeSent("vid-a1", "token-a1");
+        second.OnHostStopped(_host);
+        var (_, retry) = Verify(PhoneNumberA);
+
+        retry.OnCodeAutoRetrievalTimeOut("vid-a1");
+
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal("vid-a1:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void verification_id_from_timeout_callback_stays_usable_until_new_code_is_sent()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        first.OnCodeAutoRetrievalTimeOut("vid-a1");
+        Verify(PhoneNumberB);
+
+        Verify(PhoneNumberA);
+
+        Assert.Equal("vid-a1:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void code_sent_after_previous_code_was_auto_retrieved_is_used()
+    {
+        // native can attach the retry to the previous verification, whose SMS is then auto-retrieved
+        var (_, first) = Verify(PhoneNumberA);
+        first.OnCodeSent("vid-a1", "token-a1");
+        var (task, resend) = Verify(PhoneNumberA);
+        resend.OnHostStopped(_host);
+        var (_, retry) = Verify(PhoneNumberA);
+
+        retry.OnVerificationCompleted("auto-retrieved-a1");
+
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal("auto-retrieved-a1", GetCredential("ignored"));
+        resend.OnCodeSent("vid-a2", "token-a2");
+        Assert.Equal("vid-a2:654321", GetCredential("654321"));
+    }
+
+    [Fact]
     public void timeout_callback_of_resend_without_code_sent_supplies_new_verification_id()
     {
         var (_, first) = Verify(PhoneNumberA);

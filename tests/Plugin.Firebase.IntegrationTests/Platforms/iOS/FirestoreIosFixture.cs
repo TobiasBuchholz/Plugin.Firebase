@@ -1,5 +1,7 @@
+using System.Reflection;
 using Plugin.Firebase.Firestore.Platforms.iOS.Extensions;
 using NSNumber = Foundation.NSNumber;
+using NSObject = Foundation.NSObject;
 
 namespace Plugin.Firebase.IntegrationTests.Firestore;
 
@@ -23,6 +25,17 @@ public sealed class FirestoreIosFixture
 
         using var signedChar = new NSNumber((sbyte) 1);
         Assert.Throws<InvalidCastException>(() => signedChar.ToObject(typeof(bool)));
+    }
+
+    [IosFact]
+    public void conversions_cache_no_managed_native_objects()
+    {
+        // The test above only catches a cached wrapper if it runs before other tests write booleans: each write
+        // registers a new wrapper, so FromBoolean no longer returns the cached one. This doesn't depend on the order.
+        var fields = typeof(NSObjectExtensions).GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+
+        Assert.NotEmpty(fields);
+        Assert.DoesNotContain(fields, field => typeof(NSObject).IsAssignableFrom(field.FieldType));
     }
 
     private static void AssertReadsBooleans()

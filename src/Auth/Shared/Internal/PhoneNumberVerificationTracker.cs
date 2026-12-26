@@ -27,7 +27,9 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _timeout;
     private readonly Dictionary<string, TResendToken> _resendTokens = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _verificationIds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string Id, long RequestOrder)> _verificationIds = new(StringComparer.Ordinal);
+    private long _lastCallOrder;
+    private long _latestStartedCallOrder;
     private Request? _latest;
 
     public PhoneNumberVerificationTracker()
@@ -39,6 +41,15 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     {
         _timeProvider = timeProvider;
         _timeout = timeout;
+    }
+
+    /// <summary>
+    /// Returns the order of a call made now. Take it before handing the call to another thread and pass it to
+    /// <see cref="Start"/>, so a call that waited there can't replace one that was made later.
+    /// </summary>
+    public long NextCallOrder()
+    {
+        return Interlocked.Increment(ref _lastCallOrder);
     }
 
     /// <summary>
@@ -71,24 +82,40 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     /// holds while it delivers a callback, and the callbacks take the tracker's lock. On two threads those locks would
     /// be taken in opposite order.
     /// </para>
+    /// <para>
+    /// If a call made after <paramref name="callOrder"/> has already started, this one doesn't reach the native SDK: it
+    /// returns the latest request's task if that is for the same number, otherwise a canceled task. Without a
+    /// <paramref name="callOrder"/> the call counts as made now.
+    /// </para>
     /// </remarks>
-    public Task Start(string phoneNumber, object host, Action<Request, TResendToken?> startNativeVerification)
+    public Task Start(
+        string phoneNumber,
+        object host,
+        Action<Request, TResendToken?> startNativeVerification,
+        long? callOrder = null)
     {
         lock(_gate) {
+            var order = callOrder ?? NextCallOrder();
+            if(_latest is { } later && order < _latestStartedCallOrder) {
+                return later.PhoneNumber == phoneNumber
+                    ? later.Task
+                    : Task.FromCanceled(new CancellationToken(canceled: true));
+            }
             if(_latest is { IsPending: true } pending && pending.PhoneNumber == phoneNumber) {
                 if(!pending.CanStillReportTo(host)) {
                     // no resend token: with one, native would start a second verification and send another code
                     startNativeVerification(pending, null);
                     pending.OnStarted(host);
                 }
+                _latestStartedCallOrder = order;
                 return pending.Task;
             }
             _resendTokens.TryGetValue(phoneNumber, out var resendToken);
             var previous = _latest;
-            var request = new Request(this, phoneNumber);
-            if(_verificationIds.TryGetValue(phoneNumber, out var previousVerificationId)) {
+            var request = new Request(this, phoneNumber, order);
+            if(_verificationIds.TryGetValue(phoneNumber, out var previousVerification)) {
                 // until the new code is sent, the previous code for this number stays usable
-                request.VerificationId = previousVerificationId;
+                request.VerificationId = previousVerification.Id;
             }
             _latest = request;
             try {
@@ -97,6 +124,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                 _latest = previous;
                 throw;
             }
+            _latestStartedCallOrder = order;
             previous?.Cancel();
             request.OnStarted(host);
             return request.Task;
@@ -136,6 +164,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     internal sealed class Request
     {
         private readonly PhoneNumberVerificationTracker<TCredential, TResendToken> _owner;
+        private readonly long _order;
         private readonly TaskCompletionSource _completion =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         private ITimer? _timeoutTimer;
@@ -144,10 +173,14 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         private bool _codeSent;
         private bool _ended;
 
-        internal Request(PhoneNumberVerificationTracker<TCredential, TResendToken> owner, string phoneNumber)
+        internal Request(
+            PhoneNumberVerificationTracker<TCredential, TResendToken> owner,
+            string phoneNumber,
+            long order)
         {
             _owner = owner;
             PhoneNumber = phoneNumber;
+            _order = order;
         }
 
         public string PhoneNumber { get; }
@@ -172,7 +205,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             lock(_owner._gate) {
                 // any token for this number makes the next request for it start a new native verification
                 _owner._resendTokens[PhoneNumber] = resendToken;
-                _owner._verificationIds[PhoneNumber] = verificationId;
+                RememberVerificationId(verificationId);
                 if(!IsLatest) {
                     return;
                 }
@@ -225,7 +258,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                 _ended = true;
                 if(!_codeSent) {
                     // the native SDK attached these callbacks to a session whose onCodeSent had already fired
-                    _owner._verificationIds[PhoneNumber] = verificationId;
+                    RememberVerificationId(verificationId);
                     VerificationId = verificationId;
                     _codeSent = true;
                 }
@@ -272,6 +305,14 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         internal void Cancel()
         {
             Finish(x => x.TrySetCanceled());
+        }
+
+        private void RememberVerificationId(string verificationId)
+        {
+            // an earlier request's late code must not replace the ID a later request for this number got
+            if(!_owner._verificationIds.TryGetValue(PhoneNumber, out var known) || known.RequestOrder <= _order) {
+                _owner._verificationIds[PhoneNumber] = (verificationId, _order);
+            }
         }
 
         private void Finish(Action<TaskCompletionSource> complete)

@@ -19,11 +19,13 @@ public sealed class PhoneNumberAuth
     /// <summary>
     /// Starts the verification on the main thread, where the native SDK delivers its callbacks and Android reports
     /// activity stops. <paramref name="getActivity"/> runs there too, so a call from another thread uses the activity
-    /// that is current when the verification starts.
+    /// that is current when the verification starts. Calls keep the order in which they were made: one that is still
+    /// waiting for the main thread doesn't replace a later call that has already started there.
     /// </summary>
     internal Task VerifyPhoneNumberAsync(Func<Activity> getActivity, string phoneNumber)
     {
-        return StartOnMainThread(() => Start(getActivity(), phoneNumber));
+        var callOrder = _verifications.NextCallOrder();
+        return StartOnMainThread(() => Start(getActivity(), phoneNumber, callOrder));
     }
 
     /// <summary>
@@ -40,7 +42,7 @@ public sealed class PhoneNumberAuth
         );
     }
 
-    private Task Start(Activity activity, string phoneNumber)
+    private Task Start(Activity activity, string phoneNumber, long callOrder)
     {
         return _verifications.Start(phoneNumber, activity, (request, resendToken) => {
             // each native call gets its own callbacks, bound to its request
@@ -79,7 +81,7 @@ public sealed class PhoneNumberAuth
                 stopListener,
                 TaskScheduler.Default
             );
-        });
+        }, callOrder);
     }
 
     public Task<PhoneAuthCredential> GetCredentialAsync(string verificationCode)

@@ -1,3 +1,4 @@
+using Android.OS;
 using Firebase.Auth;
 using Java.Lang;
 using Java.Util.Concurrent;
@@ -11,6 +12,35 @@ public sealed class PhoneNumberAuth
         _verifications = new();
 
     public Task VerifyPhoneNumberAsync(Activity activity, string phoneNumber)
+    {
+        return VerifyPhoneNumberAsync(() => activity, phoneNumber);
+    }
+
+    /// <summary>
+    /// Starts the verification on the main thread, where the native SDK delivers its callbacks and Android reports
+    /// activity stops. <paramref name="getActivity"/> runs there too, so a call from another thread uses the activity
+    /// that is current when the verification starts.
+    /// </summary>
+    internal Task VerifyPhoneNumberAsync(Func<Activity> getActivity, string phoneNumber)
+    {
+        return StartOnMainThread(() => Start(getActivity(), phoneNumber));
+    }
+
+    /// <summary>
+    /// Runs <paramref name="start"/> now if the caller is on the main thread, otherwise posts it there without waiting.
+    /// </summary>
+    internal static Task StartOnMainThread(Func<Task> start)
+    {
+        var mainLooper = Looper.MainLooper!;
+        return CallbackThreadStart.Run(
+            // Looper.IsCurrentThread needs API 23
+            isOnCallbackThread: mainLooper.Equals(Looper.MyLooper()),
+            post: new Handler(mainLooper).Post,
+            start
+        );
+    }
+
+    private Task Start(Activity activity, string phoneNumber)
     {
         return _verifications.Start(phoneNumber, activity, (request, resendToken) => {
             // each native call gets its own callbacks, bound to its request
@@ -33,8 +63,9 @@ public sealed class PhoneNumberAuth
                 options.SetForceResendingToken(resendToken);
             }
 
-            // Registered first, so a stop during the native call isn't missed. No lambda in here may capture the activity:
-            // the callbacks and the continuation can outlive it.
+            // Registered before the native call, on the main thread, which also reports the stops: no stop can fall
+            // between registering and the end of this call. No lambda in here may capture the activity: the callbacks
+            // and the continuation can outlive it.
             var stopListener = new ActivityStopListener(activity, request.OnHostStopped);
             stopListener.Register();
             try {

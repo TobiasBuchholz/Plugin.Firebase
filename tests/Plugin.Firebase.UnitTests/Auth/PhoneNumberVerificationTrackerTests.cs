@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Time.Testing;
+using Plugin.Firebase.Auth.Internal;
 using Request = Plugin.Firebase.Auth.Internal.PhoneNumberVerificationTracker<string, string>.Request;
 using Tracker = Plugin.Firebase.Auth.Internal.PhoneNumberVerificationTracker<string, string>;
 
@@ -10,6 +11,7 @@ public class PhoneNumberVerificationTrackerTests
     private const string PhoneNumberA = "+15555550100";
     private const string PhoneNumberB = "+15555550101";
     private static readonly TimeSpan VerificationTimeout = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan OverlapTimeout = TimeSpan.FromSeconds(10);
 
     private readonly FakeTimeProvider _time = new();
     private readonly object _host = new();
@@ -692,6 +694,232 @@ public class PhoneNumberVerificationTrackerTests
         Assert.Throws<InvalidOperationException>(() => GetCredential("123456"));
     }
 
+    [Fact]
+    public async Task background_call_during_callback_dispatch_starts_on_callback_thread_without_deadlock()
+    {
+        using var main = new CallbackThread();
+        // stands in for the native session's callback list: locked while a callback is delivered and by an attach
+        var nativeCallbackList = new object();
+        var dispatching = new ManualResetEventSlim();
+        var callUnderWay = new ManualResetEventSlim();
+        var startedOnCallbackThread = new List<bool>();
+        Request? request = null;
+        void StartNative(Request x, string? resendToken)
+        {
+            _resendTokensPassed.Add(resendToken);
+            startedOnCallbackThread.Add(main.IsCurrent);
+            // only a start that wasn't handed to the callback thread gets here while the callback is being delivered
+            callUnderWay.Set();
+            lock(nativeCallbackList) {
+                request = x;
+            }
+        }
+        var first = await main.Invoke(() => _sut.Start(PhoneNumberA, _host, StartNative));
+        callUnderWay.Reset();
+
+        var dispatch = main.Run(() => {
+            lock(nativeCallbackList) {
+                dispatching.Set();
+                Assert.True(callUnderWay.Wait(OverlapTimeout));
+                request!.OnCodeSent("vid-a", "token-a");
+            }
+        });
+        var backgroundStart = Task.Factory.StartNew(() => {
+            Assert.True(dispatching.Wait(OverlapTimeout));
+            return CallbackThreadStart.Run(
+                main.IsCurrent,
+                action => {
+                    var posted = main.Post(action);
+                    callUnderWay.Set();
+                    return posted;
+                },
+                () => _sut.Start(PhoneNumberA, new object(), StartNative)
+            );
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.DenyChildAttach, TaskScheduler.Default);
+
+        // on a deadlock these time out instead of hanging the run
+        var second = await backgroundStart.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
+        await dispatch.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
+        await first.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
+        await main.Run(() => { });
+
+        // the posted start ran on the callback thread after the callback, so it is a resend
+        Assert.Equal(new[] { true, true }, startedOnCallbackThread);
+        Assert.Equal(new[] { null, "token-a" }, _resendTokensPassed);
+        Assert.False(second.IsCompleted);
+        await main.Run(() => request!.OnCodeSent("vid-a2", "token-a2"));
+        await second.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
+        Assert.Equal("vid-a2:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public async Task background_return_to_earlier_number_during_its_late_callback_dispatch_does_not_deadlock()
+    {
+        using var main = new CallbackThread();
+        var nativeCallbackList = new object();
+        var dispatching = new ManualResetEventSlim();
+        var callUnderWay = new ManualResetEventSlim();
+        var requests = new List<Request>();
+        void StartNative(Request x, string? resendToken)
+        {
+            _resendTokensPassed.Add(resendToken);
+            callUnderWay.Set();
+            lock(nativeCallbackList) {
+                requests.Add(x);
+            }
+        }
+        await main.Run(() => { _ = _sut.Start(PhoneNumberA, _host, StartNative); });
+        await main.Run(() => { _ = _sut.Start(PhoneNumberB, _host, StartNative); });
+        callUnderWay.Reset();
+
+        var dispatch = main.Run(() => {
+            lock(nativeCallbackList) {
+                dispatching.Set();
+                Assert.True(callUnderWay.Wait(OverlapTimeout));
+                // the superseded request's late code
+                requests[0].OnCodeSent("vid-a", "token-a");
+            }
+        });
+        var backgroundStart = Task.Factory.StartNew(() => {
+            Assert.True(dispatching.Wait(OverlapTimeout));
+            return CallbackThreadStart.Run(
+                main.IsCurrent,
+                action => {
+                    var posted = main.Post(action);
+                    callUnderWay.Set();
+                    return posted;
+                },
+                () => _sut.Start(PhoneNumberA, _host, StartNative)
+            );
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.DenyChildAttach, TaskScheduler.Default);
+
+        var back = await backgroundStart.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
+        await dispatch.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
+        await main.Run(() => { });
+
+        Assert.Equal(new[] { null, null, "token-a" }, _resendTokensPassed);
+        Assert.False(back.IsCompleted);
+        await main.Run(() => requests[2].OnCodeSent("vid-a2", "token-a2"));
+        await back.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
+        Assert.Equal("vid-a2:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void start_on_callback_thread_runs_inline_and_double_tap_returns_same_task()
+    {
+        Task Start() => CallbackThreadStart.Run(
+            isOnCallbackThread: true,
+            post: _ => throw new InvalidOperationException("not expected"),
+            () => Verify(PhoneNumberA).Task
+        );
+
+        var first = Start();
+        var second = CallbackThreadStart.Run(
+            isOnCallbackThread: true,
+            post: _ => throw new InvalidOperationException("not expected"),
+            () => _sut.Start(PhoneNumberA, _host, (_, _) => throw new InvalidOperationException("not expected"))
+        );
+
+        Assert.Same(first, second);
+        Assert.Single(_resendTokensPassed);
+    }
+
+    [Fact]
+    public void start_on_callback_thread_throws_synchronous_native_failure()
+    {
+        Assert.Throws<ArgumentException>(() => {
+            _ = CallbackThreadStart.Run(
+                isOnCallbackThread: true,
+                post: _ => throw new InvalidOperationException("not expected"),
+                () => _sut.Start(PhoneNumberA, _host, (_, _) => throw new ArgumentException("native verification failed to start"))
+            );
+        });
+    }
+
+    [Fact]
+    public async Task start_off_callback_thread_is_posted_and_ends_like_the_request()
+    {
+        var posted = new List<Action>();
+        Request? request = null;
+
+        var task = CallbackThreadStart.Run(
+            isOnCallbackThread: false,
+            post: x => {
+                posted.Add(x);
+                return true;
+            },
+            () => {
+                var (requestTask, x) = Verify(PhoneNumberA);
+                request = x;
+                return requestTask;
+            }
+        );
+
+        // nothing runs on the caller's thread
+        Assert.Empty(_resendTokensPassed);
+        Assert.False(task.IsCompleted);
+        Assert.Single(posted)();
+        Assert.Single(_resendTokensPassed);
+        Assert.False(task.IsCompleted);
+        request!.OnCodeSent("vid-a", "token-a");
+        await task.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public async Task synchronous_native_failure_of_posted_start_faults_task_and_keeps_previous_request()
+    {
+        var (_, requestA) = Verify(PhoneNumberA);
+        requestA.OnCodeSent("vid-a", "token-a");
+        var posted = new List<Action>();
+
+        var task = CallbackThreadStart.Run(
+            isOnCallbackThread: false,
+            post: x => {
+                posted.Add(x);
+                return true;
+            },
+            () => _sut.Start(PhoneNumberB, _host, (_, _) => throw new ArgumentException("native verification failed to start"))
+        );
+        Assert.Single(posted)();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => task.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken));
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public async Task canceled_request_cancels_task_of_posted_start()
+    {
+        var posted = new List<Action>();
+        var task = CallbackThreadStart.Run(
+            isOnCallbackThread: false,
+            post: x => {
+                posted.Add(x);
+                return true;
+            },
+            () => Verify(PhoneNumberA).Task
+        );
+        Assert.Single(posted)();
+
+        Verify(PhoneNumberB);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken));
+        Assert.True(task.IsCanceled);
+    }
+
+    [Fact]
+    public async Task start_that_cannot_be_posted_faults_task_without_running()
+    {
+        var task = CallbackThreadStart.Run(
+            isOnCallbackThread: false,
+            post: _ => false,
+            () => Verify(PhoneNumberA).Task
+        );
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => task.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken));
+        Assert.Empty(_resendTokensPassed);
+    }
+
     private (Task Task, Request Request) Verify(string phoneNumber, object? host = null)
     {
         Request? request = null;
@@ -769,6 +997,56 @@ public class PhoneNumberVerificationTrackerTests
             Dispose();
             return ValueTask.CompletedTask;
         }
+    }
+
+    /// <summary>
+    /// A thread that runs posted work in order, like Android's main looper.
+    /// </summary>
+    private sealed class CallbackThread : IDisposable
+    {
+        private readonly System.Collections.Concurrent.BlockingCollection<Action> _queue = new();
+        private readonly Thread _thread;
+
+        public CallbackThread()
+        {
+            _thread = new Thread(() => {
+                foreach(var action in _queue.GetConsumingEnumerable()) {
+                    action();
+                }
+            }) { IsBackground = true };
+            _thread.Start();
+        }
+
+        public bool IsCurrent => Thread.CurrentThread == _thread;
+
+        public bool Post(Action action)
+        {
+            _queue.Add(action);
+            return true;
+        }
+
+        public Task Run(Action action)
+        {
+            return Invoke(() => {
+                action();
+                return true;
+            });
+        }
+
+        public Task<T> Invoke<T>(Func<T> function)
+        {
+            var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Post(() => {
+                try {
+                    completion.SetResult(function());
+                } catch(Exception e) {
+                    completion.SetException(e);
+                }
+            });
+            return completion.Task;
+        }
+
+        public void Dispose() => _queue.CompleteAdding();
     }
 
     private static TException AssertFaultedWith<TException>(Task task) where TException : Exception

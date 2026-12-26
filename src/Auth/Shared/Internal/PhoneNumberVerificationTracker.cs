@@ -62,7 +62,13 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     /// <para>
     /// <paramref name="startNativeVerification"/> receives the request its callbacks report to and, for a new request,
     /// the resend token from the last code sent to this number, if any. It runs under the tracker's lock: if it throws,
-    /// the previous request stays the latest. The native call only schedules work; its callbacks are delivered later.
+    /// the previous request stays the latest.
+    /// </para>
+    /// <para>
+    /// Call this method on the thread that delivers the native callbacks (the main thread on Android, see
+    /// <see cref="CallbackThreadStart"/>). When the native call attaches to a session, it takes the lock the native SDK
+    /// holds while it delivers a callback, and the callbacks take the tracker's lock. On two threads those locks would
+    /// be taken in opposite order.
     /// </para>
     /// </remarks>
     public Task Start(string phoneNumber, object host, Action<Request, TResendToken?> startNativeVerification)

@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Android.App;
+using Android.OS;
 using Plugin.Firebase.Auth.Platforms.Android.PhoneNumber;
 
 namespace Plugin.Firebase.IntegrationTests.Auth;
@@ -45,6 +46,42 @@ public sealed class PhoneNumberAuthAndroidFixture
             },
             IntegrationTestTimeouts.Callback);
         GC.KeepAlive(sut);
+    }
+
+    [Fact]
+    public async Task verification_from_background_thread_starts_on_main_thread()
+    {
+        var lookedUpOnMainThread = false;
+        var sut = new PhoneNumberAuth();
+
+        // the activity lookup fails, so the native SDK is never called
+        var task = Task.Run(() => sut.VerifyPhoneNumberAsync(
+            () => {
+                lookedUpOnMainThread = Looper.MainLooper!.Equals(Looper.MyLooper());
+                throw new InvalidOperationException("no activity");
+            },
+            "+15555550100"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => task.WaitForTestAsync(IntegrationTestTimeouts.Callback, "verification start posted to the main thread"));
+        Assert.True(lookedUpOnMainThread);
+    }
+
+    [Fact]
+    public async Task verification_start_on_main_thread_runs_before_returning()
+    {
+        await MainThread.InvokeOnMainThreadAsync(() => {
+            var started = false;
+            var expected = new TaskCompletionSource().Task;
+
+            var task = PhoneNumberAuth.StartOnMainThread(() => {
+                started = true;
+                return expected;
+            });
+
+            Assert.True(started);
+            Assert.Same(expected, task);
+        });
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

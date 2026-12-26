@@ -43,8 +43,10 @@ public partial interface IFirebaseAuth : IDisposable
     /// Sign-in and link then use that credential and ignore their verification code until the next call to this method.
     /// </para>
     /// <para>
-    /// Android delivers the verification callbacks on the main thread. Await the task instead of blocking on it (for
-    /// example with <c>Wait()</c> or <c>Result</c>) from the UI thread, which deadlocks.
+    /// Android delivers the verification callbacks on the main thread, and the plugin starts the native verification
+    /// there too. A call from another thread returns its task right away and the verification starts once the main
+    /// thread is free, with the activity that is current then. Await the task instead of blocking the UI thread on it
+    /// (for example with <c>Wait()</c> or <c>Result</c>), which deadlocks.
     /// </para>
     /// </remarks>
     /// <param name="phoneNumber">The phone number to be verified.</param>

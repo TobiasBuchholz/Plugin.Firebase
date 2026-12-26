@@ -261,7 +261,10 @@ public sealed class FirebaseCloudMessagingImplementation
     [Export("messaging:didReceiveRegistration:")]
     public void DidReceiveRegistration(Messaging messaging, string installationId)
     {
-        RegistrationReceived?.Invoke(this, new FCMRegistrationReceivedEventArgs(installationId));
+        // native also reports a nil ID when the registration is cleared or not loaded yet
+        if(!string.IsNullOrEmpty(installationId)) {
+            RegistrationReceived?.Invoke(this, new FCMRegistrationReceivedEventArgs(installationId));
+        }
     }
 
     /// <summary>

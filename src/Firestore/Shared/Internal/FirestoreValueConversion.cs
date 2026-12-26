@@ -100,7 +100,9 @@ internal static class FirestoreValueConversion
     /// Throws if a map can't be read into <paramref name="targetType"/>. A map reads into
     /// <see cref="object"/>, an <c>IDictionary&lt;TKey, TValue&gt;</c> or
     /// <c>Dictionary&lt;TKey, TValue&gt;</c>, or a model: a concrete type that implements
-    /// <see cref="IFirestoreObject"/>, or any other concrete class that isn't a collection.
+    /// <see cref="IFirestoreObject"/>, any other concrete class that isn't a collection, or a struct
+    /// or an enumerable class that maps Firestore fields to its properties with the Firestore
+    /// attributes.
     /// </summary>
     /// <param name="targetType">The requested type, or <see langword="null"/> for an untyped read.</param>
     /// <param name="field">The Firestore field the map was read from, if known.</param>
@@ -115,9 +117,38 @@ internal static class FirestoreValueConversion
         }
 
         var conversionType = Nullable.GetUnderlyingType(targetType) ?? targetType;
-        if(!CanHoldMap(conversionType)) {
+        if(!CanHoldMap(conversionType) && !IsAttributedModel(targetType)) {
             throw Mismatch("a map", conversionType, field);
         }
+    }
+
+    /// <summary>
+    /// Throws if a whole document can't be read into <paramref name="targetType"/>. A document reads
+    /// into the same targets as a map, see <see cref="EnsureMapTarget"/>.
+    /// </summary>
+    /// <param name="targetType">The type the document is read as.</param>
+    /// <exception cref="InvalidCastException">
+    /// Thrown for any other <paramref name="targetType"/>, for example an <see cref="int"/> or a list.
+    /// </exception>
+    public static void EnsureDocumentTarget(Type targetType)
+    {
+        var conversionType = Nullable.GetUnderlyingType(targetType) ?? targetType;
+        if(!CanHoldMap(conversionType) && !IsAttributedModel(targetType)) {
+            throw Mismatch("a document", conversionType, field: null);
+        }
+    }
+
+    // A document or a map has always been read into such a type by filling its attributed properties,
+    // also when the type doesn't implement IFirestoreObject, so it stays a valid target. A nullable
+    // struct is left out: it can't be created, so it never read.
+    private static bool IsAttributedModel(Type targetType)
+    {
+        return !targetType.IsAbstract
+               && Nullable.GetUnderlyingType(targetType) == null
+               && targetType.GetProperties().Any(property =>
+                   property.IsDefined(typeof(FirestorePropertyAttribute), true)
+                   || property.IsDefined(typeof(FirestoreDocumentIdAttribute), true)
+                   || property.IsDefined(typeof(FirestoreServerTimestampAttribute), true));
     }
 
     /// <summary>

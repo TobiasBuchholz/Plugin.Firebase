@@ -79,6 +79,11 @@ public interface IStorageReference
     /// <summary>
     /// Updates the metadata associated with an object at the current path.
     /// </summary>
+    /// <remarks>
+    /// Only fields that have a value are sent. A standard field (<c>CacheControl</c>, <c>ContentDisposition</c>, <c>ContentEncoding</c>,
+    /// <c>ContentLanguage</c> or <c>ContentType</c>) that is <see langword="null"/> is omitted and keeps its stored value, so passing
+    /// <see langword="null"/> cannot delete it.
+    /// </remarks>
     /// <param name="metadata">An <c>IStorageMetaData</c> object with the metadata to update.</param>
     /// <returns></returns>
     /// <exception cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException">

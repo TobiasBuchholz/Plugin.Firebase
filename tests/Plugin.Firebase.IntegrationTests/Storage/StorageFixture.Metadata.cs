@@ -45,4 +45,29 @@ public sealed partial class StorageFixture
         Assert.NotEqual(default, metadata.UpdatedTime.Value);
     }
 
+    [Fact]
+    public async Task updating_metadata_keeps_omitted_fields()
+    {
+        await using var scope = StorageTestPathScope.FromPath("texts");
+        var reference = scope.Child("metadata_partial_update.txt");
+        var metadataToUpload = new StorageMetadata(
+            cacheControl: "public,max-age=60",
+            contentDisposition: "inline",
+            contentEncoding: "identity",
+            contentLanguage: "en",
+            contentType: "text/plain");
+        await reference.PutBytes("metadata partial update"u8.ToArray(), metadataToUpload).AwaitAsync();
+
+        var customData = new Dictionary<string, string> { { "some_key", "some_value" } };
+        await reference.UpdateMetadataAsync(new StorageMetadata(customMetadata: customData));
+
+        var metadata = await reference.GetMetadataAsync();
+        Assert.Equal(customData, metadata.CustomMetadata);
+        Assert.Equal("public,max-age=60", metadata.CacheControl);
+        Assert.Equal("inline", metadata.ContentDisposition);
+        Assert.Equal("identity", metadata.ContentEncoding);
+        Assert.Equal("en", metadata.ContentLanguage);
+        Assert.Equal("text/plain", metadata.ContentType);
+    }
+
 }

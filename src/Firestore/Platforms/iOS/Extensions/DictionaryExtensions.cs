@@ -138,8 +138,8 @@ public static class DictionaryExtensions
         }
 
         foreach(var pair in @this) {
-            // a map key is the field name of its value
-            var field = pair.Key.ToString();
+            // a map key is the field name of its value, and always an NSString, so never null
+            var field = pair.Key.ToString()!;
             var key = FirestoreValueConversion.ToKeyType(field, keyType);
             dict[key] = pair.Value.ToObject(valueType, field);
         }
@@ -165,6 +165,22 @@ public static class DictionaryExtensions
     )
     {
         return @this.ToDictionary(x => x.Key, x => (object) x.Value.ToNSObject());
+    }
+
+    /// <summary>
+    /// Converts a dictionary to the keys and values of a native update call. Unlike a set, an update accepts
+    /// <see cref="FieldPath"/> keys next to dot-separated string keys.
+    /// </summary>
+    /// <param name="this">The dictionary to convert.</param>
+    /// <returns>A dictionary with field paths and values converted to their native types.</returns>
+    internal static Dictionary<object, object> ToNSObjectUpdateDictionary(
+        this Dictionary<object, object?> @this
+    )
+    {
+        return @this.ToDictionary(
+            x => x.Key is FieldPath fieldPath ? fieldPath.ToNative() : x.Key,
+            x => (object) x.Value.ToNSObject()
+        );
     }
 
     /// <summary>

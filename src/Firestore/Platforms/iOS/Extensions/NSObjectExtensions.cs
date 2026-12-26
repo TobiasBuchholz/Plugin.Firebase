@@ -25,6 +25,8 @@ public static class NSObjectExtensions
     /// <returns>The typed object.</returns>
     public static T? Cast<T>(this NSDictionary @this, string? documentId = null)
     {
+        // without this a target that isn't a model, such as int or List<string>, came back as its default or empty
+        FirestoreValueConversion.EnsureDocumentTarget(typeof(T));
         return (T?) @this.Cast(typeof(T), documentId);
     }
 

@@ -19,7 +19,10 @@ public interface IDocumentReference
     /// Writes to the document referred to by this <c>IDocumentReference</c>. If the document does not yet exist, it will be created. If you
     /// pass <c>SetOptions</c>, the provided data can be merged into an existing document.
     /// </summary>
-    /// <param name="data">The data to write to the document.</param>
+    /// <param name="data">
+    /// The data to write to the document. Keys are string field names and aren't split on dots. <see cref="FieldPath"/> keys are only
+    /// supported by updates.
+    /// </param>
     /// <param name="options">An object to configure the set behavior.</param>
     Task SetDataAsync(Dictionary<object, object?> data, SetOptions? options = null);
 
@@ -41,7 +44,10 @@ public interface IDocumentReference
     /// <summary>
     /// Updates fields in the document referred to by this <c>IDocumentReference</c> object. If the document does not exist, the update fails.
     /// </summary>
-    /// <param name="data">The data to write to the document.</param>
+    /// <param name="data">
+    /// The fields to update. A string key is a path that is split on dots. A <see cref="FieldPath"/> key takes each field name literally,
+    /// so it can address a field whose name contains a dot. Both kinds of keys can be mixed.
+    /// </param>
     Task UpdateDataAsync(Dictionary<object, object?> data);
 
     /// <summary>

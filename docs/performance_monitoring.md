@@ -11,7 +11,7 @@ Firebase [Performance Monitoring](https://firebase.google.com/docs/perf-mon) hel
 ## Setup
 
 - Follow the instructions for the [basic setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/README.md#basic-setup).
-- Use Firebase's official [Performance Monitoring setup docs](https://firebase.google.com/docs/perf-mon/get-started) for Firebase Console and platform configuration.
+- Use Firebase's official Performance Monitoring setup docs for [Android](https://firebase.google.com/docs/perf-mon/get-started-android) and [iOS](https://firebase.google.com/docs/perf-mon/get-started-ios) for Firebase Console and platform configuration.
 - The native Firebase Performance Monitoring SDK starts automatic collection as soon as it is linked into the app. To disable it before startup, set `firebase_performance_collection_enabled` to `false` (runtime re-enabling stays possible) or `firebase_performance_collection_deactivated` to `true` (it does not) in `AndroidManifest.xml` or `Info.plist`. See Firebase's [disable guide](https://firebase.google.com/docs/perf-mon/disable-sdk).
 - At runtime, `IsDataCollectionEnabled` turns all Performance Monitoring data collection on or off, automatic traces included, on both platforms.
 - On iOS, `IsInstrumentationEnabled` also controls whether the SDK instruments the app for the automatic app start, screen rendering and network traces. Its build-time counterpart is the `firebase_performance_instrumentation_enabled` key in `Info.plist`. The native SDK persists a value set at runtime, and that value overrides the key on later launches:

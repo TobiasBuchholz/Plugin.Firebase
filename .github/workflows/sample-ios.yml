@@ -16,8 +16,8 @@ jobs:
       DOTNET_NOLOGO: true
       DOTNET_CLI_WORKLOAD_UPDATE_NOTIFICATION_LEVEL: Disable
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
       - name: Select Xcode for .NET iOS workload

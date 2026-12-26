@@ -6,6 +6,7 @@ using AndroidX.Core.App;
 using Firebase;
 using Firebase.Messaging;
 using Plugin.Firebase.CloudMessaging.EventArgs;
+using Plugin.Firebase.CloudMessaging.Internal;
 using Plugin.Firebase.CloudMessaging.Platforms.Android.Extensions;
 using Plugin.Firebase.Core;
 using Application = Android.App.Application;
@@ -24,7 +25,7 @@ public sealed class FirebaseCloudMessagingImplementation : DisposableBase, IFire
     public static Action<FCMNotification>? ShowLocalNotificationAction { private get; set; }
 #nullable restore
 
-    private FCMNotification _missedTappedNotification;
+    private readonly NotificationTapRelay _notificationTaps = new();
 
     public FirebaseCloudMessagingImplementation()
     {
@@ -132,12 +133,16 @@ public sealed class FirebaseCloudMessagingImplementation : DisposableBase, IFire
     private void HandleNotificationFromIntent(Intent intent)
     {
         var notification = intent.GetNotificationFromExtras(IntentKeyFCMNotification);
-        if(_notificationTapped == null) {
-            _missedTappedNotification = notification;
-        } else {
-            _notificationTapped.Invoke(this, new FCMNotificationTappedEventArgs(notification));
-        }
+        OnNotificationTapped(notification);
         intent.RemoveExtra(IntentKeyFCMNotification);
+    }
+
+    /// <summary>
+    /// Raises <see cref="NotificationTapped"/>, or keeps the notification until the first subscriber is added.
+    /// </summary>
+    internal void OnNotificationTapped(FCMNotification notification)
+    {
+        _notificationTaps.Raise(this, notification);
     }
 
     public async Task<string> GetTokenAsync()
@@ -174,17 +179,8 @@ public sealed class FirebaseCloudMessagingImplementation : DisposableBase, IFire
     public event EventHandler<FCMNotificationReceivedEventArgs> NotificationReceived;
     public event EventHandler<FCMErrorEventArgs> Error;
 
-    private event EventHandler<FCMNotificationTappedEventArgs> _notificationTapped;
     public event EventHandler<FCMNotificationTappedEventArgs> NotificationTapped {
-        add {
-            _notificationTapped += value;
-            // take and clear the kept tap before raising it, so it is raised at most once even if a
-            // subscriber throws or two subscribers are added at the same time
-            var missedTappedNotification = Interlocked.Exchange(ref _missedTappedNotification, null);
-            if(missedTappedNotification != null) {
-                _notificationTapped?.Invoke(this, new FCMNotificationTappedEventArgs(missedTappedNotification));
-            }
-        }
-        remove => _notificationTapped -= value;
+        add => _notificationTaps.Add(this, value);
+        remove => _notificationTaps.Remove(value);
     }
 }

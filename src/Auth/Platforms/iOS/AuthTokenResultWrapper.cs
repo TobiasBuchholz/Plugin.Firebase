@@ -23,7 +23,12 @@ public sealed class AuthTokenResultWrapper : IAuthTokenResult
     /// <inheritdoc/>
     public T GetClaim<T>(string key)
     {
-        return (T) _wrapped.Claims[key]!.ToObject(typeof(T))!;
+        // the native dictionary returns null for a missing key, and NSNull for a claim that is JSON null
+        var claim = _wrapped.Claims[key];
+        if(claim == null) {
+            throw new KeyNotFoundException($"The token has no claim named '{key}'.");
+        }
+        return (T) claim.ToObject(typeof(T))!;
     }
 
     /// <inheritdoc/>

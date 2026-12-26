@@ -104,6 +104,27 @@ var name = data["name"] as string;
 
 A snapshot converts its data the first time `Data` is read. For a class model, later reads of the same snapshot return that same instance, so changes you make to it stay visible through the snapshot, but they are not written to Firestore. A failed conversion isn't kept, so the next read of `Data` tries again. Query snapshots likewise return the same document snapshots each time you enumerate `Documents`, `DocumentChanges` or `GetDocumentChanges(...)`. Each of those lists has its own snapshots, so a change made through `Data` in one list isn't visible in another.
 
+### Updating fields
+
+`UpdateDataAsync` on a document and `UpdateData` on a batch or transaction take a dictionary whose keys are either
+strings or `FieldPath` objects. Both can be mixed in one update.
+
+- A string key is split on dots, so `"scores.total"` updates the `total` entry of the `scores` map.
+- A `FieldPath` key takes each field name literally. Use one when a field name itself contains a dot, such as an email
+  address. The string `"scores.a@b.com"` would write to `com` in a map called `a@b` instead.
+
+```c#
+await CrossFirebaseFirestore.Current
+    .GetDocument("games/1")
+    .UpdateDataAsync(new Dictionary<object, object?> {
+        { "scores.total", FieldValue.IntegerIncrement(5) },
+        { FieldPath.Of(["scores", "a@b.com"]), 5 }
+    });
+```
+
+`SetDataAsync` and `SetData` don't take `FieldPath` keys. Their dictionary keys are field names and aren't split on
+dots, so nest dictionaries to write a map.
+
 ### Error handling
 
 Every failure that the native Firestore SDK reports as a `com.google.firebase.FirebaseException` (Android, which
@@ -403,6 +424,14 @@ elements, and dictionary keys and values. Compared with Plugin.Firebase.Firestor
   a `string`, an interface such as `IList<T>`, an array or a `GeoPoint` it threw
   `MissingMethodException`. An array read into a single value, a model or a dictionary threw an
   exception that didn't name the mismatch. These now throw `InvalidCastException`.
+- The same check applies to the type a whole document is read as, for example with
+  `GetDocumentSnapshotAsync<T>`. A document that exists reads into `object`, a dictionary or a
+  model. Any other `T` now throws `InvalidCastException` when `Data` is read. Previously `int` gave
+  `0` and `List<string>` gave an empty list. A missing document still gives the default value of
+  `T` (#784). A struct, or a class that implements `IEnumerable`, is a model when it implements
+  `IFirestoreObject` or has properties with the Firestore attributes. That holds for a whole
+  document and for a map read into a property, so such a type that read before still reads. A
+  nullable struct needs `IFirestoreObject`.
 - Earlier iOS versions stored the values of `byte`- and `sbyte`-backed enums as booleans, so every
   value other than `0` read back as `1`. Reading such a field into the enum now throws
   `InvalidCastException`. Rewrite the affected fields with this release, which stores the actual

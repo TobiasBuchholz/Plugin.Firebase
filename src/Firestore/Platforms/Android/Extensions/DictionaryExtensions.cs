@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Java.Util;
 using IMap = Java.Util.IMap;
 using IList = System.Collections.IList;
+using NativeFieldPath = Firebase.Firestore.FieldPath;
 using NativeFieldValue = Firebase.Firestore.FieldValue;
 using NativeGeoPoint = Firebase.Firestore.GeoPoint;
 
@@ -145,5 +146,30 @@ public static class DictionaryExtensions
         var dict = new Dictionary<string, object?>();
         @this.ToList().ForEach(x => dict.Add(x.Key.ToString() ?? throw new ArgumentException("Dictionary contains a null key."), x.Value));
         return dict.ToJavaObjectDictionary();
+    }
+
+    /// <summary>
+    /// Converts a dictionary with at least one <see cref="FieldPath"/> key to the arguments of the native
+    /// <c>update(FieldPath, Object, Object...)</c> overloads, because <c>update(Map)</c> only takes string keys.
+    /// Returns null if there is no such key.
+    /// </summary>
+    internal static (NativeFieldPath FieldPath, Java.Lang.Object? Value, Java.Lang.Object?[] MoreFieldsAndValues)? ToFieldPathUpdate(
+        this IDictionary<object, object?> @this)
+    {
+        var first = @this.FirstOrDefault(x => x.Key is FieldPath);
+        if(first.Key is not FieldPath firstFieldPath) {
+            return null;
+        }
+
+        // the remaining fields may be a FieldPath or a string, which the native SDK splits on dots like update(Map)
+        var moreFieldsAndValues = new List<Java.Lang.Object?>();
+        foreach(var (key, value) in @this) {
+            if(ReferenceEquals(key, firstFieldPath)) {
+                continue;
+            }
+            moreFieldsAndValues.Add(key is FieldPath fieldPath ? fieldPath.ToNative() : key.ToString());
+            moreFieldsAndValues.Add(value.ToJavaObject());
+        }
+        return (firstFieldPath.ToNative(), first.Value.ToJavaObject(), moreFieldsAndValues.ToArray());
     }
 }

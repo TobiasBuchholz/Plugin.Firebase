@@ -43,6 +43,11 @@ public interface IAuthTokenResult
     /// <see cref="InvalidCastException"/>.
     /// </para>
     /// <para>
+    /// A JSON <c>null</c> inside an array or object claim is kept as <c>null</c> when the requested element or value
+    /// type can hold it, such as <c>List&lt;long?&gt;</c> or <c>Dictionary&lt;string, string&gt;</c>. Read into a
+    /// non-nullable value type, such as <c>List&lt;long&gt;</c>, it throws <see cref="ArgumentNullException"/>.
+    /// </para>
+    /// <para>
     /// Numbers are converted, and range checked, from the value the native JSON parser stores. Digits the parser has
     /// already rounded away can't be recovered. On iOS, the parser stores some numbers that don't fit a 64-bit integer
     /// or a <see cref="double"/>, such as integers outside the 64-bit range, as a decimal number with more digits, and
@@ -51,16 +56,21 @@ public interface IAuthTokenResult
     /// </para>
     /// <para>
     /// A JSON <c>null</c> claim read as a non-nullable value type throws; currently that is a
-    /// <see cref="NullReferenceException"/>. If the token has no claim named <paramref name="key"/>, the call throws.
-    /// The exception type is platform-specific and not part of this contract: currently it is
-    /// <see cref="KeyNotFoundException"/> on Android and <see cref="NullReferenceException"/> on iOS.
+    /// <see cref="NullReferenceException"/>.
     /// </para>
     /// </remarks>
     /// <param name="key">Key of the claim</param>
     /// <typeparam name="T">Type of the claim</typeparam>
     /// <returns>The claim value converted to <typeparamref name="T"/>.</returns>
+    /// <exception cref="KeyNotFoundException">
+    /// The token has no claim named <paramref name="key"/>.
+    /// </exception>
     /// <exception cref="OverflowException">
     /// The claim is numeric and its value doesn't fit <typeparamref name="T"/>.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    /// The claim is an array or object that holds a JSON <c>null</c>, and the element or value type of
+    /// <typeparamref name="T"/> is a non-nullable value type.
     /// </exception>
     /// <exception cref="InvalidCastException">
     /// The claim's JSON type doesn't match <typeparamref name="T"/>.

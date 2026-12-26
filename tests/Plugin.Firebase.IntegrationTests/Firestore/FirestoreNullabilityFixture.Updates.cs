@@ -93,5 +93,14 @@ public sealed partial class FirestoreNullabilityFixture
             (await document.GetDocumentSnapshotAsync<NullableFirestoreItem>()).Data?.NullableList
         );
         Assert.Equal(["existing", "added"], afterRemove);
+
+        // no operands leave the stored array unchanged
+        await document.UpdateDataAsync((NullableFirestoreItem.NullableListField, FieldValue.ArrayUnion(Array.Empty<object?>())));
+        await document.UpdateDataAsync((NullableFirestoreItem.NullableListField, FieldValue.ArrayRemove(Array.Empty<object?>())));
+
+        var afterEmpty = FirestoreAssertions.Require(
+            (await document.GetDocumentSnapshotAsync<NullableFirestoreItem>()).Data?.NullableList
+        );
+        Assert.Equal(["existing", "added"], afterEmpty);
     }
 }

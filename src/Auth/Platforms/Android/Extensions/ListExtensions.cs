@@ -6,7 +6,7 @@ namespace Plugin.Firebase.Auth.Platforms.Android.Extensions;
 
 public static class ListExtensions
 {
-    public static IList ToList(this Java.Util.IList @this, Type? targetType = null)
+    internal static IList ToList(this Java.Util.IList @this, Type? targetType = null)
     {
         var list = CreateList(targetType);
         for(var i = 0; i < @this.Size(); i++) {

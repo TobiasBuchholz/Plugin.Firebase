@@ -99,6 +99,36 @@ public sealed partial class StorageFixture
     }
 
 
+    [Theory]
+    [InlineData("invoice #12")]
+    [InlineData("what?now")]
+    [InlineData("a%20b")]
+    [InlineData("100% done")]
+    [InlineData("log 12:30")]
+    public async Task downloads_file_to_exact_path_with_uri_characters(string fileNamePrefix)
+    {
+        var destinationFilePath = Path.Combine(
+            FileSystem.CacheDirectory,
+            IntegrationTestData.UniqueFileName(fileNamePrefix, ".txt"));
+
+        await AssertDownloadsToAsync(destinationFilePath, destinationFilePath);
+    }
+
+
+    [AndroidTheory]
+    [InlineData("file:///")]
+    [InlineData("file:/")]
+    public async Task downloads_file_to_file_uri_string(string uriPrefix)
+    {
+        var expectedFilePath = Path.Combine(
+            FileSystem.CacheDirectory,
+            IntegrationTestData.UniqueFileName("file uri #1", ".txt"));
+        var escapedPath = string.Join('/', expectedFilePath.TrimStart('/').Split('/').Select(Uri.EscapeDataString));
+
+        await AssertDownloadsToAsync($"{uriPrefix}{escapedPath}", expectedFilePath);
+    }
+
+
     [Fact]
     public async Task observes_download_success_snapshot()
     {
@@ -176,4 +206,20 @@ public sealed partial class StorageFixture
         transferTask.Cancel();
     }
 
+    private static async Task AssertDownloadsToAsync(string destinationPath, string expectedFilePath)
+    {
+        var reference = CrossFirebaseStorage
+            .Current
+            .GetReferenceFromPath("files_to_keep/text_1.txt");
+
+        try {
+            await reference.DownloadFile(destinationPath).AwaitAsync();
+
+            Assert.True(File.Exists(expectedFilePath), $"No file was downloaded to '{expectedFilePath}'.");
+            Assert.Equal(await reference.GetBytesAsync(1 * 1024 * 1024), await File.ReadAllBytesAsync(expectedFilePath));
+        }
+        finally {
+            File.Delete(expectedFilePath);
+        }
+    }
 }

@@ -161,7 +161,7 @@ public interface IStorageReference
     /// <summary>
     /// Asynchronously downloads the object at the current path to a specified system filepath.
     /// </summary>
-    /// <param name="destinationPath">A file system URL representing the path the object should be downloaded to.</param>
+    /// <param name="destinationPath">The file system path the object should be downloaded to.</param>
     IStorageTransferTask DownloadFile(string destinationPath);
 
     /// <summary>

@@ -31,6 +31,8 @@ Since code should be documenting itself you can also take a look at the followin
 
 `IHttpsCallable.CallAsync(dataJson)` now sends any JSON value as the request data, as the callable protocol allows: an object, array, string, number, boolean or `null`. Previously Android rejected top-level arrays, strings, numbers and booleans, and iOS rejected top-level strings, numbers, booleans and `null`.
 
+On Android this includes top-level numbers and arrays with integers beyond 2^53: they used to be rejected and are now sent, possibly rounded. Send exact identifiers as strings.
+
 On Android, `dataJson` is now parsed as strict JSON, as iOS already did. Input that Gson's lenient mode used to accept now throws Gson's `JsonSyntaxException` before the request is sent. iOS already threw a `FirebaseException` for the same input. Affected input includes:
 
 - Raw control characters inside a string, such as a literal line break or tab in a hand-built `{"note":"..."}` payload. This is the most likely breakage. Gson reports `Unescaped control characters`; write them as `\n` or `\t` instead.
@@ -43,6 +45,7 @@ Android and iOS still handle a few inputs differently:
 
 - When an object repeats a name, Android keeps the last value and iOS keeps the first. Previously Android threw for a repeated top-level name.
 - On Android, an empty or whitespace-only `dataJson`, or `null` followed by other text, is still sent as `null`. iOS throws.
+- Android reads every number as a double, so integers beyond 2^53 (9007199254740992) can be rounded before they are sent. iOS sends them unrounded, but a Node.js function still receives them as a double. Send exact identifiers as strings.
 
 ## Release notes
 - Version 4.0.0

@@ -31,6 +31,8 @@ var registration = CrossFirebaseRemoteConfig.Current.AddOnConfigUpdateListener(
 registration.Dispose();
 ```
 
+The exception passed to `onError` carries the native error as its `InnerException`: a `FirebaseRemoteConfigException` on Android and an `NSErrorException` on iOS.
+
 Since code should be documenting itself you can also take a look at the following classes:
 - [src/.../IFirebaseRemoteConfig.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/RemoteConfig/Shared/RemoteConfig/IFirebaseRemoteConfig.cs)
 - [tests/.../RemoteConfigFixture.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/Plugin.Firebase.IntegrationTests/RemoteConfig/RemoteConfigFixture.cs)

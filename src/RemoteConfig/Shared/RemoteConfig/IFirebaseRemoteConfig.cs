@@ -54,7 +54,7 @@ public interface IFirebaseRemoteConfig : IDisposable
     /// Registers a listener for real-time Remote Config updates.
     /// </summary>
     /// <param name="onUpdate">Callback invoked with the updated parameter keys.</param>
-    /// <param name="onError">Optional callback invoked when the listener fails.</param>
+    /// <param name="onError">Optional callback invoked when the listener fails. The native error, when there is one, is the <see cref="Exception.InnerException"/>.</param>
     /// <returns>A disposable registration that removes the listener when disposed.</returns>
     IDisposable AddOnConfigUpdateListener(Action<RemoteConfigUpdate> onUpdate, Action<Exception>? onError = null);
 

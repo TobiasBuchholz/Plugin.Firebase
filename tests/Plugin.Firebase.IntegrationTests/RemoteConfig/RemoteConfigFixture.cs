@@ -6,6 +6,7 @@ using Plugin.Firebase.RemoteConfig.Platforms.Android;
 #elif IOS
 using Plugin.Firebase.RemoteConfig.Platforms.iOS;
 using NSError = Foundation.NSError;
+using NSErrorException = Foundation.NSErrorException;
 using NSString = Foundation.NSString;
 using NSStringSet = Foundation.NSSet<Foundation.NSString>;
 #endif
@@ -159,6 +160,7 @@ public sealed class RemoteConfigFixture
         Assert.Null(update);
         var firebaseException = Assert.IsType<FirebaseException>(error);
         Assert.Equal("real-time update failed", firebaseException.Message);
+        Assert.Same(nativeError, firebaseException.InnerException);
     }
 #elif IOS
     [Fact]
@@ -184,6 +186,9 @@ public sealed class RemoteConfigFixture
         var firebaseException = ConfigUpdateListener.ToAbstract(nativeError);
 
         Assert.Equal(nativeError.LocalizedDescription, firebaseException.Message);
+        var innerException = Assert.IsType<NSErrorException>(firebaseException.InnerException);
+        Assert.Equal("remote.config.test", innerException.Domain);
+        Assert.Equal(new IntPtr(7), innerException.Code);
     }
 #endif
 

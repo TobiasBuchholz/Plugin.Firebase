@@ -29,6 +29,8 @@ internal static class ConfigUpdateListener
 
     internal static FirebaseException ToAbstract(NSError error)
     {
-        return new FirebaseException(error.LocalizedDescription ?? "Unknown Remote Config update error");
+        return new FirebaseException(
+            error.LocalizedDescription ?? "Unknown Remote Config update error",
+            new NSErrorException(error));
     }
 }

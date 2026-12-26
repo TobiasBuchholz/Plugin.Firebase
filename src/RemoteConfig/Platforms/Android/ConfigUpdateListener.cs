@@ -35,6 +35,8 @@ internal sealed class ConfigUpdateListener : Object, IConfigUpdateListener
 
     internal static FirebaseException ToAbstract(FirebaseRemoteConfigException? error)
     {
-        return new FirebaseException(error?.LocalizedMessage ?? "Unknown Remote Config update error");
+        return new FirebaseException(
+            error?.LocalizedMessage ?? "Unknown Remote Config update error",
+            error);
     }
 }

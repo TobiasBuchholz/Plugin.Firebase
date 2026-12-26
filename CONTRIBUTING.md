@@ -34,6 +34,7 @@ Plugin.Firebase aims to be a thin, cross-platform wrapper around the native Fire
 - **Avoid "helpful" normalization** like trimming, treating whitespace as null, default fallbacks.
 - **Document platform differences** explicitly in XML docs and component docs when iOS and Android APIs differ.
 - **Prefer pass-through behavior** and leave app-specific policy decisions to the consumer app.
+- **Give platform-only interface members a default body.** A member that exists only in the Android or iOS part of an interface throws `NotSupportedException` by default, so an implementation compiled for `net10.0` still loads in apps. Members in `Shared/` stay abstract.
 
 ### Backward compatibility
 - Keep API changes backward-compatible when possible.

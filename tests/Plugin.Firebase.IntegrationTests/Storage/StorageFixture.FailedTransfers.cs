@@ -41,15 +41,7 @@ public sealed partial class StorageFixture
     [AndroidFact]
     public async Task reports_the_error_of_the_resumed_download()
     {
-        var reference = CrossFirebaseStorage
-            .Current
-            .GetRootReference()
-            .GetChild($"texts/{IntegrationTestData.UniqueFileName("resumed", ".txt")}");
-        // The folder doesn't exist, so the download still fails once the object does, but with another error.
-        var missingFolder = Path.Combine(FileSystem.CacheDirectory, IntegrationTestData.UniqueId("missing_folder"));
-        var transferTask = reference.DownloadFile(Path.Combine(missingFolder, "resumed.txt"));
-        await AssertObjectNotFoundAsync(transferTask.AwaitAsync(), "missing storage download failure");
-        await reference.PutBytes("resumed download"u8.ToArray()).AwaitAsync();
+        var transferTask = await FailDownloadThatFailsDifferentlyOnceResumedAsync();
 
         transferTask.Resume();
 
@@ -85,15 +77,15 @@ public sealed partial class StorageFixture
     [AndroidFact]
     public async Task awaits_resumed_download_until_it_finishes_after_an_awaited_failure()
     {
-        var transferTask = DownloadMissingObject();
-        // the native task keeps this failure, so it can't tell a resumed transfer from a failed one
-        await AssertObjectNotFoundAsync(transferTask.AwaitAsync(), "missing storage download failure");
-        var failures = 0;
+        // The native task keeps this failure, so it can't tell a resumed transfer from a failed one.
+        var transferTask = await FailDownloadThatFailsDifferentlyOnceResumedAsync();
+        var hasResumed = false;
         var secondAwait = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
         // The download has already failed, so the observer is notified right away. It awaits and resumes in one callback,
-        // so the download is running again when the await is first notified. The second failure is the resumed download's.
+        // so the await is first notified after the resume and must not report the failure from before it.
         Action<IStorageTaskSnapshot> observer = _ => {
-            if(Interlocked.Increment(ref failures) == 1) {
+            if(!hasResumed) {
+                hasResumed = true;
                 var transfer = transferTask.AwaitAsync();
                 transferTask.Resume();
                 secondAwait.SetResult(transfer);
@@ -105,12 +97,27 @@ public sealed partial class StorageFixture
             var transfer = await secondAwait.Task.WaitForTestAsync(
                 IntegrationTestTimeouts.Callback,
                 "storage download failure notification");
-            await AssertObjectNotFoundAsync(transfer, "resumed storage download");
-            Assert.Equal(2, Volatile.Read(ref failures));
+            var exception = await AssertStorageFailureAsync(transfer, "resumed storage download");
+            StorageErrorAssertions.LocalFileNotWritable(exception);
         }
         finally {
             transferTask.RemoveObserver(observer);
         }
+    }
+
+    // Returns a download that failed because its object was missing. The object exists afterwards, but the local folder
+    // doesn't, so the resumed download fails with another error.
+    private static async Task<IStorageTransferTask> FailDownloadThatFailsDifferentlyOnceResumedAsync()
+    {
+        var reference = CrossFirebaseStorage
+            .Current
+            .GetRootReference()
+            .GetChild($"texts/{IntegrationTestData.UniqueFileName("resumed", ".txt")}");
+        var missingFolder = Path.Combine(FileSystem.CacheDirectory, IntegrationTestData.UniqueId("missing_folder"));
+        var transferTask = reference.DownloadFile(Path.Combine(missingFolder, "resumed.txt"));
+        await AssertObjectNotFoundAsync(transferTask.AwaitAsync(), "missing storage download failure");
+        await reference.PutBytes("resumed download"u8.ToArray()).AwaitAsync();
+        return transferTask;
     }
 
     private static IStorageTransferTask DownloadMissingObject()

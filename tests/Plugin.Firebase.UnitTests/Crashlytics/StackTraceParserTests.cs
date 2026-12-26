@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Plugin.Firebase.Crashlytics;
 
 namespace Plugin.Firebase.UnitTests;
@@ -10,6 +11,12 @@ public class StackTraceParserTests
     [InlineData("   at Demo.Service.Run() + 0x1aF", "Demo.Service", "Run()")]
     [InlineData("   at Demo.Box`1.Run[U](T, U, Int32[]) + 0x30", "Demo.Box`1", "Run[U](T, U, Int32[])")]
     [InlineData("   at Demo.Program.<>c.<Main>b__1_2() + 0x20", "Demo.Program.<>c", "<Main>b__1_2()")]
+    [InlineData("   at Demo.Service..ctor(String name)", "Demo.Service", ".ctor(String name)")]
+    [InlineData("   at Demo.Service..ctor(String) + 0x30", "Demo.Service", ".ctor(String)")]
+    [InlineData("   at Demo.Service..cctor()", "Demo.Service", ".cctor()")]
+    [InlineData("   at Demo.Service..cctor() + 0x30", "Demo.Service", ".cctor()")]
+    [InlineData("   at Demo.Box`1..ctor() + 0x30", "Demo.Box`1", ".ctor()")]
+    [InlineData("   at Demo.Service.<>c.<.ctor>b__0_0() + 0x30", "Demo.Service.<>c", "<.ctor>b__0_0()")]
     public void parses_frames_without_file_info(string stackTrace, string className, string methodName)
     {
         var frame = Assert.Single(Parse(stackTrace));
@@ -20,6 +27,7 @@ public class StackTraceParserTests
     [Theory]
     [InlineData("   at Demo.Service.Run(String name) in /src/Demo (App)/Service.cs:line 42", "Run(String name)")]
     [InlineData("   at Demo.Service.Run(String) + 0x68 in /src/Demo (App)/Service.cs:line 42", "Run(String)")]
+    [InlineData("   at Demo.Service..ctor(String name) in /src/Demo (App)/Service.cs:line 42", ".ctor(String name)")]
     public void parses_frames_with_file_info(string stackTrace, string methodName)
     {
         var frame = Assert.Single(Parse(stackTrace));
@@ -96,6 +104,17 @@ public class StackTraceParserTests
         );
     }
 
+    [Fact]
+    public void parses_constructor_frame_of_a_thrown_exception()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => new ThrowingType());
+
+        Assert.Contains(
+            StackTraceParser.Parse(exception),
+            frame => frame.ClassName.EndsWith(nameof(ThrowingType)) && frame.MethodName == ".ctor()"
+        );
+    }
+
     private static void ThrowInvalidOperation() => throw new InvalidOperationException("boom");
 
     private static IEnumerable<StackFrame> Parse(string stackTrace) =>
@@ -113,6 +132,12 @@ public class StackTraceParserTests
         Assert.Equal(methodName, frame.MethodName);
         Assert.Equal(fileName, frame.FileName);
         Assert.Equal(lineNumber, frame.LineNumber);
+    }
+
+    private sealed class ThrowingType
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public ThrowingType() => ThrowInvalidOperation();
     }
 
     private sealed class StubException(string message, string stackTrace, Exception? innerException = null)

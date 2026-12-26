@@ -7,7 +7,8 @@ internal static class StackTraceParser
     // Matches one frame of Exception.StackTrace:
     //   at Ns.Type.Method(String name) in /path/File.cs:line 42   (file and line only when symbols are available)
     //   at Ns.Type.Method(String) + 0x68                          (Native AOT appends the native offset within the method)
-    private static readonly Regex Regex = new(@"^\s*at (?<className>.+)\.(?<methodName>.+\(.*\))( \+ 0x[0-9a-fA-F]+)?( in (?<fileName>.+):line (?<lineNumber>\d+))?\s*$",
+    //   at Ns.Type..ctor(String)                                  (the dot before ctor belongs to the method name, also in <.ctor>b__0())
+    private static readonly Regex Regex = new(@"^\s*at (?<className>.+)\.(?<![.<]\.)(?<methodName>.+\(.*\))( \+ 0x[0-9a-fA-F]+)?( in (?<fileName>.+):line (?<lineNumber>\d+))?\s*$",
         RegexOptions.Multiline | RegexOptions.ExplicitCapture);
 
     public static IEnumerable<StackFrame> Parse(Exception exception)

@@ -13,17 +13,25 @@ public sealed class FieldValue
     /// the specified elements.
     /// </summary>
     /// <param name="elements">The elements to union into the array.</param>
-    public static FieldValue ArrayUnion(params object?[] elements) =>
-        new FieldValue(FieldValueType.ArrayUnion, elements: elements);
+    /// <exception cref="ArgumentNullException"><paramref name="elements"/> is null.</exception>
+    public static FieldValue ArrayUnion(params object?[] elements)
+    {
+        ArgumentNullException.ThrowIfNull(elements);
+        return new FieldValue(FieldValueType.ArrayUnion, elements: elements);
+    }
 
     /// <summary>
     /// Returns a special value that can be used with <c>Set()</c> or <c>Update()</c> that tells the server to remove the given elements
     /// from any array value that already exists on the server. All instances of each element specified will be removed from the array.
     /// If the field being modified is not already an array it will be overwritten with an empty array.
     /// </summary>
-    /// <param name="elements">The elements to union into the array.</param>
-    public static FieldValue ArrayRemove(params object?[] elements) =>
-        new FieldValue(FieldValueType.ArrayRemove, elements: elements);
+    /// <param name="elements">The elements to remove from the array.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="elements"/> is null.</exception>
+    public static FieldValue ArrayRemove(params object?[] elements)
+    {
+        ArgumentNullException.ThrowIfNull(elements);
+        return new FieldValue(FieldValueType.ArrayRemove, elements: elements);
+    }
 
     /// <summary>
     /// Returns a special value that can be used with <c>Set()</c> or <c>Update()</c> that tells the server to increment the field's current value by

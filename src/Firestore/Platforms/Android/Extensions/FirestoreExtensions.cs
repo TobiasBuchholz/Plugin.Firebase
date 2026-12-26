@@ -78,9 +78,9 @@ namespace Plugin.Firebase.Firestore.Platforms.Android.Extensions
         {
             switch(@this.Type) {
                 case FieldValueType.ArrayUnion:
-                    return NativeFieldValue.ArrayUnion(ToNativeArray(@this.Elements));
+                    return NativeFieldValue.ArrayUnion(ToNativeArray(@this.Elements!));
                 case FieldValueType.ArrayRemove:
-                    return NativeFieldValue.ArrayRemove(ToNativeArray(@this.Elements));
+                    return NativeFieldValue.ArrayRemove(ToNativeArray(@this.Elements!));
                 case FieldValueType.IntegerIncrement:
                     return NativeFieldValue.Increment(@this.IntegerIncrementValue);
                 case FieldValueType.DoubleIncrement:
@@ -152,13 +152,9 @@ namespace Plugin.Firebase.Firestore.Platforms.Android.Extensions
             return new CollectionReferenceWrapper(@this);
         }
 
-        private static Java.Lang.Object[] ToNativeArray(object?[]? elements)
+        private static Java.Lang.Object[] ToNativeArray(object?[] elements)
         {
-            var nativeElements = new Java.Lang.Object[elements?.Length ?? 0];
-            if(elements is null) {
-                return nativeElements;
-            }
-
+            var nativeElements = new Java.Lang.Object[elements.Length];
             for(var i = 0; i < elements.Length; i++) {
                 nativeElements.SetValue(elements[i].ToJavaObject(), i);
             }

@@ -36,29 +36,18 @@ Firebase Cloud Messaging offers a broad range of messaging options and capabilit
 
 
 ### Android specifics
-- Add the following code snippet to the `<application>` tag in your apps `AndroidManifest.xml`:
-```xml
-  <receiver
-    android:name="com.google.firebase.iid.FirebaseInstanceIdInternalReceiver"
-    android:exported="false" />
-  <receiver
-    android:name="com.google.firebase.iid.FirebaseInstanceIdReceiver"
-    android:exported="true"
-    android:permission="com.google.android.c2dm.permission.SEND">
-    <intent-filter>
-      <action android:name="com.google.android.c2dm.intent.RECEIVE" />
-      <action android:name="com.google.android.c2dm.intent.REGISTRATION" />
-      <category android:name="${applicationId}" />
-    </intent-filter>
-  </receiver>
-```
+- The Android Firebase Messaging dependency supplies the receiver through manifest merging. Remove any old `FirebaseInstanceIdInternalReceiver` and `FirebaseInstanceIdReceiver` declarations you copied from earlier setup instructions.
 - Call `FirebaseCloudMessagingImplementation.OnNewIntent(intent)` from `MainActivity.OnCreate(...)` and `MainActivity.OnNewIntent(...)`
-- Create a notification channel and set the ```ChannelId``` to ```FirebaseCloudMessagingImplementation```:
+- In `MainActivity`, call `CreateNotificationChannel()` from `OnCreate` to set the channel for plugin-generated notifications on Android 8.0 and later.
 ```c#
   private void CreateNotificationChannel()
   {
-      var channelId = $"{Application.Context.PackageName}.general";
-      var notificationManager = (NotificationManager) Application.Context.GetSystemService(Context.NotificationService);
+      if(!OperatingSystem.IsAndroidVersionAtLeast(26)) {
+          return;
+      }
+
+      var channelId = $"{PackageName}.general";
+      var notificationManager = (NotificationManager) GetSystemService(NotificationService)!;
       var channel = new NotificationChannel(channelId, "General", NotificationImportance.Default);
       notificationManager.CreateNotificationChannel(channel);
       FirebaseCloudMessagingImplementation.ChannelId = channelId;
@@ -70,21 +59,27 @@ Firebase Cloud Messaging offers a broad range of messaging options and capabilit
 
 Most apps should not add a second `FirebaseMessagingService`. Multiple services with the same FCM intent can produce duplicate notifications or make message handling depend on manifest merge details.
 
-If your app needs full custom message handling, implement your own service and keep it non-exported:
+To replace only message handling, inherit the plugin's `OnNewToken`, `OnRegistered` and `OnUnregistered` callbacks. They forward token and registration events. Keep the service non-exported.
 
 ```c#
+using Android.App;
+using Android.Content;
+using Firebase.Messaging;
+using Plugin.Firebase.CloudMessaging.Platforms.Android;
+
 [Service(Exported = false)]
 [IntentFilter(new[] { "com.google.firebase.MESSAGING_EVENT" })]
-public class PushNotificationFirebaseMessagingService : FirebaseMessagingService
+public class PushNotificationFirebaseMessagingService : MyFirebaseMessagingService
 {
     public override void OnMessageReceived(RemoteMessage message)
     {
-        // Handle the message, or forward it to CrossFirebaseCloudMessaging.Current if desired.
+        // Handle the message here. Call base.OnMessageReceived(message) only if you also
+        // want the plugin to raise NotificationReceived and handle local display.
     }
 }
 ```
 
-Then remove the plugin-provided generated service from your app manifest. Build once and inspect `obj/<Configuration>/net10.0-android/AndroidManifest.xml` to find the generated Java service name, then remove that service with manifest merge tooling:
+Then remove the plugin-provided generated service from your app manifest. Build once and inspect the merged `android/AndroidManifest.xml` under `obj/<Configuration>/<TargetFramework>/` (check the runtime-specific subdirectory if present) to find the generated Java service name, then remove that service with manifest merge tooling:
 
 ```xml
 <manifest

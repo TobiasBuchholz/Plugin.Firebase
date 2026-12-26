@@ -94,9 +94,15 @@ namespace Plugin.Firebase.CloudMessaging
 
         /// <summary>
         /// Raised by the Android service for messages it receives, including data-only messages,
-        /// and by the iOS notification center for foreground presentation. Handle silent iOS
-        /// pushes in the app delegate. They do not automatically raise this event.
+        /// and automatically on iOS only for foreground presentation.
         /// </summary>
+        /// <remarks>
+        /// For silent iOS pushes, enable the <c>remote-notification</c> background mode and handle
+        /// <c>DidReceiveRemoteNotification</c> in the app delegate. Call the fetch completion handler
+        /// exactly once. To forward a silent push, call <c>OnNotificationReceived(userInfo.ToFCMNotification())</c>
+        /// only when <c>aps.alert</c> is absent to avoid duplicate foreground events. The converter
+        /// preserves silent payload data in this version. Cloud Messaging 4.0.1 returned an empty notification.
+        /// </remarks>
         event EventHandler<FCMNotificationReceivedEventArgs> NotificationReceived;
 
         /// <summary>

@@ -2,6 +2,7 @@ using System.Collections;
 using System.Diagnostics;
 using Firebase.CloudFirestore;
 using Firebase.Core;
+using ObjCRuntime;
 using Plugin.Firebase.Firestore.Internal;
 
 namespace Plugin.Firebase.Firestore.Platforms.iOS.Extensions;
@@ -12,9 +13,10 @@ namespace Plugin.Firebase.Firestore.Platforms.iOS.Extensions;
 public static class NSObjectExtensions
 {
     // NSNumber.FromBoolean returns the kCFBooleanTrue and kCFBooleanFalse singletons, which are the
-    // only CFBoolean instances and what Firestore returns for booleans.
-    private static readonly NSNumber BooleanTrue = NSNumber.FromBoolean(true);
-    private static readonly NSNumber BooleanFalse = NSNumber.FromBoolean(false);
+    // only CFBoolean instances and what Firestore returns for booleans. Only the handles are kept: app
+    // code can get the same managed NSNumber and dispose it, while the native objects are never released.
+    private static readonly NativeHandle BooleanTrue = NSNumber.FromBoolean(true).Handle;
+    private static readonly NativeHandle BooleanFalse = NSNumber.FromBoolean(false).Handle;
 
     /// <summary>
     /// Casts a native iOS NSDictionary to a typed .NET object.
@@ -235,7 +237,7 @@ public static class NSObjectExtensions
     /// </remarks>
     private static object ToConversionSource(this NSNumber @this)
     {
-        if(@this.Handle == BooleanTrue.Handle || @this.Handle == BooleanFalse.Handle) {
+        if(@this.Handle == BooleanTrue || @this.Handle == BooleanFalse) {
             return @this.BoolValue;
         }
 

@@ -378,11 +378,13 @@ public class PhoneNumberVerificationTrackerTests
     [Fact]
     public void timeout_of_verification_whose_code_only_reached_superseded_request_completes_pending_request()
     {
-        // native ignored the second call for A during app verification, so only the first call's callbacks got the code
+        // the second call for A started its own verification, so the first one's late code doesn't complete it
         var (_, first) = Verify(PhoneNumberA);
         Verify(PhoneNumberB);
+        _time.Advance(Tracker.NativeSessionReuseWindow);
         var (task, second) = Verify(PhoneNumberA);
         first.OnCodeSent("vid-a1", "token-a1");
+        Assert.False(task.IsCompleted);
         second.OnHostStopped(_host);
         var (_, retry) = Verify(PhoneNumberA);
 
@@ -630,6 +632,132 @@ public class PhoneNumberVerificationTrackerTests
         var (task, _) = Verify(PhoneNumberA);
 
         Assert.Equal(new[] { null, null, "token-a" }, _resendTokensPassed);
+        Assert.False(task.IsCompleted);
+    }
+
+    [Fact]
+    public void code_sent_to_superseded_request_completes_pending_request_for_same_number()
+    {
+        // native ignores the second call for A during app verification and only reports to the first call's callbacks
+        var (firstTask, first) = Verify(PhoneNumberA);
+        var (otherTask, _) = Verify(PhoneNumberB);
+        var (task, _) = Verify(PhoneNumberA);
+
+        first.OnCodeSent("vid-a", "token-a");
+
+        Assert.True(firstTask.IsCanceled);
+        Assert.True(otherTask.IsCanceled);
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
+        Verify(PhoneNumberA);
+        Assert.Equal("token-a", _resendTokensPassed[^1]);
+    }
+
+    [Fact]
+    public void code_sent_to_superseded_request_completes_retried_pending_request_for_same_number()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        var (task, second) = Verify(PhoneNumberA);
+        second.OnHostStopped(_host);
+        Verify(PhoneNumberA);
+
+        first.OnCodeSent("vid-a", "token-a");
+
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void code_reported_to_superseded_and_pending_request_is_used_once()
+    {
+        // native attached the second call for A to the first one's session, which reports to both
+        var (_, first) = Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        var (task, second) = Verify(PhoneNumberA);
+
+        first.OnCodeSent("vid-a", "token-a");
+        second.OnCodeSent("vid-a", "token-a");
+        first.OnVerificationCompleted("auto-retrieved");
+        second.OnVerificationCompleted("auto-retrieved");
+
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void failure_of_superseded_request_faults_pending_request_for_same_number()
+    {
+        var failure = new InvalidOperationException("quota exceeded");
+        var (_, first) = Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        var (task, _) = Verify(PhoneNumberA);
+
+        first.OnVerificationFailed(failure);
+
+        Assert.Same(failure, AssertFaultedWith<InvalidOperationException>(task));
+    }
+
+    [Fact]
+    public void completion_of_superseded_request_without_code_completes_pending_request_for_same_number()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        var (task, _) = Verify(PhoneNumberA);
+
+        first.OnVerificationCompleted("instant");
+
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal("instant", GetCredential("ignored"));
+    }
+
+    [Fact]
+    public void result_of_superseded_request_does_not_end_pending_request_with_resend_token()
+    {
+        // with the token, native starts a separate verification that reports by itself
+        var (_, sent) = Verify(PhoneNumberA);
+        sent.OnCodeSent("vid-a1", "token-a1");
+        var (_, superseded) = Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        var (task, resend) = Verify(PhoneNumberA);
+
+        superseded.OnCodeSent("vid-a2", "token-a2");
+        superseded.OnVerificationFailed(new InvalidOperationException("late failure"));
+
+        Assert.Equal(new[] { null, "token-a1", null, "token-a1" }, _resendTokensPassed);
+        Assert.False(task.IsCompleted);
+        resend.OnCodeSent("vid-a3", "token-a3");
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal("vid-a3:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void failure_of_superseded_request_does_not_end_pending_request_started_after_reuse_window()
+    {
+        // native doesn't ignore a call after the window, so it starts a verification that reports by itself
+        var (_, first) = Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        _time.Advance(Tracker.NativeSessionReuseWindow);
+        var (task, second) = Verify(PhoneNumberA);
+
+        first.OnVerificationFailed(new InvalidOperationException("late failure"));
+
+        Assert.False(task.IsCompleted);
+        second.OnCodeSent("vid-a", "token-a");
+        Assert.True(task.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public void repeated_failure_of_superseded_request_does_not_end_later_request()
+    {
+        // native forgets the number on a failure, so the next call for it starts a verification of its own
+        var (_, first) = Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        first.OnVerificationFailed(new InvalidOperationException("quota exceeded"));
+        var (task, _) = Verify(PhoneNumberA);
+
+        first.OnVerificationFailed(new InvalidOperationException("quota exceeded"));
+
         Assert.False(task.IsCompleted);
     }
 

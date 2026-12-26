@@ -3,7 +3,9 @@ namespace Plugin.Firebase.Auth.Internal;
 /// <summary>
 /// Tracks phone number verification requests whose progress the native SDK reports through callbacks, as Android's
 /// <c>PhoneAuthProvider.OnVerificationStateChangedCallbacks</c> does. Each request has its own task and callbacks, and
-/// only the latest request's callbacks change the state that sign-in and link read.
+/// only the latest request's callbacks change the state that sign-in and link read. The one exception is an earlier
+/// request for the same number whose native call the latest request may depend on, see
+/// <see cref="Request.MayDependOnNativeCallOf"/>.
 /// </summary>
 /// <typeparam name="TCredential">The native phone auth credential type.</typeparam>
 /// <typeparam name="TResendToken">The native token that forces a new verification for a phone number.</typeparam>
@@ -85,7 +87,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             }
             _resendTokens.TryGetValue(phoneNumber, out var resendToken);
             var previous = _latest;
-            var request = new Request(this, phoneNumber);
+            var request = new Request(this, phoneNumber, hasResendToken: resendToken is not null);
             if(_verificationIds.TryGetValue(phoneNumber, out var previousVerificationId)) {
                 // until the new code is sent, the previous code for this number stays usable
                 request.VerificationId = previousVerificationId;
@@ -136,6 +138,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     internal sealed class Request
     {
         private readonly PhoneNumberVerificationTracker<TCredential, TResendToken> _owner;
+        private readonly bool _hasResendToken;
         private readonly TaskCompletionSource _completion =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         private ITimer? _timeoutTimer;
@@ -144,10 +147,14 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         private bool _codeSent;
         private bool _ended;
 
-        internal Request(PhoneNumberVerificationTracker<TCredential, TResendToken> owner, string phoneNumber)
+        internal Request(
+            PhoneNumberVerificationTracker<TCredential, TResendToken> owner,
+            string phoneNumber,
+            bool hasResendToken)
         {
             _owner = owner;
             PhoneNumber = phoneNumber;
+            _hasResendToken = hasResendToken;
         }
 
         public string PhoneNumber { get; }
@@ -167,6 +174,12 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
 
         private bool IsLatest => ReferenceEquals(_owner._latest, this);
 
+        /// <summary>
+        /// The latest request if this earlier one has to pass its result on to it, otherwise null.
+        /// </summary>
+        private Request? DependentRequest =>
+            _owner._latest is { } latest && latest.MayDependOnNativeCallOf(this) ? latest : null;
+
         public void OnCodeSent(string verificationId, TResendToken resendToken)
         {
             lock(_owner._gate) {
@@ -174,6 +187,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                 _owner._resendTokens[PhoneNumber] = resendToken;
                 _owner._verificationIds[PhoneNumber] = verificationId;
                 if(!IsLatest) {
+                    DependentRequest?.OnCodeSent(verificationId, resendToken);
                     return;
                 }
                 VerificationId = verificationId;
@@ -188,10 +202,14 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         public void OnVerificationCompleted(TCredential credential)
         {
             lock(_owner._gate) {
-                if(!IsLatest || _ended) {
+                if(_ended) {
                     return;
                 }
                 _ended = true;
+                if(!IsLatest) {
+                    DependentRequest?.OnVerificationCompleted(credential);
+                    return;
+                }
                 if(!_codeSent) {
                     // completed without a code; once a code was sent, the code is used even if the SMS was auto-retrieved
                     InstantCredential = credential;
@@ -203,10 +221,14 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         public void OnVerificationFailed(Exception exception)
         {
             lock(_owner._gate) {
-                if(!IsLatest || _ended) {
+                if(_ended) {
                     return;
                 }
                 _ended = true;
+                if(!IsLatest) {
+                    DependentRequest?.OnVerificationFailed(exception);
+                    return;
+                }
             }
             Finish(x => x.TrySetException(exception));
         }
@@ -243,6 +265,23 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             lock(_owner._gate) {
                 Host = null;
             }
+        }
+
+        /// <summary>
+        /// Whether the native SDK may have ignored this request's native call because <paramref name="earlier"/>, a
+        /// request for the same number, was still in app verification. Then only the earlier request's callbacks report.
+        /// </summary>
+        /// <remarks>
+        /// That can happen if the user goes from one number to another and back. The native SDK doesn't ignore a call
+        /// with a resend token, or one made after <see cref="NativeSessionReuseWindow"/>: those start a verification of
+        /// their own, which an earlier request's result must not end.
+        /// </remarks>
+        internal bool MayDependOnNativeCallOf(Request earlier)
+        {
+            return IsPending
+                && PhoneNumber == earlier.PhoneNumber
+                && !_hasResendToken
+                && _owner._timeProvider.GetElapsedTime(earlier._lastNativeCall, _lastNativeCall) < NativeSessionReuseWindow;
         }
 
         internal bool CanStillReportTo(object host)

@@ -123,18 +123,41 @@ public sealed class FirebaseCloudMessagingImplementation : DisposableBase, IFire
             .SetAutoCancel(true);
     }
 
+    // Set on a remote notification intent once its tap has been handled. Its other extras stay, because they
+    // are the payload the app can read from the intent.
+    internal const string IntentKeyTapHandled = "plugin_firebase_fcm_tap_handled";
+
     public static void OnNewIntent(Intent intent)
     {
-        if(intent.IsNotificationTappedIntent(IntentKeyFCMNotification)) {
+        if(IsUnhandledNotificationTap(intent)) {
             ((FirebaseCloudMessagingImplementation) CrossFirebaseCloudMessaging.Current).HandleNotificationFromIntent(intent);
+        }
+    }
+
+    // A null intent, or one whose extras can't be read, isn't a tap: reading the marker is guarded like the check
+    // for the notification itself, so OnNewIntent doesn't throw for an intent it has nothing to do with.
+    // The marker only stands for the remote extras. A local notification extra is consumed by removing it, so an
+    // intent that still has one is a tap even if it was copied from a marked intent.
+    private static bool IsUnhandledNotificationTap(Intent intent)
+    {
+        try {
+            return (intent.HasExtra(IntentKeyFCMNotification) || !intent.GetBooleanExtra(IntentKeyTapHandled, false))
+                && intent.IsNotificationTappedIntent(IntentKeyFCMNotification);
+        } catch(Exception) {
+            return false;
         }
     }
 
     private void HandleNotificationFromIntent(Intent intent)
     {
         var notification = intent.GetNotificationFromExtras(IntentKeyFCMNotification);
-        OnNotificationTapped(notification);
+        // The intent is marked before the tap is raised, so that handling it again, for example when a recreated
+        // activity passes its intent to OnNewIntent again, doesn't raise the tap twice, even if a subscriber throws.
         intent.RemoveExtra(IntentKeyFCMNotification);
+        if(intent.IsNotificationTappedIntent(IntentKeyFCMNotification)) {
+            intent.PutExtra(IntentKeyTapHandled, true);
+        }
+        OnNotificationTapped(notification);
     }
 
     /// <summary>

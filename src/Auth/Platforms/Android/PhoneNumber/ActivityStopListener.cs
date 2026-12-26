@@ -1,8 +1,9 @@
 namespace Plugin.Firebase.Auth.Platforms.Android.PhoneNumber;
 
 /// <summary>
-/// Reports once when an activity stops, which is when the native SDK drops the phone auth callbacks bound to it.
-/// Doesn't keep the activity alive once it is unregistered.
+/// Reports once when an activity stops, which is when the native SDK can drop the phone auth callbacks of a session
+/// the activity was used for, including those another activity attached to it. Doesn't keep the activity alive once
+/// it is unregistered.
 /// </summary>
 internal sealed class ActivityStopListener : Java.Lang.Object, Application.IActivityLifecycleCallbacks
 {

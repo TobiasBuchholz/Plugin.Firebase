@@ -24,16 +24,16 @@ public partial interface IFirebaseAuth : IDisposable
     /// <para>
     /// Android: a call for the same number while the previous call is still pending shares that call's result. A
     /// double tap calls the native SDK only once. The plugin calls it again, and restarts the timeout for all pending
-    /// callers, if the current activity is a different one, if the activity has stopped since the last native call, or
-    /// if that call was at least 120 seconds ago.
+    /// callers, if the current activity is a different one, if the plugin saw an activity used for this pending
+    /// verification stop since the last native call, or if that call was at least 120 seconds ago.
     /// </para>
     /// <para>
     /// Android: before it sends the code, the native SDK runs app verification, which can show a reCAPTCHA challenge.
-    /// The native SDK can drop the callbacks if the activity stops before the code is sent, for example when the user
-    /// switches to another app. If the native SDK reports no sent code, completion or failure within five minutes of the
-    /// last native call, the task faults with <see cref="TimeoutException"/>; call this method again. A retry can
-    /// therefore keep an earlier call waiting for more than five minutes in total. Apply a shorter timeout of your own
-    /// if your UI needs one.
+    /// The native SDK can drop the callbacks if an activity used for the verification stops before the code is sent,
+    /// for example when the user switches to another app. If the native SDK reports no sent code, completion or failure
+    /// within five minutes of the last native call, the task faults with <see cref="TimeoutException"/>; call this
+    /// method again. A retry can therefore keep an earlier call waiting for more than five minutes in total. Apply a
+    /// shorter timeout of your own if your UI needs one.
     /// </para>
     /// <para>
     /// Android: the task also completes if Firebase verifies the number without sending a code. In firebase-auth 23.x

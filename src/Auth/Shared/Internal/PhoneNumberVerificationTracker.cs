@@ -45,12 +45,14 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     /// is for the same number and still pending.
     /// </summary>
     /// <remarks>
-    /// The native SDK drops callbacks when their <paramref name="host"/> (the activity on Android) stops. A repeat call
-    /// for a pending request therefore only skips the native call while the request's host is the same, hasn't stopped,
-    /// and the last native call is more recent than <see cref="NativeSessionReuseWindow"/>. Otherwise it runs
-    /// <paramref name="startNativeVerification"/> again for the same request and restarts its timeout. The earlier
-    /// callbacks stay valid too: if the host stopped during app verification, the native SDK can still report to them
-    /// and ignore the repeated call.
+    /// The native SDK can drop a session's callbacks when an activity that was used for it stops (the
+    /// <paramref name="host"/> on Android), including the callbacks a later call attached from another activity. A
+    /// repeat call for a pending request therefore only skips the native call while <paramref name="host"/> is the host
+    /// of the last native call, no host of this request has reported a stop since (see
+    /// <see cref="Request.OnHostStopped"/>), and that call is more recent than <see cref="NativeSessionReuseWindow"/>.
+    /// Otherwise it runs <paramref name="startNativeVerification"/> again for the same request and restarts its
+    /// timeout. The earlier callbacks stay valid too: if the host stopped during app verification, the native SDK can
+    /// still report to them and ignore the repeated call.
     /// <para>
     /// The time limit is needed because a retry can attach to a native session that already reported its result while the
     /// host was stopped. That session never reports again, and only a call after the window replaces it.
@@ -143,7 +145,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         public Task Task => _completion.Task;
 
         /// <summary>
-        /// The host of the latest native call, or null once it stopped or the request finished.
+        /// The host of the latest native call, or null once a host of this request stopped or the request finished.
         /// </summary>
         internal object? Host { get; private set; }
 
@@ -212,14 +214,14 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         }
 
         /// <summary>
-        /// Reports that <paramref name="host"/> stopped, so the next call for this number must reach the native SDK.
+        /// Reports that <paramref name="host"/>, a host of one of this request's native calls, stopped, so the next call
+        /// for this number must reach the native SDK. That also holds when a later host has taken over: the hosts of
+        /// one request can share a native session, and the stop of any of them can drop all of its callbacks.
         /// </summary>
         public void OnHostStopped(object host)
         {
             lock(_owner._gate) {
-                if(ReferenceEquals(Host, host)) {
-                    Host = null;
-                }
+                Host = null;
             }
         }
 

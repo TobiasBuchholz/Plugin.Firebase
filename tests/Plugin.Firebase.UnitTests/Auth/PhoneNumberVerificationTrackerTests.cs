@@ -145,18 +145,83 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
-    public void double_tap_after_retry_does_not_start_another_native_verification()
+    public void double_tap_on_retry_host_before_earlier_host_stops_is_deduplicated()
     {
-        var (first, request) = Verify(PhoneNumberA);
+        var (first, _) = Verify(PhoneNumberA);
         var newHost = new object();
         Verify(PhoneNumberA, newHost);
-        // the first host's stop says nothing about the retry's callbacks
-        request.OnHostStopped(_host);
 
         var third = _sut.Start(PhoneNumberA, newHost, (_, _) => throw new InvalidOperationException("not expected"));
 
         Assert.Same(first, third);
         Assert.Equal(2, _resendTokensPassed.Count);
+    }
+
+    [Fact]
+    public void stop_of_earlier_host_lets_next_call_from_retry_host_reach_native()
+    {
+        // the retry attached to the first host's native session, and that host's stop drops all of its callbacks
+        var (first, request) = Verify(PhoneNumberA);
+        var newHost = new object();
+        var (second, _) = Verify(PhoneNumberA, newHost);
+        request.OnHostStopped(_host);
+
+        var (third, retry) = Verify(PhoneNumberA, newHost);
+
+        Assert.Equal(3, _resendTokensPassed.Count);
+        Assert.Same(first, third);
+        retry.OnCodeSent("vid-a", "token-a");
+        Assert.True(first.IsCompletedSuccessfully);
+        Assert.True(second.IsCompletedSuccessfully);
+        Assert.True(third.IsCompletedSuccessfully);
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void call_after_fresh_attachment_following_earlier_host_stop_is_deduplicated_again()
+    {
+        var (first, request) = Verify(PhoneNumberA);
+        var newHost = new object();
+        Verify(PhoneNumberA, newHost);
+        _time.Advance(TimeSpan.FromSeconds(100));
+        request.OnHostStopped(_host);
+        Verify(PhoneNumberA, newHost);
+
+        // the reuse window and the timeout count from the fresh attachment
+        _time.Advance(Tracker.NativeSessionReuseWindow - TimeSpan.FromTicks(1));
+        var fourth = _sut.Start(PhoneNumberA, newHost, (_, _) => throw new InvalidOperationException("not expected"));
+
+        Assert.Same(first, fourth);
+        Assert.Equal(3, _resendTokensPassed.Count);
+        _time.Advance(VerificationTimeout - Tracker.NativeSessionReuseWindow);
+        Assert.False(first.IsCompleted);
+        _time.Advance(TimeSpan.FromTicks(1));
+        AssertFaultedWith<TimeoutException>(first);
+    }
+
+    [Fact]
+    public void stop_of_later_host_lets_next_call_from_earlier_host_reach_native()
+    {
+        var (_, request) = Verify(PhoneNumberA);
+        var laterHost = new object();
+        Verify(PhoneNumberA, laterHost);
+        Verify(PhoneNumberA);
+        request.OnHostStopped(laterHost);
+
+        Verify(PhoneNumberA);
+
+        Assert.Equal(4, _resendTokensPassed.Count);
+    }
+
+    [Fact]
+    public void stop_of_earlier_host_does_not_keep_any_host()
+    {
+        var (_, request) = Verify(PhoneNumberA);
+        Verify(PhoneNumberA, new object());
+
+        request.OnHostStopped(_host);
+
+        Assert.Null(request.Host);
     }
 
     [Fact]

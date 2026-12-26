@@ -774,6 +774,71 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
+    public void failure_of_superseded_request_does_not_end_request_started_after_window_of_its_first_call()
+    {
+        // native ignores the retry, which doesn't restart the 120 seconds, so the last call starts a new verification
+        var (_, first) = Verify(PhoneNumberA);
+        _time.Advance(TimeSpan.FromSeconds(100));
+        first.OnHostStopped(_host);
+        Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        _time.Advance(TimeSpan.FromSeconds(30));
+        var (task, second) = Verify(PhoneNumberA);
+
+        first.OnVerificationFailed(new InvalidOperationException("late failure"));
+
+        Assert.False(task.IsCompleted);
+        second.OnCodeSent("vid-a", "token-a");
+        Assert.True(task.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public void failure_of_superseded_request_does_not_end_request_started_after_sign_in_with_code()
+    {
+        // using a phone credential makes native forget all numbers, so the last call starts a new verification
+        var (_, first) = Verify(PhoneNumberA);
+        var (_, other) = Verify(PhoneNumberB);
+        other.OnCodeSent("vid-b", "token-b");
+        Assert.Equal("vid-b:000000", GetCredential("000000"));
+        var (task, second) = Verify(PhoneNumberA);
+
+        first.OnVerificationFailed(new InvalidOperationException("late failure"));
+
+        Assert.False(task.IsCompleted);
+        second.OnCodeSent("vid-a", "token-a");
+        Assert.True(task.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public void failure_of_superseded_request_does_not_end_request_started_after_sign_in_without_code()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        var (_, other) = Verify(PhoneNumberB);
+        other.OnVerificationCompleted("instant");
+        Assert.Equal("instant", GetCredential("ignored"));
+        var (task, _) = Verify(PhoneNumberA);
+
+        first.OnVerificationFailed(new InvalidOperationException("late failure"));
+
+        Assert.False(task.IsCompleted);
+    }
+
+    [Fact]
+    public void rejected_verification_code_keeps_pending_request_dependent_on_superseded_one()
+    {
+        // no credential was created, so native still ignores the last call for A
+        var (_, first) = Verify(PhoneNumberA);
+        var (_, other) = Verify(PhoneNumberB);
+        other.OnCodeSent("vid-b", "token-b");
+        Assert.Throws<ArgumentException>(() => _sut.GetCredential("", (_, _) => throw new ArgumentException("empty code")));
+        var (task, _) = Verify(PhoneNumberA);
+
+        first.OnCodeSent("vid-a", "token-a");
+
+        Assert.True(task.IsCompletedSuccessfully);
+    }
+
+    [Fact]
     public void repeated_failure_of_superseded_request_does_not_end_later_request()
     {
         // native forgets the number on a failure, so the next call for it starts a verification of its own

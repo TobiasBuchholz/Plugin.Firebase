@@ -242,6 +242,8 @@ On iOS, `GetTokenAsync()` now awaits the native token fetch. Previously it only 
 - Once the APNs token is set, the native SDK can fetch the token from the backend again even when one is cached. This needs a network connection, so the call can fail offline where it previously returned the cached token.
 - Failures now fault the returned task instead of being thrown by the call itself, so await the task inside your `try` block. The native fetch completes on the main thread, so blocking on the task there (`.Result`, `.Wait()`) hangs.
 
+On iOS, `Initialize()`, `RequestApnsDeviceToken()` and `OnTokenRefreshAsync()` no longer raise `TokenChanged` with a null token when no FCM token is cached yet, for example on a first launch. The event is raised when the native SDK delivers the token.
+
 On Android, Cloud Messaging now references `Xamarin.Firebase.Messaging` 125.1.0, and Core references `Xamarin.Firebase.Common` 122.1.0. These raise the transitive AndroidX and Kotlin versions for every package that depends on Core, not only Cloud Messaging. Apps that reference AndroidX packages such as Activity, Fragment, Collection or Lifecycle directly may get NU1605 package downgrade errors until they raise those versions to at least the ones NuGet resolves transitively.
 
 On iOS, the `willPresentNotification` and `didReceiveNotificationResponse` delegates now call their completion handler exactly once on every path, as Apple requires:

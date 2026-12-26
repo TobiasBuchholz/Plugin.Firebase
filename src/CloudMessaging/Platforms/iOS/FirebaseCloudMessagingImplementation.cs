@@ -69,7 +69,11 @@ public sealed class FirebaseCloudMessagingImplementation
     {
         var messaging = Messaging.SharedInstance;
         if(!messaging.InstallationIdEnabled) {
-            OnTokenRefresh(messaging.FcmToken);
+            // null until the native SDK has a token, which it then reports to DidReceiveRegistrationToken
+            var token = messaging.FcmToken;
+            if(!string.IsNullOrEmpty(token)) {
+                OnTokenRefresh(token);
+            }
         }
         return Task.CompletedTask;
     }

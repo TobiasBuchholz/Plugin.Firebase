@@ -31,7 +31,7 @@ Since code should be documenting itself you can also take a look at the followin
 
 `IHttpsCallable.CallAsync(dataJson)` now sends any JSON value as the request data, as the callable protocol allows: an object, array, string, number, boolean or `null`. Previously Android rejected top-level strings, numbers, booleans and most arrays; it sent an empty array as `{}` and an array of pairs, such as `[["id",1]]`, as an object. iOS rejected top-level strings, numbers, booleans and `null`.
 
-On Android, a top-level number beyond 2^53, or an array containing one, such as `[9007199254740993]`, used to be rejected and is now sent, possibly rounded. Send exact identifiers as strings.
+On Android, a top-level number beyond 2^53, or a flat array containing one, such as `[9007199254740993]`, used to be rejected and is now sent, possibly rounded. Send exact identifiers as strings.
 
 On Android, `dataJson` is now parsed as strict JSON, as iOS already did. Input that Gson's lenient mode used to accept now throws Gson's `JsonSyntaxException` before the request is sent. iOS already threw a `FirebaseException` for the same input. Affected input includes:
 

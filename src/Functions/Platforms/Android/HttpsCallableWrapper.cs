@@ -12,6 +12,9 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
     // input such as abc123, True, NaN or 'x' as a value instead of rejecting it
     private static readonly Gson RequestGson = new GsonBuilder().SetStrictness(Strictness.Strict).Create();
 
+    // Gson omits null object properties by default, while NSJSONSerialization on iOS keeps them
+    private static readonly Gson ResponseGson = new GsonBuilder().SerializeNulls().Create();
+
     private readonly HttpsCallableReference _httpsCallable;
 
     public HttpsCallableWrapper(HttpsCallableReference httpsCallable)
@@ -105,7 +108,7 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
     {
         return data switch {
             null => null,
-            _ => new Gson().ToJson(data)
+            _ => ResponseGson.ToJson(data)
         };
     }
 }

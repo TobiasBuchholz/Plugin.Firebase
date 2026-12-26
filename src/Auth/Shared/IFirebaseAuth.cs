@@ -17,10 +17,10 @@ public partial interface IFirebaseAuth : IDisposable
     /// </para>
     /// <para>
     /// iOS starts a new request on every call. Android: a repeat call for a phone number that already received a code
-    /// doesn't force a new SMS. While Firebase still has its session for the number, the call waits for that session's
-    /// 60-second auto-retrieval timeout and then completes. If the activity stopped after the code was sent, Firebase
-    /// may report nothing to a repeat call while it still has the session. To request a new SMS, use the Android
-    /// overload that takes the native resend token.
+    /// doesn't force a new SMS. While Firebase still has its session for the number, the call completes when that
+    /// session's SMS auto-retrieval times out: after 60 seconds, or right away on a device without Google Play services.
+    /// If the activity stopped after the code was sent, Firebase may report nothing to a repeat call while it still has
+    /// the session. To request a new SMS, use the Android overload that takes the native resend token.
     /// </para>
     /// <para>
     /// Android: sign-in and link use the last code sent to the number of the latest call. If no code was sent to that

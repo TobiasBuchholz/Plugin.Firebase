@@ -18,7 +18,10 @@ public class MainActivity : MauiAppCompatActivity
     protected override void OnCreate(Bundle savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-        HandleIntent(Intent);
+        // a restored activity gets its original intent again, whose notification tap was already handled
+        if(savedInstanceState == null) {
+            HandleIntent(Intent);
+        }
         CreateNotificationChannelIfNeeded();
         RequestPushNotificationsPermission();
     }

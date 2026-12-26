@@ -52,7 +52,22 @@ Firebase Cloud Messaging offers a broad range of messaging options and capabilit
     </intent-filter>
   </receiver>
 ```
-- Call `FirebaseCloudMessagingImplementation.OnNewIntent(intent)` from `MainActivity.OnCreate(...)` and `MainActivity.OnNewIntent(...)`
+- Call `FirebaseCloudMessagingImplementation.OnNewIntent(intent)` from `MainActivity.OnCreate(...)` and `MainActivity.OnNewIntent(...)`. In `OnCreate`, skip the call when Android restores the activity, because it then passes the original intent again and an old tap could be raised a second time:
+```c#
+  protected override void OnCreate(Bundle savedInstanceState)
+  {
+      base.OnCreate(savedInstanceState);
+      if(savedInstanceState == null) {
+          FirebaseCloudMessagingImplementation.OnNewIntent(Intent);
+      }
+  }
+
+  protected override void OnNewIntent(Intent intent)
+  {
+      base.OnNewIntent(intent);
+      FirebaseCloudMessagingImplementation.OnNewIntent(intent);
+  }
+```
 - Create a notification channel and set the ```ChannelId``` to ```FirebaseCloudMessagingImplementation```:
 ```c#
   private void CreateNotificationChannel()
@@ -264,11 +279,12 @@ On iOS and Android, a kept `NotificationTapped` tap, such as the tap that cold-s
 - As before, the exception propagates out of `+=` and the throwing handler stays subscribed.
 - A tap that arrives on one thread while the first subscriber is being added on another is now raised to that subscriber. Previously it could stay kept, so an app that subscribes once at startup never received it (#787).
 
-On Android, `FirebaseCloudMessagingImplementation.OnNewIntent(intent)` now raises `NotificationTapped` once for an `Intent` object it is given more than once:
+On Android, `FirebaseCloudMessagingImplementation.OnNewIntent(intent)` now raises `NotificationTapped` once for a notification tap it is given more than once:
 
-- An intent from a remote notification, which carries `google.message_id`, was raised again each time it was passed to `OnNewIntent`, for example from `MainActivity.OnCreate` after the activity was recreated. It is now marked as handled with a `plugin_firebase_fcm_tap_handled` extra and skipped after that. Its payload extras stay on the intent (#804). The mark only stands for the remote payload: an intent that also carries a local notification still raises that notification's tap.
-- The intent is marked, or for a local notification has its notification extra removed, before the subscribers run. If a subscriber throws, handling the same intent again no longer raises the tap a second time.
-- The mark is kept on the `Intent` object in memory. When Android starts the activity again with a new copy of the original intent, that copy has no mark and the tap is raised again. This can happen whether or not the app's process ended, for example when the user returns to the app from Recents after the activity was finished. A local notification intent behaves the same way, as before. Keep your own duplicate check if your app must not handle a tap again in that case.
+- An intent from a remote notification, which carries `google.message_id`, was raised again each time it was passed to `OnNewIntent`, for example from `MainActivity.OnCreate` after the activity was recreated. The plugin now remembers the message IDs it has raised a tap for while the process runs, and skips an intent with one of them. The intent's extras are not changed (#804). An intent that also carries a local notification still raises that notification's tap.
+- The tap counts as handled before the subscribers run. If a subscriber throws, handling the same intent again no longer raises the tap a second time.
+- Message IDs are not kept after the process ends. If Android then restores the activity, it passes the original intent to `OnCreate` again. Update your `MainActivity.OnCreate(...)` to call `OnNewIntent` only when `savedInstanceState` is `null`, as shown in the [Android setup](#android-specifics), so an old tap isn't raised again.
+- A tap can still be raised again when the user reopens the app from Recents after its activity was finished and its process ended, because Android then starts a new activity with the original intent and no saved state. A local notification's tap can be raised again this way even while the process is still running. Keep your own duplicate check if your app must not handle a tap again in these cases.
 
 ## Release notes
 - Version 4.0.1

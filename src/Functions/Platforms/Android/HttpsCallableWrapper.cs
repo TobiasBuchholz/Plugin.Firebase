@@ -69,9 +69,9 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
         }
 
         if(typeof(TResponse) == typeof(string)) {
-            // Earlier releases decoded JSON string literals returned by the callable.
+            // Earlier releases decoded JSON string literals and JSON null returned by the callable.
             // Plain native strings still pass through as-is.
-            return (TResponse) (object) DecodeStringLiteral(value);
+            return (TResponse) (object) DecodeStringOrNullLiteral(value);
         }
 
         var json = IsJson(value)
@@ -80,8 +80,13 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
         return JsonSerializer.Deserialize<TResponse>(json);
     }
 
-    private static string DecodeStringLiteral(string value)
+    private static string DecodeStringOrNullLiteral(string value)
     {
+        // JSON allows only these whitespace characters around a value
+        if(value.AsSpan().Trim(" \t\r\n".AsSpan()).SequenceEqual("null".AsSpan())) {
+            return null;
+        }
+
         if(!value.AsSpan().TrimStart().StartsWith("\"".AsSpan(), StringComparison.Ordinal)) {
             return value;
         }

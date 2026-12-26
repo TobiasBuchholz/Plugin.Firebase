@@ -153,6 +153,21 @@ public sealed partial class FunctionsFixture
 
 
     [Fact]
+    public async Task decodes_a_callable_response_containing_json_null()
+    {
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("echoRequestData");
+
+        // each request is a JSON string, so the callable returns its content as native text
+        Assert.Null(await callable.CallAsync<string>("\"null\""));
+        Assert.Null(await callable.CallAsync<string>("\" null\\n\""));
+
+        // a quoted "null" is a JSON string literal, and other text isn't JSON null
+        Assert.Equal("null", await callable.CallAsync<string>("\"\\\"null\\\"\""));
+        Assert.Equal("Null", await callable.CallAsync<string>("\"Null\""));
+    }
+
+
+    [Fact]
     public async Task deserializes_callable_function_with_native_number_response()
     {
         var sut = CrossFirebaseFunctions.Current;

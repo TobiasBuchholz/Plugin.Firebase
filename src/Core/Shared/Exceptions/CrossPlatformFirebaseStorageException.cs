@@ -25,7 +25,8 @@ namespace Plugin.Firebase.Core.Exceptions;
 /// </description></item>
 /// </list>
 /// <see cref="CrossPlatformFirebaseException.NativeErrorCode"/> is formatted with the invariant culture, so it reads
-/// the same in every locale.
+/// the same in every locale. If an iOS download succeeds with more bytes than requested, the wrapper
+/// creates the underlying <c>NSError</c> with the native size error domain and code <c>-13032</c>.
 /// </remarks>
 public sealed class CrossPlatformFirebaseStorageException : CrossPlatformFirebaseException
 {

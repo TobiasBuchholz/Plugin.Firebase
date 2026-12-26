@@ -28,7 +28,11 @@ Since code should be documenting itself you can also take a look at the followin
 - [IStorageTaskSnapshot.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/src/Storage/Shared/IStorageTaskSnapshot.cs)
 - [Storage integration tests](https://github.com/TobiasBuchholz/Plugin.Firebase/tree/development/tests/Plugin.Firebase.IntegrationTests/Storage)
 
+Before passing an external URL to `GetReferenceFromUrl`, verify that it is a valid Storage URL for this instance's bucket. An invalid URL or a different bucket [terminates the iOS process](https://github.com/firebase/firebase-ios-sdk/blob/12.19.0/FirebaseStorage/Sources/Storage.swift#L130-L194). A managed exception handler cannot recover from it.
+
 ## Uploading files
+
+> **Next Storage release** — The file upload behavior below and the shared exception type in [Error handling](#error-handling) apply after upgrading. Storage 4.0.0 reads iOS uploads into memory and can throw when opening a file.
 
 `PutFile(filePath, metadata)` hands the path to the native file upload API on both platforms (`putFile(Uri, ...)` on Android, `putFile(_:metadata:completion:)` on iOS), which reads the file from disk instead of buffering it in memory. Read-only files can be uploaded. The platforms differ in these ways:
 
@@ -38,7 +42,17 @@ Since code should be documenting itself you can also take a look at the followin
 - **Symbolic links:** iOS only uploads regular files, so a path that is a symbolic link fails with a native "not reachable" error when awaited. Pass the link's target path instead.
 - **Background session:** on physical iOS devices, the SDK uses a background URL session and the system may defer uploads started while the app is in the background. The iOS simulator uses a foreground session with the current binding.
 
+## Transfer completion
+
+Use `AwaitAsync()` to observe cancellation on both platforms. In the next release, cancelling an active transfer faults the task on both platforms. Only iOS also calls `Failure` observers. On Android, relying on success and failure observers alone can leave the UI waiting after cancellation.
+
+Use `Resume()` for paused transfers. On iOS, `AwaitAsync()` keeps reporting the first outcome. With the iOS bindings in the next release, `Resume()` and `Cancel()` do nothing after failure. Android can cancel or reschedule a failed transfer, but a resumed download can immediately report the previous error. Start a new transfer to retry in shared code.
+
 ## Error handling
+
+**Storage 4.0.0** uses platform-specific errors. For example, an invalid page size passed to `ListAsync` can surface as `Java.Lang.IllegalArgumentException` on Android and `Plugin.Firebase.Core.Exceptions.FirebaseException` on iOS.
+
+**The next Storage release** adds the shared exception and native error fields used below.
 
 Every failure that the native Storage SDK reports as a `com.google.firebase.FirebaseException` (Android, which includes `StorageException`) or an `NSError` (iOS) surfaces as `CrossPlatformFirebaseStorageException` (`Plugin.Firebase.Core.Exceptions`). That covers the tasks returned by `IStorageReference`, `IStorageTransferTask.AwaitAsync()` for uploads and downloads, and `IStorageTaskSnapshot.Error` on failure snapshots. The type derives from `CrossPlatformFirebaseException`, the base that the Auth and Firestore exceptions share, and from `FirebaseException`. It keeps the native exception as `InnerException` and passes the native metadata through:
 
@@ -52,7 +66,9 @@ Every failure that the native Storage SDK reports as a `com.google.firebase.Fire
 
 `NativeErrorCode` is the number formatted with the invariant culture, so it reads the same in every locale. The Storage codes match across the platforms where both SDKs define them, for example `-13010` for an object that doesn't exist and `-13020` and `-13021` for unauthenticated and unauthorized requests. The size limit is the exception: when a download exceeds the maximum size passed to `GetStreamAsync` or `GetBytesAsync`, Android reports `-13000` (`ERROR_UNKNOWN`, with the native size failure as the Java cause) and iOS reports `-13032` (`downloadSizeExceeded`), a code that the Android SDK doesn't define.
 
-Only native Firebase failures are wrapped. Managed exceptions, such as a `FirebaseException` for a missing native result, propagate unchanged, as does argument validation by the native SDKs. For `ListAsync(maxResults)`, the native SDK enforces the supported page-size range.
+On iOS, if a successful download returns more bytes than requested, the plugin creates an `NSError` with the same domain and code as a native size failure. Seeing `-13032` in the wrapped error alone cannot tell you which reported it. Managed exceptions such as a `FirebaseException` for a missing native result propagate unchanged.
+
+For `ListAsync(maxResults)`, check the native page-size requirements ([Android](https://firebase.google.com/docs/reference/android/com/google/firebase/storage/StorageReference#list(int)), [iOS](https://github.com/firebase/firebase-ios-sdk/blob/12.19.0/FirebaseStorage/Sources/StorageReference.swift#L387-L391)). For example, `ListAsync(0)` faults with an unwrapped `Java.Lang.IllegalArgumentException` on Android and a `CrossPlatformFirebaseStorageException` with code `-13050` on iOS. On Android a value outside the `int` range throws `ArgumentOutOfRangeException` before the method returns a task.
 
 ```c#
 try {
@@ -63,6 +79,8 @@ try {
 ```
 
 ## Next-release migration notes
+
+The next release adds `IFirebaseStorage.UseEmulator(host, port)`. Custom implementations must add this method. Storage 4.0.0 has no plugin API for connecting to the emulator.
 
 The .NET 10 release enables nullable-reference analysis for Storage and aligns the shared contracts with values that the native SDKs can omit:
 
@@ -100,7 +118,7 @@ Failures that the native Storage SDKs report now surface as `CrossPlatformFireba
 - On Android, tasks returned by `IStorageReference` methods and `IStorageTransferTask.AwaitAsync()` previously faulted with the native `Firebase.Storage.StorageException`. A `catch` for `Firebase.Storage.StorageException`, or for its native base types `Firebase.FirebaseException` and `Java.Lang.Exception`, no longer matches; catch `CrossPlatformFirebaseStorageException` and read `NativeErrorCode` and `NativeHttpResultCode`, or the native exception from `InnerException`. A `catch (FirebaseException)` for `Plugin.Firebase.Core.Exceptions.FirebaseException` didn't match these failures before and now does.
 - On iOS, `GetMetadataAsync`, `UpdateMetadataAsync`, `GetDownloadUrlAsync` and `DeleteAsync` previously faulted with `Foundation.NSErrorException`; `ListAsync`, `ListAllAsync`, `GetStreamAsync` and `GetBytesAsync` with a `FirebaseException` that carried only the localized description; and the transfer tasks returned by `PutBytes`, `PutFile`, `PutStream` and `DownloadFile` with a plain `System.Exception`. A `catch` for `Foundation.NSErrorException` no longer matches; the `NSErrorException` is now the `InnerException`. `CrossPlatformFirebaseStorageException` derives from `FirebaseException`, so an existing `catch (FirebaseException)` still matches, and now also catches the failures that were `NSErrorException` or plain `Exception`.
 - `IStorageTaskSnapshot.Error` on failure snapshots is a `CrossPlatformFirebaseStorageException`. Previously it was the native `StorageException` on Android and `NSErrorException` on iOS, so a type check against `Firebase.Storage.StorageException`, `Firebase.FirebaseException`, `Java.Lang.Exception` or `Foundation.NSErrorException` no longer matches.
-- On iOS, when the native SDK returns more data than the requested maximum size, `GetStreamAsync` and `GetBytesAsync` fail with `CrossPlatformFirebaseStorageException` (`-13032`, the native `downloadSizeExceeded` error) instead of a plain `FirebaseException`.
+- On iOS, when the native SDK returns more data than the requested maximum size, `GetStreamAsync` and `GetBytesAsync` fail with `CrossPlatformFirebaseStorageException` (`-13032`, an `NSError` the wrapper creates to match `downloadSizeExceeded`) instead of a plain `FirebaseException`.
 - On Android, `ListAsync(maxResults)` throws `ArgumentOutOfRangeException` synchronously if the value is outside the 32-bit integer range. Previously the cast could truncate the value, so `4294967297` listed one item. The native SDKs enforce their own page-size limits.
 
 ## Release notes

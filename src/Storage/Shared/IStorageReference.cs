@@ -8,8 +8,10 @@ namespace Plugin.Firebase.Storage;
 /// Every failure that the native Storage SDK reports as a Firebase exception (Android) or an <c>NSError</c> (iOS) surfaces
 /// as a <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException"/> that keeps the native exception
 /// as <see cref="Exception.InnerException"/> and passes the native error code through. That covers the tasks returned by
-/// this interface, <see cref="IStorageTransferTask.AwaitAsync"/>, and <see cref="IStorageTaskSnapshot.Error"/>. Argument
-/// validation and managed exceptions propagate unchanged.
+/// this interface, <see cref="IStorageTransferTask.AwaitAsync"/>, and <see cref="IStorageTaskSnapshot.Error"/>. Managed
+/// exceptions propagate unchanged. Validation failures reported as an iOS <c>NSError</c> are wrapped,
+/// including an invalid page size for <see cref="ListAsync"/>. On Android the SDK throws an unwrapped
+/// <c>Java.Lang.IllegalArgumentException</c> for an invalid page size.
 /// </remarks>
 public interface IStorageReference
 {
@@ -105,7 +107,13 @@ public interface IStorageReference
     /// Firebase Storage does not support unsupported object paths that end with “/” or contain two consecutive “/"s. All invalid objects
     /// in GCS will be filtered. <c>ListAsync(maxResults)</c> is only available for projects using Firebase Rules Version 2.
     /// </summary>
-    /// <param name="maxResults">The maximum number of results to return in a single page. The native SDK enforces its supported page-size range.</param>
+    /// <param name="maxResults">The maximum number of results to return in a single page. See the native page-size requirements for
+    /// <see href="https://firebase.google.com/docs/reference/android/com/google/firebase/storage/StorageReference#list(int)">Android</see>
+    /// and <see href="https://github.com/firebase/firebase-ios-sdk/blob/12.19.0/FirebaseStorage/Sources/StorageReference.swift#L387-L391">iOS</see>.</param>
+    /// <remarks>
+    /// A page size rejected by the SDK faults the task with an unwrapped <c>Java.Lang.IllegalArgumentException</c>
+    /// on Android and a <c>CrossPlatformFirebaseStorageException</c> with code <c>-13050</c> on iOS.
+    /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
     /// On Android, <paramref name="maxResults"/> cannot be represented as a 32-bit integer. The exception is thrown
     /// synchronously, before the native SDK is called.
@@ -136,6 +144,7 @@ public interface IStorageReference
     /// <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException"/> on both platforms. The native error
     /// code differs: Android reports <c>-13000</c> (<c>StorageException.ERROR_UNKNOWN</c>, with the native size failure as the
     /// cause), iOS reports <c>-13032</c> (<c>StorageErrorCode.downloadSizeExceeded</c>).
+    /// If iOS returns oversized data successfully, the wrapper creates an <c>NSError</c> with the same domain and code.
     /// </param>
     /// <exception cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException">
     /// The native SDK failed the download, for example because the object doesn't exist (error code <c>-13010</c>).
@@ -152,6 +161,7 @@ public interface IStorageReference
     /// this size the task fails with a <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException"/> on both
     /// platforms. The native error code differs: Android reports <c>-13000</c> (<c>StorageException.ERROR_UNKNOWN</c>, with the native
     /// size failure as the cause), iOS reports <c>-13032</c> (<c>StorageErrorCode.downloadSizeExceeded</c>).
+    /// If iOS returns oversized data successfully, the wrapper creates an <c>NSError</c> with the same domain and code.
     /// </param>
     /// <exception cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException">
     /// The native SDK failed the download, for example because the object doesn't exist (error code <c>-13010</c>).

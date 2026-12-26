@@ -13,11 +13,12 @@ public interface IFirebaseStorage : IDisposable
     IStorageReference GetRootReference();
 
     /// <summary>
-    /// Creates a <c>IStorageReference</c> given a gs:// or // URL pointing to a Firebase Storage location.
+    /// Creates a reference from a Storage URL for this bucket.
     /// </summary>
     /// <param name="url">
     /// A gs:// or http[s]:// URL used to initialize the reference. For example, you can pass in a download URL retrieved from
-    /// GetDownloadUrlAsync(). An error is thrown if the url is not associated with the FirebaseApp used to initialize this FirebaseStorage.
+    /// <c>GetDownloadUrlAsync()</c>. Validate external URLs before calling. On iOS an invalid URL or a bucket
+    /// mismatch terminates the process without a catchable managed exception.
     /// </param>
     IStorageReference GetReferenceFromUrl(string url);
 

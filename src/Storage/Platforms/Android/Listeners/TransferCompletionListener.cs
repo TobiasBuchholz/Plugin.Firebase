@@ -32,8 +32,9 @@ internal sealed class TransferCompletionListener : Object, IOnCompleteListener
         // after the transfer was resumed or cancelled. The snapshot has the error of the current attempt.
         var isSuccessful = task.IsSuccessful;
         var exception = isSuccessful ? null : ((StorageTask.SnapshotBase) _transferTask.Snapshot).Error;
-        if(!isSuccessful && exception == null) {
-            // The transfer was resumed on another thread since the check above.
+        if(!isSuccessful && (exception == null || !task.IsComplete)) {
+            // The transfer was resumed on another thread since the check above. A resumed download keeps its old error
+            // until the new request finishes, so a missing error alone doesn't show this.
             return;
         }
 

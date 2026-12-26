@@ -8,7 +8,9 @@ namespace Plugin.Firebase.CloudMessaging
     public interface IFirebaseCloudMessaging : IDisposable
     {
         /// <summary>
-        /// Checks whether device is able to receive cloud messages and if the user has granted the permissions for it.
+        /// Checks Google Play services on Android and can refresh the token in token mode.
+        /// On iOS, starts the authorization request without waiting for the result.
+        /// Check notification permission separately on both platforms.
         /// </summary>
         Task CheckIfValidAsync();
 
@@ -46,7 +48,10 @@ namespace Plugin.Firebase.CloudMessaging
         /// Unregisters the app instance's Firebase Installation ID from FCM. Requires opting into
         /// installation ID registration in the app's Android manifest or iOS Info.plist.
         /// </summary>
-        /// <remarks>Subscribe to <see cref="UnregistrationReceived"/> before calling this method to receive the unregistered ID.</remarks>
+        /// <remarks>
+        /// Subscribe to <see cref="UnregistrationReceived"/> before calling this method to receive the unregistered ID.
+        /// Auto-initialization can register it again. Manage user associations on your backend separately.
+        /// </remarks>
         Task UnregisterAsync();
 
         /// <summary>
@@ -88,7 +93,9 @@ namespace Plugin.Firebase.CloudMessaging
         event EventHandler<FCMUnregistrationReceivedEventArgs> UnregistrationReceived;
 
         /// <summary>
-        /// Gets invoked when a new fcm notification was received.
+        /// Raised by the Android service for messages it receives, including data-only messages,
+        /// and by the iOS notification center for foreground presentation. Handle silent iOS
+        /// pushes in the app delegate. They do not automatically raise this event.
         /// </summary>
         event EventHandler<FCMNotificationReceivedEventArgs> NotificationReceived;
 

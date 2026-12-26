@@ -44,7 +44,7 @@ Android and iOS still handle a few inputs differently:
 - When an object repeats a name, Android keeps the last value and iOS keeps the first. Previously Android threw for a repeated top-level name.
 - On Android, an empty or whitespace-only `dataJson`, or `null` followed by other text, is still sent as `null`. iOS throws.
 
-An explicit `null` property in a callable's object response is now passed to the response type on Android, as on iOS. Use a nullable type such as `int?` for any value the function can return as `null`; a non-nullable value type throws `JsonException`.
+An explicit `null` property in a callable's object response is now passed to the response type on Android, as on iOS. Use a nullable type such as `int?` for any property the function can return as `null`; a non-nullable value type throws `JsonException`.
 
 ## Release notes
 - Version 4.0.0

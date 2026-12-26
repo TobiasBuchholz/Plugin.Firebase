@@ -25,6 +25,34 @@ public class FirestoreValueConversionTests
 
     public struct PlainStruct { }
 
+    public struct AttributedStruct
+    {
+        [FirestoreProperty("count")]
+        public long Count { get; set; }
+    }
+
+    public struct DocumentIdStruct
+    {
+        [FirestoreDocumentId]
+        public string? Id { get; set; }
+    }
+
+    public sealed class AttributedEnumerable : IEnumerable<string>
+    {
+        [FirestoreProperty("name")]
+        public string? Name { get; set; }
+
+        public IEnumerator<string> GetEnumerator() => Enumerable.Empty<string>().GetEnumerator();
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    public abstract class AbstractAttributedModel
+    {
+        [FirestoreProperty("name")]
+        public string? Name { get; set; }
+    }
+
     private static readonly DateTime Utc = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTimeOffset Offset = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -315,6 +343,65 @@ public class FirestoreValueConversionTests
     public void throws_when_a_map_is_read_into_any_other_target(Type targetType)
     {
         Assert.Throws<InvalidCastException>(() => FirestoreValueConversion.EnsureMapTarget(targetType, "field"));
+    }
+
+    [Theory]
+    [MemberData(nameof(MapTargets))]
+    public void accepts_documents_read_as_objects_dictionaries_and_models(Type targetType)
+    {
+        FirestoreValueConversion.EnsureDocumentTarget(targetType);
+    }
+
+    [Theory]
+    [MemberData(nameof(NonMapTargets))]
+    public void throws_when_a_document_is_read_as_any_other_target(Type targetType)
+    {
+        Assert.Throws<InvalidCastException>(() => FirestoreValueConversion.EnsureDocumentTarget(targetType));
+    }
+
+    [Theory]
+    [InlineData(typeof(AttributedStruct))]
+    [InlineData(typeof(DocumentIdStruct))]
+    [InlineData(typeof(AttributedEnumerable))]
+    public void accepts_documents_read_as_types_with_firestore_properties(Type targetType)
+    {
+        // these were filled by reflection before the check existed, without IFirestoreObject
+        FirestoreValueConversion.EnsureDocumentTarget(targetType);
+    }
+
+    [Theory]
+    [InlineData(typeof(AttributedStruct?))]
+    [InlineData(typeof(AbstractAttributedModel))]
+    public void throws_when_a_document_is_read_as_an_attributed_type_that_cannot_be_created(Type targetType)
+    {
+        Assert.Throws<InvalidCastException>(() => FirestoreValueConversion.EnsureDocumentTarget(targetType));
+    }
+
+    [Theory]
+    [InlineData(typeof(AttributedStruct))]
+    [InlineData(typeof(DocumentIdStruct))]
+    [InlineData(typeof(AttributedEnumerable))]
+    public void accepts_maps_read_as_types_with_firestore_properties(Type targetType)
+    {
+        // a map in a model property was filled by reflection too, without IFirestoreObject
+        FirestoreValueConversion.EnsureMapTarget(targetType, "field");
+    }
+
+    [Theory]
+    [InlineData(typeof(AttributedStruct?))]
+    [InlineData(typeof(AbstractAttributedModel))]
+    public void throws_when_a_map_is_read_as_an_attributed_type_that_cannot_be_created(Type targetType)
+    {
+        Assert.Throws<InvalidCastException>(() => FirestoreValueConversion.EnsureMapTarget(targetType, "field"));
+    }
+
+    [Fact]
+    public void document_mismatch_message_names_the_underlying_target_type()
+    {
+        var exception = Assert.Throws<InvalidCastException>(
+            () => FirestoreValueConversion.EnsureDocumentTarget(typeof(int?)));
+
+        Assert.Equal("Can't convert a document read from Firestore to System.Int32.", exception.Message);
     }
 
     [Theory]

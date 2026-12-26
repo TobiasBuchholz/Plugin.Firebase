@@ -403,6 +403,14 @@ elements, and dictionary keys and values. Compared with Plugin.Firebase.Firestor
   a `string`, an interface such as `IList<T>`, an array or a `GeoPoint` it threw
   `MissingMethodException`. An array read into a single value, a model or a dictionary threw an
   exception that didn't name the mismatch. These now throw `InvalidCastException`.
+- The same check applies to the type a whole document is read as, for example with
+  `GetDocumentSnapshotAsync<T>`. A document that exists reads into `object`, a dictionary or a
+  model. Any other `T` now throws `InvalidCastException` when `Data` is read. Previously `int` gave
+  `0` and `List<string>` gave an empty list. A missing document still gives the default value of
+  `T` (#784). A struct, or a class that implements `IEnumerable`, is a model when it implements
+  `IFirestoreObject` or has properties with the Firestore attributes. That holds for a whole
+  document and for a map read into a property, so such a type that read before still reads. A
+  nullable struct needs `IFirestoreObject`.
 - Earlier iOS versions stored the values of `byte`- and `sbyte`-backed enums as booleans, so every
   value other than `0` read back as `1`. Reading such a field into the enum now throws
   `InvalidCastException`. Rewrite the affected fields with this release, which stores the actual

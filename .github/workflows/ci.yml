@@ -59,6 +59,9 @@ jobs:
           dotnet build src/RemoteConfig/RemoteConfig.csproj -c Release
           dotnet build src/Storage/Storage.csproj -c Release
 
+      - name: Validate shared implementations
+        run: scripts/validate-shared-implementations.sh
+
       - name: Validate CloudMessaging trimming
         run: scripts/validate-cloudmessaging-trimming.sh
 

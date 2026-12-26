@@ -125,6 +125,10 @@ await CrossFirebaseFirestore.Current
 `SetDataAsync` and `SetData` don't take `FieldPath` keys. Their dictionary keys are field names and aren't split on
 dots, so nest dictionaries to write a map.
 
+Every other key has to be a string: in `SetDataAsync`, `SetData` and `AddDocumentAsync`, at the top level of an update,
+and in maps inside written values. Any other key throws `ArgumentException` and nothing is written. Inside a
+transaction's update function, `RunTransactionAsync` reports it as described in [Error handling](#error-handling).
+
 ### Error handling
 
 Every failure that the native Firestore SDK reports as a `com.google.firebase.FirebaseException` (Android, which
@@ -339,6 +343,23 @@ await document.SetDataAsync(("due", dueDate));
 // Either of these works on both platforms.
 await document.SetDataAsync(("due", DateTime.SpecifyKind(dueDate, DateTimeKind.Local)));
 await document.SetDataAsync(("due", new DateTimeOffset(dueDate, TimeSpan.FromHours(-5))));
+```
+
+### Map key migration
+
+A dictionary key that isn't a string now throws `ArgumentException` on both platforms, in every write, query filter value and cursor value, and at every depth. The only exception is a `FieldPath` as a top-level key of an update (see [Updating fields](#updating-fields)). Previously Android, and iOS for nested maps, converted such keys with `ToString()`, so `1` became the field `1` and a `FieldPath` became a field named `Plugin.Firebase.Firestore.FieldPath`. On iOS, top-level keys such as an `int` or an enum failed inside the native SDK.
+
+- Convert the key yourself. For keys such as numbers and enums, `ToString()` gives the field name that earlier versions stored, so existing data still matches.
+- Nest dictionaries instead of using a `FieldPath` in a set. Keys of a set aren't split on dots.
+- On iOS, top-level native keys were passed through: `NSString`, and `Firebase.CloudFirestore.FieldPath` in updates. Use a `string` or `Plugin.Firebase.Firestore.FieldPath` instead.
+- In a transaction, `RunTransactionAsync` throws a `FirebaseException` with the `ArgumentException` as `InnerException`, and nothing is committed.
+
+```c#
+// Before: wrote a field named "1" on Android. Now: throws ArgumentException.
+await document.SetDataAsync(new Dictionary<object, object?> { { 1, "a" } });
+
+// Works on both platforms.
+await document.SetDataAsync(new Dictionary<object, object?> { { 1.ToString(), "a" } });
 ```
 
 ### Transaction result migration

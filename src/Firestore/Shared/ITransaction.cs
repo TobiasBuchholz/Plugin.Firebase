@@ -25,6 +25,7 @@ public interface ITransaction
     /// <param name="data">The data to write to the document.</param>
     /// <param name="options">An object to configure the set behavior.</param>
     /// <returns>This <c>ITransaction</c> instance. Used for chaining method calls.</returns>
+    /// <exception cref="ArgumentException">A key of a map in the data isn't a string.</exception>
     ITransaction SetData(IDocumentReference document, object data, SetOptions? options = null);
 
     /// <summary>
@@ -38,6 +39,7 @@ public interface ITransaction
     /// </param>
     /// <param name="options">An object to configure the set behavior.</param>
     /// <returns>This <c>ITransaction</c> instance. Used for chaining method calls.</returns>
+    /// <exception cref="ArgumentException">A key, also of a nested map, isn't a string.</exception>
     ITransaction SetData(IDocumentReference document, Dictionary<object, object?> data, SetOptions? options = null);
 
     /// <summary>
@@ -47,6 +49,7 @@ public interface ITransaction
     /// <param name="document">The <c>IDocumentReference</c> to overwrite.</param>
     /// <param name="data">The data to write to the document.</param>
     /// <returns>This <c>ITransaction</c> instance. Used for chaining method calls.</returns>
+    /// <exception cref="ArgumentException">A key, also of a nested map, isn't a string.</exception>
     ITransaction SetData(IDocumentReference document, params (object, object?)[] data);
 
     /// <summary>
@@ -57,6 +60,7 @@ public interface ITransaction
     /// <param name="options">An object to configure the set behavior.</param>
     /// <param name="data">The data to write to the document.</param>
     /// <returns>This <c>ITransaction</c> instance. Used for chaining method calls.</returns>
+    /// <exception cref="ArgumentException">A key, also of a nested map, isn't a string.</exception>
     ITransaction SetData(IDocumentReference document, SetOptions options, params (object, object?)[] data);
 
     /// <summary>
@@ -66,8 +70,12 @@ public interface ITransaction
     /// <param name="data">
     /// The fields to update. A string key is a path that is split on dots. A <see cref="FieldPath"/> key takes each field name literally,
     /// so it can address a field whose name contains a dot. Both kinds of keys can be mixed.
+    /// Maps inside the values only take string keys.
     /// </param>
     /// <returns>This <c>ITransaction</c> instance. Used for chaining method calls.</returns>
+    /// <exception cref="ArgumentException">
+    /// A top-level key is neither a string nor a <see cref="FieldPath"/>, or a key of a nested map isn't a string.
+    /// </exception>
     ITransaction UpdateData(IDocumentReference document, Dictionary<object, object?> data);
 
     /// <summary>

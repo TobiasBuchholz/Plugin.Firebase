@@ -1,4 +1,5 @@
 using Firebase.Storage;
+using Plugin.Firebase.Storage.Internal;
 using Plugin.Firebase.Storage.Platforms.iOS.Extensions;
 
 namespace Plugin.Firebase.Storage.Platforms.iOS;
@@ -13,7 +14,7 @@ public sealed class StorageTransferTaskWrapper<TStorageTransferTask, TCompletion
     where TStorageTransferTask : StorageObservableTask, IStorageTaskManagement
 {
     private readonly TaskCompletionSource<TCompletionResult> _tcs;
-    private readonly IDictionary<Action<IStorageTaskSnapshot>, string> _observerDict;
+    private readonly TransferObserverRegistrations _observerRegistrations;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StorageTransferTaskWrapper{TStorageTransferTask, TCompletionResult}"/> class.
@@ -21,7 +22,7 @@ public sealed class StorageTransferTaskWrapper<TStorageTransferTask, TCompletion
     public StorageTransferTaskWrapper()
     {
         _tcs = new TaskCompletionSource<TCompletionResult>();
-        _observerDict = new Dictionary<Action<IStorageTaskSnapshot>, string>();
+        _observerRegistrations = new TransferObserverRegistrations();
 
         CompletionHandler = (result, error) => {
             if(error == null && result is not null) {
@@ -51,16 +52,19 @@ public sealed class StorageTransferTaskWrapper<TStorageTransferTask, TCompletion
             status.ToNative(),
             x => observer.Invoke(x!.ToAbstract())
         );
-        _observerDict[observer] = handle;
+        _observerRegistrations.Add(observer, CreateDetachAction(transferTask, handle));
+    }
+
+    // Separate method so that the block the native task retains doesn't share a closure that references that task.
+    private static Action CreateDetachAction(TStorageTransferTask transferTask, string handle)
+    {
+        return () => transferTask.RemoveObserver(handle);
     }
 
     /// <inheritdoc/>
     public void RemoveObserver(Action<IStorageTaskSnapshot> observer)
     {
-        if(_observerDict.ContainsKey(observer)) {
-            GetTransferTask().RemoveObserver(_observerDict[observer]);
-            _observerDict.Remove(observer);
-        }
+        _observerRegistrations.Remove(observer);
     }
 
     /// <inheritdoc/>

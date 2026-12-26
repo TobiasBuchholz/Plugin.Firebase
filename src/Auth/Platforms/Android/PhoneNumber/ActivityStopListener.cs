@@ -24,7 +24,7 @@ internal sealed class ActivityStopListener : Java.Lang.Object, Application.IActi
 
     public void Unregister()
     {
-        // the activity's stop and the end of the request can both get here, on different threads
+        // the activity's stop and the end of the native session can both get here, on different threads
         var activity = Interlocked.Exchange(ref _activity, null);
         _onStopped = null;
         activity?.Application?.UnregisterActivityLifecycleCallbacks(this);

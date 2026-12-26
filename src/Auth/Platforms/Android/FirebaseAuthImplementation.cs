@@ -35,6 +35,23 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
         );
     }
 
+    /// <inheritdoc/>
+    public PhoneAuthProvider.ForceResendingToken? GetForceResendingToken(string phoneNumber)
+    {
+        return _phoneNumberAuth.GetForceResendingToken(phoneNumber);
+    }
+
+    /// <inheritdoc/>
+    public async Task VerifyPhoneNumberAsync(
+        string phoneNumber,
+        PhoneAuthProvider.ForceResendingToken forceResendingToken)
+    {
+        ArgumentNullException.ThrowIfNull(forceResendingToken);
+        await FirebaseAuthExceptionFactory.Wrap(
+            () => _phoneNumberAuth.VerifyPhoneNumberAsync(GetActivity, phoneNumber, forceResendingToken)
+        );
+    }
+
     private static Activity GetActivity()
     {
         var activityLocator = CrossFirebase.ActivityLocator;

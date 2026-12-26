@@ -3,7 +3,9 @@ namespace Plugin.Firebase.Auth.Internal;
 /// <summary>
 /// Tracks phone number verification requests whose progress the native SDK reports through callbacks, as Android's
 /// <c>PhoneAuthProvider.OnVerificationStateChangedCallbacks</c> does. Each request has its own task and callbacks, and
-/// only the latest request's callbacks change the state that sign-in and link read.
+/// only the latest request's callbacks change the state that sign-in and link read. The one exception is an earlier
+/// request for the same number whose native call the latest request may depend on, see
+/// <see cref="Request.MayDependOnNativeCallOf"/>.
 /// </summary>
 /// <typeparam name="TCredential">The native phone auth credential type.</typeparam>
 /// <typeparam name="TResendToken">The native token that forces a new verification for a phone number.</typeparam>
@@ -28,6 +30,9 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     private readonly TimeSpan _timeout;
     private readonly Dictionary<string, TResendToken> _resendTokens = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (string Id, long RequestOrder)> _verificationIds = new(StringComparer.Ordinal);
+    // Mirrors the native SDK's per-number map, which it checks for a call without a resend token. Like there, a failure,
+    // completion or auto-retrieval timeout removes the number, and using a phone credential removes all.
+    private readonly Dictionary<string, AppVerification> _appVerifications = new(StringComparer.Ordinal);
     private long _lastCallOrder;
     private long _latestStartedCallOrder;
     private Request? _latest;
@@ -105,14 +110,14 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                 if(!pending.CanStillReportTo(host)) {
                     // no resend token: with one, native would start a second verification and send another code
                     startNativeVerification(pending, null);
-                    pending.OnStarted(host);
+                    pending.OnStarted(host, passedResendToken: false);
                 }
                 _latestStartedCallOrder = order;
                 return pending.Task;
             }
             _resendTokens.TryGetValue(phoneNumber, out var resendToken);
             var previous = _latest;
-            var request = new Request(this, phoneNumber, order);
+            var request = new Request(this, phoneNumber, order, hasResendToken: resendToken is not null);
             if(_verificationIds.TryGetValue(phoneNumber, out var previousVerification)) {
                 // until the new code is sent, the previous code for this number stays usable
                 request.VerificationId = previousVerification.Id;
@@ -126,7 +131,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             }
             _latestStartedCallOrder = order;
             previous?.Cancel();
-            request.OnStarted(host);
+            request.OnStarted(host, passedResendToken: resendToken is not null);
             return request.Task;
         }
     }
@@ -147,6 +152,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                 );
             }
             if(_latest.InstantCredential is { } instantCredential) {
+                _appVerifications.Clear();
                 return instantCredential;
             }
             verificationId = _latest.VerificationId
@@ -154,8 +160,20 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                     "Phone number verification hasn't produced a verification ID. Await VerifyPhoneNumberAsync before signing in or linking."
                 );
         }
-        return createCredential(verificationId, verificationCode);
+        var credential = createCredential(verificationId, verificationCode);
+        lock(_gate) {
+            // using the credential makes the native SDK forget all numbers, even if sign-in then fails
+            _appVerifications.Clear();
+        }
+        return credential;
     }
+
+    /// <summary>
+    /// A native call without a resend token that started an app verification. Until
+    /// <see cref="NativeSessionReuseWindow"/> has passed since then, the native SDK ignores further such calls for the
+    /// number, so only the callbacks of this one report.
+    /// </summary>
+    private sealed record AppVerification(long StartedAt);
 
     /// <summary>
     /// One <c>VerifyPhoneNumberAsync</c> request, including repeat calls while it is pending, and the native callbacks
@@ -165,10 +183,12 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     {
         private readonly PhoneNumberVerificationTracker<TCredential, TResendToken> _owner;
         private readonly long _order;
+        private readonly bool _hasResendToken;
         private readonly TaskCompletionSource _completion =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         private ITimer? _timeoutTimer;
         private long _lastNativeCall;
+        private AppVerification? _appVerification;
         private int _nativeCalls;
         private bool _codeSent;
         private bool _ended;
@@ -176,11 +196,13 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         internal Request(
             PhoneNumberVerificationTracker<TCredential, TResendToken> owner,
             string phoneNumber,
-            long order)
+            long order,
+            bool hasResendToken)
         {
             _owner = owner;
             PhoneNumber = phoneNumber;
             _order = order;
+            _hasResendToken = hasResendToken;
         }
 
         public string PhoneNumber { get; }
@@ -200,6 +222,12 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
 
         private bool IsLatest => ReferenceEquals(_owner._latest, this);
 
+        /// <summary>
+        /// The latest request if this earlier one has to pass its result on to it, otherwise null.
+        /// </summary>
+        private Request? DependentRequest =>
+            _owner._latest is { } latest && latest.MayDependOnNativeCallOf(this) ? latest : null;
+
         public void OnCodeSent(string verificationId, TResendToken resendToken)
         {
             lock(_owner._gate) {
@@ -207,6 +235,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                 _owner._resendTokens[PhoneNumber] = resendToken;
                 RememberVerificationId(verificationId);
                 if(!IsLatest) {
+                    DependentRequest?.OnCodeSent(verificationId, resendToken);
                     return;
                 }
                 VerificationId = verificationId;
@@ -221,10 +250,15 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         public void OnVerificationCompleted(TCredential credential)
         {
             lock(_owner._gate) {
-                if(!IsLatest || _ended) {
+                _owner._appVerifications.Remove(PhoneNumber);
+                if(_ended) {
                     return;
                 }
                 _ended = true;
+                if(!IsLatest) {
+                    DependentRequest?.OnVerificationCompleted(credential);
+                    return;
+                }
                 if(!_codeSent) {
                     // completed without a code; once a code was sent, the code is used even if the SMS was auto-retrieved
                     InstantCredential = credential;
@@ -236,10 +270,15 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         public void OnVerificationFailed(Exception exception)
         {
             lock(_owner._gate) {
-                if(!IsLatest || _ended) {
+                _owner._appVerifications.Remove(PhoneNumber);
+                if(_ended) {
                     return;
                 }
                 _ended = true;
+                if(!IsLatest) {
+                    DependentRequest?.OnVerificationFailed(exception);
+                    return;
+                }
             }
             Finish(x => x.TrySetException(exception));
         }
@@ -247,6 +286,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         public void OnCodeAutoRetrievalTimeOut(string verificationId)
         {
             lock(_owner._gate) {
+                _owner._appVerifications.Remove(PhoneNumber);
                 if(!IsLatest || _ended) {
                     return;
                 }
@@ -278,14 +318,49 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             }
         }
 
+        /// <summary>
+        /// Whether the native SDK may have ignored this request's native call because <paramref name="earlier"/>, a
+        /// request for the same number, was still in app verification. Then only the earlier request's callbacks report.
+        /// </summary>
+        /// <remarks>
+        /// That can happen if the user goes from one number to another and back. A request that started a verification
+        /// of its own doesn't depend on an earlier one, whose result must not end it. That is any request with a resend
+        /// token, and one whose native call came after the native SDK had forgotten the earlier app verification.
+        /// </remarks>
+        internal bool MayDependOnNativeCallOf(Request earlier)
+        {
+            return IsPending
+                && !_hasResendToken
+                && _appVerification is not null
+                && ReferenceEquals(_appVerification, earlier._appVerification);
+        }
+
+        /// <summary>
+        /// Records which app verification a native call without a resend token belongs to: the one the native SDK still
+        /// has for the number, otherwise a new one.
+        /// </summary>
+        private void JoinAppVerification()
+        {
+            var now = _owner._timeProvider.GetTimestamp();
+            if(!_owner._appVerifications.TryGetValue(PhoneNumber, out var current)
+                || _owner._timeProvider.GetElapsedTime(current.StartedAt, now) >= NativeSessionReuseWindow) {
+                current = new AppVerification(now);
+                _owner._appVerifications[PhoneNumber] = current;
+            }
+            _appVerification = current;
+        }
+
         internal bool CanStillReportTo(object host)
         {
             return ReferenceEquals(Host, host)
                 && _owner._timeProvider.GetElapsedTime(_lastNativeCall) < NativeSessionReuseWindow;
         }
 
-        internal void OnStarted(object host)
+        internal void OnStarted(object host, bool passedResendToken)
         {
+            if(!passedResendToken) {
+                JoinAppVerification();
+            }
             if(IsPending) {
                 Host = host;
                 // an attach happens inside the native call, so by the end of this window the attached session's has ended too

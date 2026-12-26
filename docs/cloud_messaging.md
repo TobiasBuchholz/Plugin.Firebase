@@ -191,7 +191,7 @@ Since code should be documenting itself you can also take a look at the followin
 - [src/.../IFirebaseCloudMessaging.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/CloudMessaging/Shared/IFirebaseCloudMessaging.cs)
 - [sample/.../PushNotificationService.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/sample/Playground/Common/Services/PushNotification/PushNotificationService.cs)
 
-On iOS only, `NotificationTapped` puts the native `UNNotificationResponse.ActionIdentifier` in `e.Notification.Data["ActionIdentifier"]`, both for an immediate tap and for a cold-start tap kept until the first subscriber is added, and it overwrites a sender-supplied `ActionIdentifier` data key. Android doesn't set this key, so check for it with `TryGetValue` in shared code.
+On iOS only, `NotificationTapped` puts the native `UNNotificationResponse.ActionIdentifier` in `e.Notification.Data["ActionIdentifier"]`, both for an immediate tap and for a cold-start tap kept until the first subscriber is added, and it overwrites a sender-supplied `ActionIdentifier` data key. Android doesn't set this key, and `Data` is `null` for a tap on an Android local notification shown without `Data`, so check for the key with `e.Notification.Data?.TryGetValue("ActionIdentifier", out var actionIdentifier) == true` in shared code.
 
 ## Test with curl
 
@@ -261,7 +261,7 @@ On Android, `FirebaseCloudMessagingImplementation.OnNewIntent(intent)` now raise
 
 - An intent from a remote notification, which carries `google.message_id`, was raised again each time it was passed to `OnNewIntent`, for example from `MainActivity.OnCreate` after the activity was recreated. It is now marked as handled with a `plugin_firebase_fcm_tap_handled` extra and skipped after that. Its payload extras stay on the intent (#804). The mark only stands for the remote payload: an intent that also carries a local notification still raises that notification's tap.
 - The intent is marked, or for a local notification has its notification extra removed, before the subscribers run. If a subscriber throws, handling the same intent again no longer raises the tap a second time.
-- A tap of a local notification that has no `Data`, such as one shown for `new FCMNotification(body, title)`, is now raised, with `Data` set to `null`. Previously the tap was dropped without an error (#811).
+- A tap of a local notification that has no `Data`, such as one shown for `new FCMNotification(body, title)`, is now raised, with `Data` set to `null`. Previously the tap was dropped without an error (#811). Check `Data` for `null` before reading it in a `NotificationTapped` subscriber.
 - The mark is kept on the `Intent` object in memory. When Android starts the activity again with a new copy of the original intent, that copy has no mark and the tap is raised again. This can happen whether or not the app's process ended, for example when the user returns to the app from Recents after the activity was finished. A local notification intent behaves the same way, as before. Keep your own duplicate check if your app must not handle a tap again in that case.
 
 ## Release notes

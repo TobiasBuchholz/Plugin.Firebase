@@ -64,17 +64,21 @@ public sealed class FirebaseAppCheckImplementation : IFirebaseAppCheck
     // factory, FIRAppCheck.initWithApp: returns nil, so no App Check tokens are attached.
     private static void SetProviderFactory(AppCheckProviderType provider)
     {
-        IAppCheckProviderFactory? factory = provider switch {
-            AppCheckProviderType.Disabled => null,
-            AppCheckProviderType.Debug => new AppCheckDebugProviderFactory(),
-            AppCheckProviderType.DeviceCheck => new DeviceCheckProviderFactory(),
-            AppCheckProviderType.AppAttest => new AppAttestProviderFactoryAdapter(),
-            _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Configure() validates the provider.")
-        };
+        var factory = CreateProviderFactory(provider);
 
         Console.WriteLine($"Plugin.Firebase AppCheck: installing provider '{provider}' (iOS).");
         global::Firebase.AppCheck.AppCheck.SetAppCheckProviderFactory(factory);
     }
+
+    // Internal so an integration test can check a factory without configuring another Firebase app.
+    internal static IAppCheckProviderFactory? CreateProviderFactory(AppCheckProviderType provider) =>
+        provider switch {
+            AppCheckProviderType.Disabled => null,
+            AppCheckProviderType.Debug => new AppCheckDebugProviderFactory(),
+            AppCheckProviderType.DeviceCheck => new DeviceCheckProviderFactory(),
+            AppCheckProviderType.AppAttest => new AppAttestProviderFactory(),
+            _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Configure() validates the provider.")
+        };
 
     // Uses +[FIRApp isDefaultAppConfigured], the FirebaseCore-internal check that Firebase's own SDKs use. The public
     // +[FIRApp defaultApp] logs I-COR000003 when no default app exists, which is the normal state when Configure()
@@ -132,17 +136,5 @@ public sealed class FirebaseAppCheckImplementation : IFirebaseAppCheck
     {
         // The native factory set by Configure() stays in place, so the next app configuration still reads it, as on
         // Android. Before Firebase is initialized, configuring AppCheckOptions.Disabled clears it.
-    }
-
-    private sealed class AppAttestProviderFactoryAdapter : NSObject, IAppCheckProviderFactory
-    {
-        public NSObject? CreateProviderWithApp(App app)
-        {
-            if(!OperatingSystem.IsIOSVersionAtLeast(14)) {
-                return null;
-            }
-
-            return new AppAttestProvider(app);
-        }
     }
 }

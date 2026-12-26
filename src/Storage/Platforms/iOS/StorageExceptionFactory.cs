@@ -101,7 +101,12 @@ internal static partial class StorageExceptionFactory
     {
         try {
             return await operation();
-        } catch(Exception exception) when(IsNativeStorageException(exception)) {
+        } catch(Exception exception) {
+            // No exception filter here: the .NET 11.0 CoreCLR interpreter, which runs iOS Debug builds, skips a
+            // filter in a generic async method (https://github.com/dotnet/runtime/issues/137632).
+            if(!IsNativeStorageException(exception)) {
+                throw;
+            }
             throw Create(exception);
         }
     }

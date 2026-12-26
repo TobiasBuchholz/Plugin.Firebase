@@ -116,7 +116,7 @@ F monodroid: ALL entries in APK named `lib/arm64-v8a/` MUST be STORED.
 This is **not** an App Check bug — it can happen whenever a new NuGet adds native interop libraries (like the Firebase AppCheck SDK). The fix is a single MSBuild property in your `.csproj`:
 
 ```xml
-<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
+<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
   <!-- Prevent compression of .so / .dll inside the APK/AAB -->
   <AndroidStoreUncompressedFileExtensions>so;dll</AndroidStoreUncompressedFileExtensions>
 </PropertyGroup>

@@ -84,6 +84,11 @@ namespace Plugin.Firebase.CloudMessaging
         /// <summary>
         /// Gets the additional data payload as key-value pairs.
         /// </summary>
+        /// <remarks>
+        /// This value is <see langword="null"/> when the notification was created without data, for example with
+        /// <c>new FCMNotification(body, title)</c>. A tap on an Android local notification shown for such an instance
+        /// also has no data.
+        /// </remarks>
         public IDictionary<string, string> Data { get; }
     }
 }

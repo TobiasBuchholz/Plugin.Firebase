@@ -1,0 +1,46 @@
+# Dependabot configuration. See docs/ci-cd.md#dependency-updates.
+version: 2
+updates:
+  # Workflow actions: one grouped pull request per month.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  # Cloud Functions used by the emulator integration tests and the sample app.
+  # These are not shipped in any NuGet package. Version updates are disabled
+  # (major upgrades of the Firebase SDKs are deliberate migrations); security
+  # updates stay on and are grouped instead of opening one PR per advisory.
+  - package-ecosystem: npm
+    directories:
+      - /tests/cloud-functions/functions
+      - /sample/playground-functions/functions
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  # Unit test tooling only. The native Firebase bindings referenced from src/
+  # are updated by hand because they are tied to the public API surface.
+  - package-ecosystem: nuget
+    directory: /tests/Plugin.Firebase.UnitTests
+    schedule:
+      interval: monthly
+    allow:
+      - dependency-name: "coverlet.collector"
+      - dependency-name: "Microsoft.Extensions.TimeProvider.Testing"
+      - dependency-name: "Microsoft.NET.Test.Sdk"
+      - dependency-name: "NSubstitute"
+      - dependency-name: "xunit*"
+    groups:
+      unit-test-tooling:
+        patterns:
+          - "*"

@@ -40,9 +40,8 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
     /// <inheritdoc/>
     public async Task VerifyPhoneNumberAsync(string phoneNumber)
     {
-        var viewController = GetViewController();
         await FirebaseAuthExceptionFactory.Wrap(
-            () => _phoneNumberAuth.VerifyPhoneNumberAsync(viewController, phoneNumber)
+            () => _phoneNumberAuth.VerifyPhoneNumberAsync(phoneNumber)
         );
     }
 
@@ -238,21 +237,6 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
     {
         var handle = _firebaseAuth.AddAuthStateDidChangeListener((_, _) => listener.Invoke(this));
         return new DisposableWithAction(() => _firebaseAuth.RemoveAuthStateDidChangeListener(handle));
-    }
-
-    private static UIViewController GetViewController()
-    {
-        var windowScene = UIApplication.SharedApplication.ConnectedScenes.ToArray()
-                .FirstOrDefault(static x => x.ActivationState == UISceneActivationState.ForegroundActive)
-            as UIWindowScene;
-        var window = windowScene?.Windows.FirstOrDefault(static x => x.IsKeyWindow);
-        var rootViewController = window?.RootViewController;
-
-        if(rootViewController is null) {
-            throw new InvalidOperationException("RootViewController is null");
-        }
-
-        return rootViewController.PresentedViewController ?? rootViewController;
     }
 
     /// <inheritdoc/>

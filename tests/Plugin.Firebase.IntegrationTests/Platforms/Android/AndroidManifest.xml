@@ -7,4 +7,6 @@
     </application>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17 (API 37) blocks local network access, including the emulator's 10.0.2.2 host alias, for apps that target API 37 until this permission is granted. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 </manifest>

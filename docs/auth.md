@@ -94,7 +94,7 @@ var user = await CrossFirebaseAuth.Current.SignInWithCredentialAsync(credential)
 
 Use `LinkWithCredentialAsync(credential)` the same way when linking a provider credential to the current user.
 
-If you use your own `IFirebaseAuth` implementation, these two methods throw `NotSupportedException` unless it implements them. That needs a project that targets Android and iOS, because `AuthCredential` does not exist for `net10.0`.
+If you use your own `IFirebaseAuth` implementation, these two methods throw `NotSupportedException` unless it implements them. Implementing them needs a project that targets the platforms you support (Android, iOS or both), because `AuthCredential` does not exist for `net10.0`.
 
 ### Updating profile data
 

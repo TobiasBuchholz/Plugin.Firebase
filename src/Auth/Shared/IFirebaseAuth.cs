@@ -12,6 +12,8 @@ public partial interface IFirebaseAuth : IDisposable
     /// <para>
     /// On iOS each success replaces the stored verification ID in completion order. Failure preserves
     /// the previous ID. Await each verification before starting another, even for a different number.
+    /// Call this method while the app has a visible window: if a reCAPTCHA challenge is needed and there is none,
+    /// the task stays pending, as in the native SDK.
     /// </para>
     /// <para>
     /// The returned task completes when the verification code has been sent, so a following

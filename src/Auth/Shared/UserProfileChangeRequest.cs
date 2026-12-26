@@ -49,7 +49,9 @@ public readonly struct UserProfileChangeRequest
         private bool _updatesPhotoUrl;
 
         /// <summary>
-        /// Sets the user's display name. Pass <c>null</c> to clear it.
+        /// Sets the user's display name. On Android, <c>null</c> removes it from the account.
+        /// On iOS, <c>null</c> only clears it on the local user: the native request leaves it out, so the previous
+        /// value returns when the user is reloaded.
         /// </summary>
         /// <param name="displayName">The display name to set.</param>
         public Builder SetDisplayName(string? displayName)
@@ -60,7 +62,9 @@ public readonly struct UserProfileChangeRequest
         }
 
         /// <summary>
-        /// Sets the user's photo URL. Pass <c>null</c> to clear it.
+        /// Sets the user's photo URL. On Android, <c>null</c> removes it from the account.
+        /// On iOS, <c>null</c> only clears it on the local user: the native request leaves it out, so the previous
+        /// value returns when the user is reloaded.
         /// </summary>
         /// <param name="photoUrl">The photo URL to set.</param>
         public Builder SetPhotoUrl(string? photoUrl)

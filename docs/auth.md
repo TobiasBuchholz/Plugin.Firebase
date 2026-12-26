@@ -99,22 +99,24 @@ Use `LinkWithCredentialAsync(credential)` the same way when linking a provider c
 
 ### Updating profile data
 
-Auth 5.0.1 exposes `UpdateProfileAsync(displayName, photoUrl)`. The **next Auth release** adds `UserProfileChangeRequest.Builder` to select which fields to update. Fields omitted from the request remain unchanged, `null` clears a field, and `""` is passed through to Firebase as an explicit value.
+Auth 5.0.1 exposes `UpdateProfileAsync(displayName, photoUrl)`. The **next Auth release** adds `UserProfileChangeRequest.Builder` to select which fields to update. Fields omitted from the request remain unchanged, and `""` is passed through to Firebase as an explicit value.
 
 ```csharp
 await CrossFirebaseAuth.Current.CurrentUser.UpdateProfileAsync(
     new UserProfileChangeRequest.Builder()
         .SetDisplayName("Bruce Wayne")
-        .SetPhotoUrl(null)
+        .SetPhotoUrl("https://example.com/bruce.jpg")
         .Build()
 );
 ```
 
 The string overload treats `""` as omitted and becomes obsolete in the next release.
 
+With either method, including the string overload in Auth 5.0.1, `null` removes the display name or photo URL from the account on Android. On iOS it only clears the value on the local user. The native SDK [leaves it out of the request](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Backend/RPC/SetAccountInfoRequest.swift#L143-L157), so the previous value returns when the user is reloaded, for example by `ReloadAsync`.
+
 ### Phone number verification
 
-On iOS, sign-in and linking use the last verification ID stored after a successful call. A failed call keeps the previous ID. Overlapping calls update the ID in completion order, even for different numbers. Await each verification before starting another.
+On iOS, sign-in and linking use the last verification ID stored after a successful call. A failed call keeps the previous ID. Overlapping calls update the ID in completion order, even for different numbers. Await each verification before starting another. Call `VerifyPhoneNumberAsync` while the app has a visible window. If a reCAPTCHA challenge is needed and there is none, the task stays pending, [as in the native SDK](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Utilities/AuthDefaultUIDelegate.swift#L75-L78).
 
 Await `VerifyPhoneNumberAsync(phoneNumber)` before calling `SignInWithPhoneNumberVerificationCodeAsync(code)` or `LinkWithPhoneNumberVerificationCodeAsync(code)`. In Auth 5.0.1 on Android the task returns before the SMS callback. The example and Android behavior below describe the **next Auth release**, where the task waits for verification and faults with `CrossPlatformFirebaseAuthException` when verification fails, for example for an invalid phone number or when the SMS quota is exceeded.
 
@@ -227,6 +229,10 @@ On Android, `VerifyPhoneNumberAsync` now completes once the verification code ha
 - A repeat call for a number that already received a code now sends a new code, using the native resend token. Previously the native SDK could reuse its session for that number and send nothing. A call for the same number while the previous call is still pending returns that call's task, and a call for a different number cancels a still-pending earlier task.
 - A verification completed without a code, which in firebase-auth 23.x only happens for natively configured test numbers, completes the task, and sign-in or link uses that credential. Previously that credential was ignored.
 
+### iOS phone verification
+
+On iOS, `VerifyPhoneNumberAsync` no longer needs a window when it starts. Auth 5.0.1 threw `InvalidOperationException` at the start if the app had no active window. Now a window is only needed if the native SDK shows a reCAPTCHA challenge, and without one the task stays pending. If you relied on that exception, check for a visible window before the call.
+
 ### Typed claim reads
 
 In Auth 5.0.1, reading an object-valued claim threw `ArgumentException` on both platforms. This also affected `Claims` because ID tokens include a nested `firebase` object. After upgrading, `Claims` and `GetClaim<T>` can return nested objects as dictionaries and arrays as lists. See [Reading integer claims](#reading-integer-claims) for the types of boxed numbers.
@@ -250,10 +256,19 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
 
 `GetClaim<T>` throws `KeyNotFoundException` on both platforms when the token has no claim with the requested key. Previously iOS threw `NullReferenceException` (#778). Android already threw `KeyNotFoundException`. If you caught `NullReferenceException` for a missing claim on iOS, catch `KeyNotFoundException` instead, or check `Claims.ContainsKey(key)` first.
 
+### Custom interface implementations
+
+Projects that implement or mock the Auth interfaces need these changes to compile:
+
+- `IFirebaseUser`: add `ReauthenticateWithEmailAndPasswordAsync(string email, string password)` and `ReloadAsync()`.
+- `IFirebaseAuth`: remove the `createsUserAutomatically` parameter from `SignInWithEmailAndPasswordAsync`.
+
+Rebuild existing implementations against the new version; older binaries can fail to load with `TypeLoadException`.
+
 ## Release notes
 - Next
   - **Breaking:** Remove the `createsUserAutomatically` parameter from `SignInWithEmailAndPasswordAsync`. It now only signs in; call `CreateUserAsync` to create accounts (#764).
-  - Add email/password user reauthentication and user-level reload APIs.
+  - Add email/password user reauthentication and user-level reload APIs. Custom `IFirebaseUser` implementations must add both methods; see the migration notes above.
   - Mark `ReloadCurrentUserAsync()` obsolete; use `CurrentUser.ReloadAsync()` after checking `CurrentUser` is not `null`.
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within five minutes. A repeat call for the same number sends a new code. See the migration notes above.
   - `GetClaim<T>` converts numeric claims to any requested numeric or enum type on both platforms, truncates fractional values toward zero, throws `OverflowException` for out-of-range values, and throws `InvalidCastException` instead of coercing claims between JSON types (issues #709, #710).

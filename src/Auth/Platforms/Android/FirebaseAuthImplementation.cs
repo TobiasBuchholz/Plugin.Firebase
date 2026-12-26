@@ -28,16 +28,20 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
 
     public async Task VerifyPhoneNumberAsync(string phoneNumber)
     {
+        // The activity is looked up on the main thread when the verification starts. It isn't captured here: this await
+        // lasts until the verification ends, which can be minutes after the activity stopped.
+        await FirebaseAuthExceptionFactory.Wrap(
+            () => _phoneNumberAuth.VerifyPhoneNumberAsync(GetActivity, phoneNumber)
+        );
+    }
+
+    private static Activity GetActivity()
+    {
         var activityLocator = CrossFirebase.ActivityLocator;
         if(activityLocator is null) {
             throw new InvalidOperationException("ActivityLocator is null.");
         }
-        var activity = activityLocator();
-        if(activity is null) {
-            throw new InvalidOperationException("Activity is null.");
-        }
-
-        await FirebaseAuthExceptionFactory.Wrap(() => _phoneNumberAuth.VerifyPhoneNumberAsync(activity, phoneNumber));
+        return activityLocator() ?? throw new InvalidOperationException("Activity is null.");
     }
 
     public async Task<IFirebaseUser> SignInWithCustomTokenAsync(string token)

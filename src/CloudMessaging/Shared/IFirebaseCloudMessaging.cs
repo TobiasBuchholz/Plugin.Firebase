@@ -29,6 +29,9 @@ namespace Plugin.Firebase.CloudMessaging
         /// </summary>
         /// <remarks>
         /// For apps using registration tokens. When installation ID registration is enabled, use <see cref="RegisterAsync"/> instead.
+        /// On iOS, only a cached token can be returned until the APNs token is set. After that, the native SDK can fetch the token
+        /// again even when one is cached, which fails without a network connection. A failure on iOS faults the returned task with a
+        /// <see cref="Core.Exceptions.FirebaseException"/>, whose inner exception carries the native error if the native fetch failed.
         /// </remarks>
         Task<string> GetTokenAsync();
 

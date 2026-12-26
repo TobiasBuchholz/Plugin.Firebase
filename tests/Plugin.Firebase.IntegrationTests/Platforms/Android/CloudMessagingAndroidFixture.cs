@@ -119,6 +119,23 @@ public sealed class CloudMessagingAndroidFixture
     }
 
     [Fact]
+    public void round_trips_null_data_values_through_the_notification_bundle()
+    {
+        var notification = new FCMNotification(
+            body: "Local body",
+            title: "Local title",
+            data: new Dictionary<string, string> { { "route", null! }, { "flag", "False" } });
+
+        using var bundle = notification.ToBundle();
+        var roundTrippedNotification = bundle.ToFCMNotification();
+
+        // a null value used to come back as the string "False"
+        Assert.True(roundTrippedNotification.Data.ContainsKey("route"));
+        Assert.Null(roundTrippedNotification.Data["route"]);
+        Assert.Equal("False", roundTrippedNotification.Data["flag"]);
+    }
+
+    [Fact]
     public void leaves_android_channel_id_null_when_remote_message_omits_it()
     {
         using var payload = CreateRemoteNotificationPayload(channelId: null);
@@ -235,6 +252,24 @@ public sealed class CloudMessagingAndroidFixture
         Assert.Equal("Remote body", taps[0].Notification.Body);
         Assert.Equal("Local body", taps[1].Notification.Body);
         Assert.Equal("orders/43", taps[1].Notification.Data["route"]);
+    }
+
+    [Fact]
+    public void raises_remote_tap_with_null_for_an_extra_without_a_value()
+    {
+        using var intent = CreateRemoteTapIntent();
+        intent.PutExtra("campaign", (string?) null);
+        intent.PutExtra("silent", false);
+        var taps = new List<FCMNotificationTappedEventArgs>();
+        using var subscription = SubscribeToTaps(taps.Add);
+
+        FirebaseCloudMessagingImplementation.OnNewIntent(intent);
+
+        var tap = Assert.Single(taps);
+        Assert.Null(tap.Notification.Data["campaign"]);
+        // a boolean extra still reads as its text
+        Assert.Equal("False", tap.Notification.Data["silent"]);
+        Assert.Equal("orders/42", tap.Notification.Data["route"]);
     }
 
     [Fact]

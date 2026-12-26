@@ -7,7 +7,7 @@ internal static class HttpMethodExtensions
     public static string ToNative(this HttpMethod httpMethod)
     {
         ArgumentNullException.ThrowIfNull(httpMethod);
-        return httpMethod.Method switch {
+        return httpMethod.Method.ToUpperInvariant() switch {
             "GET" => "GET",
             "PUT" => "PUT",
             "POST" => "POST",

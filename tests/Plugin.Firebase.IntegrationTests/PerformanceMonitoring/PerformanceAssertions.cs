@@ -146,6 +146,24 @@ internal static class PerformanceAssertions
         Assert.Equal("httpMethod", exception.ParamName);
     }
 
+    public static void LowercaseHttpMetricMethodContract(IFirebasePerformanceMonitoring monitoring)
+    {
+        var method = new HttpMethod("get");
+        Assert.Equal(HttpMethod.Get, method);
+
+        var stringMetric = monitoring.NewHttpMetric(
+            "https://example.com/performance-monitoring/lowercase-string-method",
+            method
+        );
+        HttpMetricContract(stringMetric);
+
+        var uriMetric = monitoring.NewHttpMetric(
+            new Uri("https://example.com/performance-monitoring/lowercase-uri-method"),
+            method
+        );
+        HttpMetricContract(uriMetric);
+    }
+
     private static void HttpMetricAttribute(IFirebasePerformanceHttpMetric metric)
     {
         Assert.Equal(AttributeValue, metric.GetAttribute(AttributeName));

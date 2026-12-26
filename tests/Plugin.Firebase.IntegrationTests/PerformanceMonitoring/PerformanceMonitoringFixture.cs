@@ -214,6 +214,12 @@ public sealed class PerformanceMonitoringFixture
         PerformanceAssertions.UnsupportedUriHttpMetricMethodThrows(CrossFirebasePerformanceMonitoring.Current);
     }
 
+    [Fact]
+    public void records_http_metric_for_lowercase_method()
+    {
+        PerformanceAssertions.LowercaseHttpMetricMethodContract(CrossFirebasePerformanceMonitoring.Current);
+    }
+
     [RealFirebaseFact]
     public void real_backend_accepts_custom_trace()
     {

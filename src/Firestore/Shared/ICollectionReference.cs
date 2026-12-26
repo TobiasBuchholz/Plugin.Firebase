@@ -22,6 +22,7 @@ public interface ICollectionReference : IQuery
     /// Adds a new document to this collection with the specified data, assigning it a document ID automatically.
     /// </summary>
     /// <param name="data">An object containing the data for the new document.</param>
+    /// <exception cref="ArgumentException">A key of a map in the data is a <see cref="FieldPath"/>.</exception>
     Task<IDocumentReference> AddDocumentAsync(object data);
     
     /// <summary>

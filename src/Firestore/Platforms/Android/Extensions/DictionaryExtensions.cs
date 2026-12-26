@@ -2,6 +2,7 @@ using System.Collections;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Java.Util;
+using Plugin.Firebase.Firestore.Internal;
 using IMap = Java.Util.IMap;
 using IList = System.Collections.IList;
 using NativeFieldPath = Firebase.Firestore.FieldPath;
@@ -42,46 +43,48 @@ public static class DictionaryExtensions
 
     private static void Put(this IMap @this, object key, object? value)
     {
+        var name = FirestoreMapKey.ToFieldName(key);
+
         // numbers and enums go through the same conversion as ToJavaObject, so set and update writes agree
         if(JavaObjectExtensions.TryToJavaNumber(value, out var number)) {
-            @this.Put(key.ToString(), number);
+            @this.Put(name, number);
             return;
         }
 
         switch(value) {
             case bool x:
-                @this.Put(key.ToString(), x);
+                @this.Put(name, x);
                 break;
             case string x:
-                @this.Put(key.ToString(), x);
+                @this.Put(name, x);
                 break;
             case IList x:
-                @this.Put(key.ToString(), x.ToJavaList());
+                @this.Put(name, x.ToJavaList());
                 break;
             case DateTime x:
-                @this.Put(key.ToString(), x.ToTimestamp());
+                @this.Put(name, x.ToTimestamp());
                 break;
             case DateTimeOffset x:
-                @this.Put(key.ToString(), x.ToTimestamp());
+                @this.Put(name, x.ToTimestamp());
                 break;
             case IFirestoreObject x:
-                @this.Put(key.ToString(), x.ToJavaObject());
+                @this.Put(name, x.ToJavaObject());
                 break;
             case IDictionary x:
-                @this.Put(key.ToString(), x.ToHashMapFromNonGenericDict());
+                @this.Put(name, x.ToHashMapFromNonGenericDict());
                 break;
             case FieldValue x:
-                @this.Put(key.ToString(), x.ToNative());
+                @this.Put(name, x.ToNative());
                 break;
             case IDocumentReference x:
-                @this.Put(key.ToString(), x.ToJavaObject());
+                @this.Put(name, x.ToJavaObject());
                 break;
             case GeoPoint x:
-                @this.Put(key.ToString(), new NativeGeoPoint(x.Latitude, x.Longitude));
+                @this.Put(name, new NativeGeoPoint(x.Latitude, x.Longitude));
                 break;
             default:
                 if(value == null) {
-                    @this.Put(key.ToString(), null);
+                    @this.Put(name, null);
                     break;
                 } else {
                     throw new ArgumentException($"Couldn't put object of type {value.GetType()} into {nameof(HashMap)}");
@@ -144,7 +147,7 @@ public static class DictionaryExtensions
     public static IDictionary<string, Java.Lang.Object?> ToJavaObjectDictionary(this IDictionary<object, object?> @this)
     {
         var dict = new Dictionary<string, object?>();
-        @this.ToList().ForEach(x => dict.Add(x.Key.ToString() ?? throw new ArgumentException("Dictionary contains a null key."), x.Value));
+        @this.ToList().ForEach(x => dict.Add(FirestoreMapKey.ToFieldName(x.Key), x.Value));
         return dict.ToJavaObjectDictionary();
     }
 

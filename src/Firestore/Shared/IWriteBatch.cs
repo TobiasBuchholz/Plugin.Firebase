@@ -16,6 +16,7 @@ public interface IWriteBatch
     /// <param name="data">The data to write to the document.</param>
     /// <param name="options">An object to configure the set behavior.</param>
     /// <returns>This <c>IWriteBatch</c> instance. Used for chaining method calls.</returns>
+    /// <exception cref="ArgumentException">A key of a map in the data is a <see cref="FieldPath"/>.</exception>
     IWriteBatch SetData(IDocumentReference document, object data, SetOptions? options = null);
 
     /// <summary>
@@ -29,6 +30,7 @@ public interface IWriteBatch
     /// </param>
     /// <param name="options">An object to configure the set behavior.</param>
     /// <returns>This <c>IWriteBatch</c> instance. Used for chaining method calls.</returns>
+    /// <exception cref="ArgumentException">A key, also of a nested map, is a <see cref="FieldPath"/>.</exception>
     IWriteBatch SetData(IDocumentReference document, Dictionary<object, object?> data, SetOptions? options = null);
 
     /// <summary>
@@ -38,6 +40,7 @@ public interface IWriteBatch
     /// <param name="document">The <c>IDocumentReference</c> to overwrite.</param>
     /// <param name="data">The data to write to the document.</param>
     /// <returns>This <c>IWriteBatch</c> instance. Used for chaining method calls.</returns>
+    /// <exception cref="ArgumentException">A key, also of a nested map, is a <see cref="FieldPath"/>.</exception>
     IWriteBatch SetData(IDocumentReference document, params (object, object?)[] data);
 
     /// <summary>
@@ -48,6 +51,7 @@ public interface IWriteBatch
     /// <param name="options">An object to configure the set behavior.</param>
     /// <param name="data">The data to write to the document.</param>
     /// <returns>This <c>IWriteBatch</c> instance. Used for chaining method calls.</returns>
+    /// <exception cref="ArgumentException">A key, also of a nested map, is a <see cref="FieldPath"/>.</exception>
     IWriteBatch SetData(IDocumentReference document, SetOptions options, params (object, object?)[] data);
 
     /// <summary>
@@ -57,6 +61,7 @@ public interface IWriteBatch
     /// <param name="data">
     /// The fields to update. A string key is a path that is split on dots. A <see cref="FieldPath"/> key takes each field name literally,
     /// so it can address a field whose name contains a dot. Both kinds of keys can be mixed.
+    /// Maps inside the values can't have <see cref="FieldPath"/> keys.
     /// </param>
     /// <returns>This <c>IWriteBatch</c> instance. Used for chaining method calls.</returns>
     IWriteBatch UpdateData(IDocumentReference document, Dictionary<object, object?> data);

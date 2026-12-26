@@ -123,7 +123,9 @@ await CrossFirebaseFirestore.Current
 ```
 
 `SetDataAsync` and `SetData` don't take `FieldPath` keys. Their dictionary keys are field names and aren't split on
-dots, so nest dictionaries to write a map.
+dots, so nest dictionaries to write a map. The same goes for `AddDocumentAsync` and for maps inside the values of an
+update. A `FieldPath` key in any of these throws `ArgumentException` and nothing is written. Inside a transaction's update
+function, `RunTransactionAsync` reports it as described in [Error handling](#error-handling).
 
 ### Error handling
 
@@ -339,6 +341,21 @@ await document.SetDataAsync(("due", dueDate));
 // Either of these works on both platforms.
 await document.SetDataAsync(("due", DateTime.SpecifyKind(dueDate, DateTimeKind.Local)));
 await document.SetDataAsync(("due", new DateTimeOffset(dueDate, TimeSpan.FromHours(-5))));
+```
+
+### FieldPath map key migration
+
+A `FieldPath` key in a dictionary passed to `SetDataAsync`, `SetData` or `AddDocumentAsync`, or in a map inside any written value, query filter value or cursor value, now throws `ArgumentException` on both platforms (see [Updating fields](#updating-fields)). Previously Android, and iOS for nested maps, wrote the value to a field named `Plugin.Firebase.Firestore.FieldPath`, and several such keys could collapse into one field. Top-level `FieldPath` keys of an update are unaffected.
+
+- Nest dictionaries with string keys instead. Keys of a set aren't split on dots, so a field name that contains a dot needs no `FieldPath` there.
+- In a transaction, `RunTransactionAsync` throws a `FirebaseException` with the `ArgumentException` as `InnerException`, and nothing is committed.
+
+```c#
+// Before: wrote a field named "Plugin.Firebase.Firestore.FieldPath" on Android. Now: throws ArgumentException.
+await document.SetDataAsync((FieldPath.Of(["scores", "a@b.com"]), 5));
+
+// Works on both platforms.
+await document.SetDataAsync(("scores", new Dictionary<string, object?> { { "a@b.com", 5 } }));
 ```
 
 ### Transaction result migration

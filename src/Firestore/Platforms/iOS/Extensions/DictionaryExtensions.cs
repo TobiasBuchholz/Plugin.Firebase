@@ -24,7 +24,7 @@ public static class DictionaryExtensions
             foreach(DictionaryEntry entry in dictionary) {
                 PutIntoNSDictionary(
                     new KeyValuePair<string, object?>(
-                        entry.Key.ToString() ?? throw new ArgumentException("Dictionary contains a null key."),
+                        FirestoreMapKey.ToFieldName(entry.Key),
                         entry.Value
                     ),
                     ref nsDictionary
@@ -160,10 +160,14 @@ public static class DictionaryExtensions
     /// </summary>
     /// <param name="this">The dictionary to convert.</param>
     /// <returns>A dictionary with values converted to NSObject types.</returns>
+    /// <exception cref="ArgumentException">A key is a <see cref="FieldPath"/>, which only updates support.</exception>
     public static Dictionary<object, object> ToNSObjectDictionary(
         this Dictionary<object, object?> @this
     )
     {
+        foreach(var key in @this.Keys) {
+            FirestoreMapKey.ThrowIfFieldPath(key);
+        }
         return @this.ToDictionary(x => x.Key, x => (object) x.Value.ToNSObject());
     }
 

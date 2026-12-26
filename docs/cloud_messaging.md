@@ -247,11 +247,10 @@ For [FID registration](#firebase-installation-id-registration-opt-in) in the nex
 
 #### Extra flags
 ##### is_silent_in_foreground
-Add `"is_silent_in_foreground": "true"` to the `data` payload to prevent showing the local push notification. The flag prevents a notification to be generated if the app is in foreground - otherwise the notifications will still be shown.  The flag affects presentation after `NotificationReceived` runs. It does not route silent pushes to the iOS event.
+Set `"is_silent_in_foreground": "true"` in the `data` payload to suppress presentation by Plugin.Firebase. The plugin still raises `NotificationReceived` before checking the flag.
 
-In the next release the flag is read after the `NotificationReceived` subscribers return. On iOS, a subscriber can set it in `e.Notification.Data` to suppress the banner, and a silent notification completes the `willPresentNotification` delegate with `UNNotificationPresentationOptions.None`. This also works for a payload without an alert or `notification` dictionary, such as a local notification, because `Data` holds its user info entries.
-
-Note: this is a Plugin.Firebase custom field and hence not documented with google FCM documentation.
+- **Android** — The plugin skips its local notification even for a data-only message delivered to the service in the background. The flag has no effect on [notification messages that Android displays itself](https://firebase.google.com/docs/cloud-messaging/android/receive-messages#backgrounded).
+- **iOS** — The flag suppresses foreground presentation. It does not [forward silent pushes](#forwarding-silent-pushes-on-ios) to the event. See the [next-release changes](#next-release-migration-notes) for local notifications and completion handling.
 
 ## Troubleshooting
 

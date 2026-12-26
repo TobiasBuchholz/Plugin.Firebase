@@ -56,8 +56,13 @@ namespace Plugin.Firebase.CloudMessaging
             _title ?? (Data != null && Data.ContainsKey("title") ? Data["title"] : "");
 
         /// <summary>
-        /// Gets whether the notification should be silent in the foreground.
+        /// Gets whether the payload sets <c>is_silent_in_foreground</c> to true.
         /// </summary>
+        /// <remarks>
+        /// On Android, the plugin skips its local notification even for a data-only message
+        /// received in the background. Notifications displayed by Android are unaffected.
+        /// On iOS, the flag suppresses foreground presentation.
+        /// </remarks>
         public bool IsSilentInForeground =>
             Data != null
             && Data.ContainsKey("is_silent_in_foreground")

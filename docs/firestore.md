@@ -360,7 +360,7 @@ Numeric writes follow one set of rules on both platforms (see [Writing numbers](
 - `ulong` values and `ulong`-backed enums above `long.MaxValue` throw `ArgumentException` instead of wrapping or failing inside the native SDK.
 - The public `ToJavaObject` (Android) and `ToNSObject` (iOS) extension methods return a `Java.Lang.Long` or `Java.Lang.Double`, or an int64 or double `NSNumber`, for every number. Previously they returned a value of the source width, such as a `Java.Lang.Integer`.
 - On Android, enums in update data, lists, array unions and query operands were converted with wrapping casts: a `uint`-backed enum above `int.MaxValue` became a negative number, and `byte`-, `sbyte`-, `short`- and `ushort`-backed enums failed. They now keep their actual value.
-- On iOS, `byte`- and `sbyte`-backed enums were stored as booleans. They are now stored as integers.
+- On iOS, `sbyte`-backed enums were stored as booleans. They are now stored as integers.
 
 Because of the last two changes, anything that compares those enum values with documents that earlier versions wrote with the wrapped or boolean value stops matching them: `WhereEqualsTo`, `WhereFieldIn`, `WhereArrayContains` and `WhereArrayContainsAny` filters, range filters such as `WhereGreaterThan`, and cursors such as `StartingAt`. `FieldValue.ArrayRemove` won't remove the old elements, and `OrderBy` places the old values elsewhere in the order, because wrapped values are negative and booleans sort before all numbers. Rewrite the affected documents if you query, order or remove on those fields.
 
@@ -432,7 +432,7 @@ elements, and dictionary keys and values. Compared with Plugin.Firebase.Firestor
   `IFirestoreObject` or has properties with the Firestore attributes. That holds for a whole
   document and for a map read into a property, so such a type that read before still reads. A
   nullable struct needs `IFirestoreObject`.
-- Earlier iOS versions stored the values of `byte`- and `sbyte`-backed enums as booleans, so every
+- Earlier iOS versions stored the values of `sbyte`-backed enums as booleans, so every
   value other than `0` read back as `1`. Reading such a field into the enum now throws
   `InvalidCastException`. Rewrite the affected fields with this release, which stores the actual
   value (#747).

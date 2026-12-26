@@ -76,7 +76,8 @@ public sealed class CrossFirebaseAppCheck
         new NotImplementedException("This functionality is not implemented in the portable version of this assembly. You should reference the NuGet package from your main application project in order to reference the platform-specific implementation.");
 
     /// <summary>
-    /// Dispose of everything 
+    /// Disposes the cached wrapper. The next access to <see cref="Current"/> creates a new one.
+    /// State held only by the wrapper is lost. Native Firebase services continue running.
     /// </summary>
     /// <remarks>
     /// The configured provider is kept, because it belongs to the default Firebase app rather than to the current

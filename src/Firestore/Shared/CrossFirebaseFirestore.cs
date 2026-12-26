@@ -45,7 +45,9 @@ public sealed class CrossFirebaseFirestore
         );
 
     /// <summary>
-    /// Dispose of everything
+    /// Disposes the cached wrapper. The next access to <see cref="Current"/> creates a new one.
+    /// State held only by the wrapper is lost. Native Firebase services continue running.
+    /// Existing listeners remain registered. Dispose each listener registration separately.
     /// </summary>
     public static void Dispose()
     {

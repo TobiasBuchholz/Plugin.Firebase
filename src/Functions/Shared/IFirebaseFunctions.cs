@@ -13,7 +13,8 @@ public interface IFirebaseFunctions : IDisposable
 
     /// <summary>
     /// Modifies this FirebaseFunctions instance to communicate with the Cloud Functions emulator.
-    /// Note: Call this method before using the instance to do any functions operations.
+    /// Call this before using the instance. Changing the region with <see cref="CrossFirebaseFunctions.Initialize"/>
+    /// carries this setting to the new wrapper until <see cref="CrossFirebaseFunctions.Dispose"/> is called.
     /// </summary>
     /// <param name="host">The emulator host (for example, 10.0.2.2 on android and localhost on iOS)</param>
     /// <param name="port">The emulator port (for example, 5001)</param>

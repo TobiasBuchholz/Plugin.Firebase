@@ -31,6 +31,7 @@ public sealed class CrossFirebaseFunctions
     /// Initialize Functions with a specific region.
     /// Call this before using <see cref="Current"/>. If the region is changed after <see cref="Current"/>
     /// was already created, reacquire <see cref="Current"/> before creating new callable references.
+    /// An emulator configured on the current wrapper also applies to the replacement for the new region.
     /// </summary>
     /// <param name="region">e.g. 'us-central1'. Pass <c>null</c> to use the default region.</param>
     public static void Initialize(string? region)
@@ -83,7 +84,10 @@ public sealed class CrossFirebaseFunctions
         );
 
     /// <summary>
-    /// Dispose of everything
+    /// Disposes the cached wrapper. The next access to <see cref="Current"/> creates a new one.
+    /// State held only by the wrapper is lost. Native Firebase services continue running.
+    /// The selected region is retained, but the wrapper no longer carries emulator settings to a new
+    /// region. Call <c>UseEmulator</c> on the new <see cref="Current"/> before using it.
     /// </summary>
     public static void Dispose()
     {

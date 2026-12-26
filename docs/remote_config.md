@@ -17,7 +17,9 @@ You can use Firebase Remote Config to define parameters in your app and update t
 
 Take a look at the [documentation](https://github.com/AdamEssenmacher/GoogleApisForiOSComponents/blob/master/docs/Firebase/RemoteConfig/GettingStarted.md) for the AdamE.Firebase.iOS.RemoteConfig packages, because Plugin.Firebase's code is abstracted but still very similar.
 
-Register a real-time update listener when you want Firebase to notify the app that published Remote Config values changed. The listener returns the changed keys; call `ActivateAsync()` explicitly when your app is ready to apply fetched values.
+In Remote Config 4.0.0, use `FetchAndActivateAsync()` to fetch and apply changes.
+
+The **next Remote Config release** adds `AddOnConfigUpdateListener`. The listener returns the changed keys. Call `ActivateAsync()` when your app is ready to apply the fetched values. Dispose the returned registration when you stop listening, even if you call `CrossFirebaseRemoteConfig.Dispose()`.
 
 ```csharp
 var registration = CrossFirebaseRemoteConfig.Current.AddOnConfigUpdateListener(
@@ -36,9 +38,10 @@ Since code should be documenting itself you can also take a look at the followin
 - [tests/.../RemoteConfigFixture.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/Plugin.Firebase.IntegrationTests/RemoteConfig/RemoteConfigFixture.cs)
 
 ## Release notes
+- Next
+  - Add the real-time Remote Config update listener. Custom `IFirebaseRemoteConfig` implementations must add `AddOnConfigUpdateListener`.
 - Version 4.0.0
-  - Add real-time Remote Config update listener
-  - Using AdamE.Firebase.iOS.* minimum version 12.7.0
+  - Using AdamE.Firebase.iOS.* minimum version 12.5.0.4
 - Version 3.1.1
   - Using AdamE.Firebase.iOS.* minimum version 11
 - Version 3.1.0

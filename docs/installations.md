@@ -2,11 +2,9 @@
 
 Firebase Installations provides a stable app installation identifier, auth tokens for the installation, and a client API for deleting the current installation.
 
-## Installation
-### Nuget
-[![NuGet](https://img.shields.io/nuget/v/plugin.firebase.installations.svg?maxAge=86400&style=flat)](https://www.nuget.org/packages/Plugin.Firebase.Installations/)
+## Availability
 
-> Install-Package Plugin.Firebase.Installations
+`Plugin.Firebase.Installations` is in development. The examples below require a project reference or a local package built from this branch. The first NuGet release is pending.
 
 ## Setup
 - Follow the instructions for the [basic setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/README.md#basic-setup).

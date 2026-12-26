@@ -19,8 +19,8 @@ public sealed class PhoneNumberAuth
     /// <summary>
     /// Starts the verification on the main thread, where the native SDK delivers its callbacks and Android reports
     /// activity stops. <paramref name="getActivity"/> runs there too, so a call from another thread uses the activity
-    /// that is current when the verification starts. Calls keep the order in which they were made: one that is still
-    /// waiting for the main thread doesn't replace a later call that has already started there. With
+    /// that is current when the verification starts. Calls keep the order in which they were made: for sign-in, one that
+    /// is still waiting for the main thread doesn't replace a later call that has already started there. With
     /// <paramref name="forceResendingToken"/> the call always starts a new native verification.
     /// </summary>
     internal Task VerifyPhoneNumberAsync(

@@ -377,20 +377,20 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
-    public void timeout_of_verification_whose_code_only_reached_superseded_request_completes_pending_request()
+    public void request_started_before_other_number_completes_call_that_returned_to_it()
     {
-        // native ignored the second call for A during app verification, so only the first call's callbacks got the code
-        var (_, first) = Verify(PhoneNumberA);
+        // native ignores a call for A during app verification and only reports to the first call's callbacks
+        var (firstTask, first) = Verify(PhoneNumberA);
         Verify(PhoneNumberB);
-        var (task, second) = Verify(PhoneNumberA);
-        first.OnCodeSent("vid-a1", "token-a1");
-        second.OnHostStopped(_host);
-        var (_, retry) = Verify(PhoneNumberA);
+        first.OnHostStopped(_host);
+        var (task, _) = Verify(PhoneNumberA);
 
-        retry.OnCodeAutoRetrievalTimeOut("vid-a1");
+        first.OnCodeSent("vid-a", "token-a");
 
+        Assert.Same(firstTask, task);
+        Assert.Equal(3, _nativeCalls.Count);
         Assert.True(task.IsCompletedSuccessfully);
-        Assert.Equal("vid-a1:123456", GetCredential("123456"));
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
     }
 
     [Fact]
@@ -610,17 +610,18 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
-    public void repeat_after_canceled_repeat_completes_on_timeout_of_first_request()
+    public void repeat_after_other_number_joins_pending_repeat_and_completes_on_timeout_of_first_request()
     {
         var (_, first) = Verify(PhoneNumberA);
         first.OnCodeSent("vid-a1", "token-a1");
-        var (canceled, _) = Verify(PhoneNumberA);
-        Verify(PhoneNumberB);
-        var (task, _) = Verify(PhoneNumberA);
+        var (repeatTask, _) = Verify(PhoneNumberA);
+        var (_, other) = Verify(PhoneNumberB);
+        other.OnCodeSent("vid-b", "token-b");
+        var task = _sut.Start(PhoneNumberA, _host, (_, _) => throw new InvalidOperationException("not expected"));
 
         first.OnCodeAutoRetrievalTimeOut("vid-a1");
 
-        Assert.True(canceled.IsCanceled);
+        Assert.Same(repeatTask, task);
         Assert.True(task.IsCompletedSuccessfully);
         Assert.Equal("vid-a1:123456", GetCredential("123456"));
     }
@@ -628,23 +629,87 @@ public class PhoneNumberVerificationTrackerTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void code_sent_to_superseded_request_completes_pending_request(bool otherNumberFails)
+    public void returning_to_pending_number_joins_its_request_and_uses_its_code(bool otherNumberFails)
     {
-        // native ignored the second call for A during app verification, so only the first call's callbacks report
-        var (_, first) = Verify(PhoneNumberA);
-        var (_, other) = Verify(PhoneNumberB);
-        var (task, _) = Verify(PhoneNumberA);
-        if(otherNumberFails) {
-            other.OnVerificationFailed(new InvalidOperationException("quota exceeded"));
-        } else {
-            other.OnCodeSent("vid-b", "token-b");
-        }
-        Assert.False(task.IsCompleted);
+        var (firstTask, first) = Verify(PhoneNumberA);
+        var (otherTask, other) = Verify(PhoneNumberB);
+        var task = _sut.Start(PhoneNumberA, _host, (_, _) => throw new InvalidOperationException("not expected"));
+        Assert.Same(firstTask, task);
 
         first.OnCodeSent("vid-a", "token-a");
 
         Assert.True(task.IsCompletedSuccessfully);
+        Assert.False(otherTask.IsCompleted);
+        if(otherNumberFails) {
+            other.OnVerificationFailed(new InvalidOperationException("quota exceeded"));
+            AssertFaultedWith<InvalidOperationException>(otherTask);
+        } else {
+            other.OnCodeSent("vid-b", "token-b");
+            Assert.True(otherTask.IsCompletedSuccessfully);
+        }
         Assert.Equal("vid-a:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void failure_of_first_request_faults_call_that_returned_to_it_but_no_later_one()
+    {
+        var failure = new InvalidOperationException("quota exceeded");
+        var (_, first) = Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        var (joinedTask, _) = Verify(PhoneNumberA, new object());
+        first.OnVerificationFailed(failure);
+        Assert.Same(failure, AssertFaultedWith<InvalidOperationException>(joinedTask));
+
+        var (laterTask, _) = Verify(PhoneNumberA);
+        first.OnVerificationFailed(failure);
+
+        Assert.False(laterTask.IsCompleted);
+    }
+
+    [Fact]
+    public void completion_without_code_completes_call_that_returned_to_first_request()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        var (task, _) = Verify(PhoneNumberA, new object());
+
+        first.OnVerificationCompleted("instant");
+
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal("instant", GetCredential("ignored"));
+    }
+
+    [Fact]
+    public void stop_of_first_host_lets_call_that_returned_from_another_host_reach_native()
+    {
+        var (first, request) = Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        var newHost = new object();
+        Verify(PhoneNumberA, newHost);
+        request.OnHostStopped(_host);
+
+        var (task, retry) = Verify(PhoneNumberA, newHost);
+
+        Assert.Equal(4, _nativeCalls.Count);
+        Assert.Same(first, task);
+        retry.OnCodeSent("vid-a", "token-a");
+        Assert.True(task.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public void ordinary_call_after_other_number_joins_pending_resend()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        first.OnCodeSent("vid-a1", "token-a1");
+        var (resendTask, resend) = Resend(PhoneNumberA);
+        Verify(PhoneNumberB);
+
+        var task = _sut.Start(PhoneNumberA, _host, (_, _) => throw new InvalidOperationException("not expected"));
+
+        Assert.Same(resendTask, task);
+        resend.OnCodeSent("vid-a2", "token-a2");
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal("vid-a2:654321", GetCredential("654321"));
     }
 
     [Fact]
@@ -737,17 +802,20 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
-    public void other_number_cancels_ordinary_repeat_and_resend()
+    public void other_number_leaves_ordinary_repeat_and_resend_pending()
     {
         var (_, first) = Verify(PhoneNumberA);
         first.OnCodeSent("vid-a1", "token-a1");
         var (repeatTask, _) = Verify(PhoneNumberA);
-        var (resendTask, _) = Resend(PhoneNumberA);
+        var (resendTask, resend) = Resend(PhoneNumberA);
 
         Verify(PhoneNumberB);
 
-        Assert.True(repeatTask.IsCanceled);
-        Assert.True(resendTask.IsCanceled);
+        Assert.False(repeatTask.IsCompleted);
+        Assert.False(resendTask.IsCompleted);
+        resend.OnCodeSent("vid-a2", "token-a2");
+        Assert.True(repeatTask.IsCompletedSuccessfully);
+        Assert.True(resendTask.IsCompletedSuccessfully);
     }
 
     [Fact]
@@ -769,16 +837,20 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
-    public async Task posted_resend_does_not_replace_later_call_for_different_number()
+    public void posted_resend_does_not_replace_later_call_for_different_number()
     {
-        var posted = new List<Action>();
-        var task = PostVerify(PhoneNumberA, posted, forceResend: true);
-        Verify(PhoneNumberB);
+        var resendOrder = _sut.NextCallOrder();
+        Verify(PhoneNumberA);
+        var (_, requestB) = Verify(PhoneNumberB);
+        requestB.OnCodeSent("vid-b", "token-b");
+        Request? resend = null;
 
-        Assert.Single(posted)();
+        var task = _sut.Start(PhoneNumberA, _host, (x, _) => resend = x, resendOrder, forceResend: true);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken));
-        Assert.Single(_nativeCalls);
+        Assert.NotNull(resend);
+        resend.OnCodeSent("vid-a", "token-a");
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal("vid-b:123456", GetCredential("123456"));
     }
 
     [Fact]
@@ -882,27 +954,73 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
-    public void request_for_different_number_cancels_pending_task_and_ignores_its_callbacks()
+    public void requests_for_different_numbers_finish_independently()
     {
         var (taskA, requestA) = Verify(PhoneNumberA);
+        var (taskB, requestB) = Verify(PhoneNumberB);
+        Assert.False(taskA.IsCompleted);
 
-        var (taskB, _) = Verify(PhoneNumberB);
         requestA.OnCodeSent("vid-a", "token-a");
 
-        Assert.True(taskA.IsCanceled);
+        Assert.True(taskA.IsCompletedSuccessfully);
         Assert.False(taskB.IsCompleted);
-        Assert.Throws<InvalidOperationException>(() => GetCredential("123456"));
+        // the code for A is the last one sent until B gets its own
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
+        requestB.OnCodeSent("vid-b", "token-b");
+        Assert.Equal("vid-b:123456", GetCredential("123456"));
     }
 
     [Fact]
-    public void request_for_different_number_does_not_use_previous_number_verification_id()
+    public void requests_for_different_numbers_time_out_independently()
+    {
+        var (taskA, _) = Verify(PhoneNumberA);
+        _time.Advance(VerificationTimeout / 2);
+        var (taskB, _) = Verify(PhoneNumberB);
+
+        _time.Advance(VerificationTimeout / 2);
+
+        AssertFaultedWith<TimeoutException>(taskA);
+        Assert.False(taskB.IsCompleted);
+        _time.Advance(VerificationTimeout / 2);
+        AssertFaultedWith<TimeoutException>(taskB);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void code_of_previous_number_stays_usable_when_other_number_fails(bool codeSentBeforeOtherNumber)
+    {
+        var (_, requestA) = Verify(PhoneNumberA);
+        if(codeSentBeforeOtherNumber) {
+            requestA.OnCodeSent("vid-a", "token-a");
+        }
+        var (taskB, requestB) = Verify(PhoneNumberB);
+        if(!codeSentBeforeOtherNumber) {
+            requestA.OnCodeSent("vid-a", "token-a");
+        }
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
+
+        requestB.OnVerificationFailed(new InvalidOperationException("invalid phone number"));
+
+        AssertFaultedWith<InvalidOperationException>(taskB);
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void late_timeout_callback_does_not_change_last_sent_code()
     {
         var (_, requestA) = Verify(PhoneNumberA);
         requestA.OnCodeSent("vid-a", "token-a");
+        requestA.OnHostStopped(_host);
+        var (_, repeatA) = Verify(PhoneNumberA);
+        var (_, requestB) = Verify(PhoneNumberB);
+        requestB.OnCodeSent("vid-b", "token-b");
+        Verify("+15555550102");
 
-        Verify(PhoneNumberB);
+        // attached to the first session, so it repeats that session's ID
+        repeatA.OnCodeAutoRetrievalTimeOut("vid-a");
 
-        Assert.Throws<InvalidOperationException>(() => GetCredential("123456"));
+        Assert.Equal("vid-b:123456", GetCredential("123456"));
     }
 
     [Fact]
@@ -1275,69 +1393,100 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
-    public async Task canceled_request_cancels_task_of_posted_start()
+    public async Task posted_start_completes_after_later_call_for_different_number()
     {
         var posted = new List<Action>();
+        Request? request = null;
         var task = CallbackThreadStart.Run(
             isOnCallbackThread: false,
             post: x => {
                 posted.Add(x);
                 return true;
             },
-            () => Verify(PhoneNumberA).Task
+            () => {
+                var (requestTask, x) = Verify(PhoneNumberA);
+                request = x;
+                return requestTask;
+            }
         );
         Assert.Single(posted)();
 
         Verify(PhoneNumberB);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken));
-        Assert.True(task.IsCanceled);
+        Assert.False(task.IsCompleted);
+        request!.OnCodeSent("vid-a", "token-a");
+        await task.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
     }
 
     [Fact]
-    public async Task posted_start_does_not_replace_later_call_for_different_number()
+    public void posted_start_does_not_replace_later_call_for_different_number()
     {
-        var posted = new List<Action>();
-        var taskA = PostVerify(PhoneNumberA, posted);
+        var callOrder = _sut.NextCallOrder();
         var (taskB, requestB) = Verify(PhoneNumberB);
-
-        Assert.Single(posted)();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => taskA.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken));
-        Assert.Single(_nativeCalls);
-        Assert.False(taskB.IsCompleted);
         requestB.OnCodeSent("vid-b", "token-b");
+        Request? requestA = null;
+
+        var taskA = _sut.Start(PhoneNumberA, _host, (x, _) => requestA = x, callOrder);
+
+        Assert.NotNull(requestA);
+        Assert.False(taskA.IsCompleted);
+        requestA.OnCodeSent("vid-a", "token-a");
+        Assert.True(taskA.IsCompletedSuccessfully);
         Assert.True(taskB.IsCompletedSuccessfully);
         Assert.Equal("vid-b:123456", GetCredential("123456"));
     }
 
     [Fact]
-    public async Task posted_start_shares_result_of_later_call_for_same_number()
+    public void posted_start_joins_earlier_pending_request_without_replacing_later_call_for_different_number()
+    {
+        var (first, requestA) = Verify(PhoneNumberA);
+        var callOrder = _sut.NextCallOrder();
+        var (_, requestB) = Verify(PhoneNumberB);
+
+        var task = _sut.Start(PhoneNumberA, _host, (_, _) => throw new InvalidOperationException("not expected"), callOrder);
+
+        Assert.Same(first, task);
+        requestA.OnCodeSent("vid-a", "token-a");
+        requestB.OnCodeSent("vid-b", "token-b");
+        Assert.Equal("vid-b:123456", GetCredential("123456"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task posted_start_shares_result_of_later_call_for_same_number(bool otherNumberFollows)
     {
         var posted = new List<Action>();
         var first = PostVerify(PhoneNumberA, posted);
         var (_, later) = Verify(PhoneNumberA);
         later.OnCodeSent("vid-a", "token-a");
+        if(otherNumberFollows) {
+            Verify(PhoneNumberB);
+        }
+        var nativeCalls = _nativeCalls.Count;
 
         Assert.Single(posted)();
 
         await first.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
-        Assert.Single(_nativeCalls);
+        Assert.Equal(nativeCalls, _nativeCalls.Count);
         Assert.Equal("vid-a:123456", GetCredential("123456"));
     }
 
     [Fact]
-    public async Task posted_start_does_not_replace_request_that_a_later_call_joined()
+    public void posted_start_does_not_replace_request_that_a_later_call_joined()
     {
-        var posted = new List<Action>();
-        var (taskA, _) = Verify(PhoneNumberA);
-        var taskB = PostVerify(PhoneNumberB, posted);
+        var (_, requestA) = Verify(PhoneNumberA);
+        var callOrder = _sut.NextCallOrder();
         _ = _sut.Start(PhoneNumberA, _host, (_, _) => throw new InvalidOperationException("not expected"));
+        Request? requestB = null;
 
-        Assert.Single(posted)();
+        var taskB = _sut.Start(PhoneNumberB, _host, (x, _) => requestB = x, callOrder);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => taskB.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken));
-        Assert.False(taskA.IsCompleted);
+        Assert.NotNull(requestB);
+        requestA.OnCodeSent("vid-a", "token-a");
+        requestB.OnCodeSent("vid-b", "token-b");
+        Assert.True(taskB.IsCompletedSuccessfully);
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
     }
 
     [Fact]
@@ -1382,7 +1531,7 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     // like PhoneNumberAuth for a call from another thread: the call gets its order before it is posted
-    private Task PostVerify(string phoneNumber, List<Action> posted, bool forceResend = false)
+    private Task PostVerify(string phoneNumber, List<Action> posted)
     {
         var callOrder = _sut.NextCallOrder();
         return CallbackThreadStart.Run(
@@ -1391,7 +1540,7 @@ public class PhoneNumberVerificationTrackerTests
                 posted.Add(x);
                 return true;
             },
-            () => _sut.Start(phoneNumber, _host, (_, passResendToken) => _nativeCalls.Add(passResendToken), callOrder, forceResend)
+            () => _sut.Start(phoneNumber, _host, (_, passResendToken) => _nativeCalls.Add(passResendToken), callOrder)
         );
     }
 

@@ -23,9 +23,8 @@ public partial interface IFirebaseAuth : IDisposable
     /// overload that takes the native resend token.
     /// </para>
     /// <para>
-    /// Android: until a new code is sent, sign-in keeps using the number's previous code. A call for a different number
-    /// cancels the task of an earlier call that is still pending, and sign-in then uses only the new number's
-    /// verification.
+    /// Android: sign-in and link use the last code sent to the number of the latest call. If no code was sent to that
+    /// number, they use the last code sent to any number. Calls for different numbers don't affect each other's tasks.
     /// </para>
     /// <para>
     /// Android: a call for the same number while the previous call is still pending shares that call's result. A
@@ -54,8 +53,7 @@ public partial interface IFirebaseAuth : IDisposable
     /// <para>
     /// Android delivers the verification callbacks on the main thread, and the plugin starts the native verification
     /// there too. A call from another thread returns its task right away and the verification starts once the main
-    /// thread is free, with the activity that is current then. If a later call for a different number starts first, the
-    /// task of the waiting call is canceled. Await the task instead of blocking the UI thread on it
+    /// thread is free, with the activity that is current then. Await the task instead of blocking the UI thread on it
     /// (for example with <c>Wait()</c> or <c>Result</c>), which deadlocks.
     /// </para>
     /// </remarks>
@@ -81,8 +79,8 @@ public partial interface IFirebaseAuth : IDisposable
     /// Signs in using the verification code that was send to the given phone number after calling <c>VerifyPhoneNumberAsync(phoneNumber)</c>.
     /// </summary>
     /// <remarks>
-    /// Android: uses the verification of the latest <see cref="VerifyPhoneNumberAsync(string)"/> call. While a repeat
-    /// call for the same number is pending, or after it failed or timed out, the previous code for that number is used.
+    /// Android: uses the last code sent to the number of the latest <see cref="VerifyPhoneNumberAsync(string)"/> call,
+    /// or the last code sent to any number if none was sent to that one.
     /// If the latest call completed before a code was sent, this uses that call's credential and ignores
     /// <paramref name="verificationCode"/> until a code is sent or the next call. That happens for natively configured
     /// test numbers, or if the activity stopped after the code was sent and Android retrieves that SMS during a repeat
@@ -119,8 +117,8 @@ public partial interface IFirebaseAuth : IDisposable
     /// Link the signed in user with a phone number.
     /// </summary>
     /// <remarks>
-    /// Android: uses the verification of the latest <see cref="VerifyPhoneNumberAsync(string)"/> call. While a repeat
-    /// call for the same number is pending, or after it failed or timed out, the previous code for that number is used.
+    /// Android: uses the last code sent to the number of the latest <see cref="VerifyPhoneNumberAsync(string)"/> call,
+    /// or the last code sent to any number if none was sent to that one.
     /// If the latest call completed before a code was sent, this uses that call's credential and ignores
     /// <paramref name="verificationCode"/> until a code is sent or the next call. That happens for natively configured
     /// test numbers, or if the activity stopped after the code was sent and Android retrieves that SMS during a repeat

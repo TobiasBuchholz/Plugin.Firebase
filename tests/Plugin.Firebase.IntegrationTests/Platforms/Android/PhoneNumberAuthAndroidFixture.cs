@@ -4,6 +4,7 @@ using Android.App;
 using Android.OS;
 using Plugin.Firebase.Auth;
 using Plugin.Firebase.Auth.Platforms.Android.PhoneNumber;
+using Plugin.Firebase.Core.Exceptions;
 
 namespace Plugin.Firebase.IntegrationTests.Auth;
 
@@ -13,6 +14,8 @@ namespace Plugin.Firebase.IntegrationTests.Auth;
 [Preserve(AllMembers = true)]
 public sealed class PhoneNumberAuthAndroidFixture
 {
+    // the Auth emulator rejects numbers without a leading +
+    private const string InvalidPhoneNumber = "123";
     private static readonly HttpClient HttpClient = new();
 
     [Fact]
@@ -115,6 +118,60 @@ public sealed class PhoneNumberAuthAndroidFixture
         var codes = await GetAuthEmulatorCodesAsync(phoneNumber);
         Assert.Equal(2, codes.Count);
         var user = await sut.SignInWithPhoneNumberVerificationCodeAsync(codes[^1]);
+        await using var testUser = AuthTestUserScope.TrackCurrentUser(sut);
+        Assert.Equal(user.Uid, sut.CurrentUser!.Uid);
+    }
+
+    [EmulatorBackendFact]
+    public async Task code_stays_usable_after_verification_of_other_number_fails()
+    {
+        var sut = CrossFirebaseAuth.Current;
+        var phoneNumber = $"+1650555{Random.Shared.Next(1000, 10000)}";
+        await sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
+            IntegrationTestTimeouts.PhoneVerification,
+            "phone number verification");
+
+        await AssertVerificationFailsAsync(sut.VerifyPhoneNumberAsync(InvalidPhoneNumber));
+
+        await AssertCodeSignsInAsync(sut, phoneNumber);
+    }
+
+    [EmulatorBackendTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task returning_to_earlier_number_completes_and_uses_its_code(bool otherNumberFails)
+    {
+        var sut = CrossFirebaseAuth.Current;
+        var phoneNumber = $"+1650555{Random.Shared.Next(1000, 10000)}";
+        var otherNumber = otherNumberFails ? InvalidPhoneNumber : $"+1650556{Random.Shared.Next(1000, 10000)}";
+
+        var first = sut.VerifyPhoneNumberAsync(phoneNumber);
+        var other = sut.VerifyPhoneNumberAsync(otherNumber);
+        var last = sut.VerifyPhoneNumberAsync(phoneNumber);
+
+        await Task.WhenAll(first, last).WaitForTestAsync(
+            IntegrationTestTimeouts.PhoneVerification,
+            "both verifications of the first phone number");
+        if(otherNumberFails) {
+            await AssertVerificationFailsAsync(other);
+        } else {
+            await other.WaitForTestAsync(IntegrationTestTimeouts.PhoneVerification, "verification of the other phone number");
+        }
+        await AssertCodeSignsInAsync(sut, phoneNumber);
+    }
+
+    private static async Task AssertVerificationFailsAsync(Task verification)
+    {
+        await Assert.ThrowsAsync<CrossPlatformFirebaseAuthException>(
+            () => verification.WaitForTestAsync(
+                IntegrationTestTimeouts.PhoneVerification,
+                "failed verification of an invalid phone number"));
+    }
+
+    private static async Task AssertCodeSignsInAsync(IFirebaseAuth sut, string phoneNumber)
+    {
+        var code = Assert.Single(await GetAuthEmulatorCodesAsync(phoneNumber));
+        var user = await sut.SignInWithPhoneNumberVerificationCodeAsync(code);
         await using var testUser = AuthTestUserScope.TrackCurrentUser(sut);
         Assert.Equal(user.Uid, sut.CurrentUser!.Uid);
     }

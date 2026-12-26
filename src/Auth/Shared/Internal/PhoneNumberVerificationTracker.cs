@@ -2,8 +2,8 @@ namespace Plugin.Firebase.Auth.Internal;
 
 /// <summary>
 /// Tracks phone number verification requests whose progress the native SDK reports through callbacks, as Android's
-/// <c>PhoneAuthProvider.OnVerificationStateChangedCallbacks</c> does. Each request has its own task and callbacks, and
-/// sign-in and link read the state of the latest request's phone number.
+/// <c>PhoneAuthProvider.OnVerificationStateChangedCallbacks</c> does. Each request has its own task and callbacks.
+/// Sign-in and link use the code sent to the latest request's phone number, or the last code sent to any number.
 /// </summary>
 /// <typeparam name="TCredential">The native phone auth credential type.</typeparam>
 /// <typeparam name="TResendToken">The native token that forces a new verification for a phone number.</typeparam>
@@ -30,10 +30,11 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     private readonly Dictionary<string, (string Id, long RequestOrder)> _verificationIds = new(StringComparer.Ordinal);
     // requests that may still be pending; finished ones are dropped by the next new request
     private readonly List<Request> _requests = new();
+    private readonly Dictionary<string, Request> _latestByNumber = new(StringComparer.Ordinal);
     private long _lastCallOrder;
-    private long _latestStartedCallOrder;
     private long _lastRequestOrder;
     private Request? _latest;
+    private string? _lastVerificationId;
 
     public PhoneNumberVerificationTracker()
         : this(TimeProvider.System, DefaultTimeout)
@@ -94,9 +95,10 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     /// be taken in opposite order.
     /// </para>
     /// <para>
-    /// If a call made after <paramref name="callOrder"/> has already started, this one doesn't reach the native SDK: it
-    /// returns the latest request's task if that is for the same number, otherwise a canceled task. A resend for the
-    /// same number still starts. Without a <paramref name="callOrder"/> the call counts as made now.
+    /// If a call for the same number made after <paramref name="callOrder"/> has already started, this one returns that
+    /// call's task without reaching the native SDK, unless it is a resend. If the later call was for another number,
+    /// this one starts, but the later call stays the latest one for sign-in. Without a <paramref name="callOrder"/> the
+    /// call counts as made now.
     /// </para>
     /// </remarks>
     public Task Start(
@@ -108,13 +110,8 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     {
         lock(_gate) {
             var order = callOrder ?? NextCallOrder();
-            if(_latest is { } later && order < _latestStartedCallOrder) {
-                if(later.PhoneNumber != phoneNumber) {
-                    return Task.FromCanceled(new CancellationToken(canceled: true));
-                }
-                if(!forceResend) {
-                    return later.Task;
-                }
+            if(!forceResend && _latestByNumber.TryGetValue(phoneNumber, out var later) && order < later.LastCallOrder) {
+                return later.Task;
             }
             if(!forceResend && FindPending(phoneNumber) is { } pending) {
                 if(!pending.CanStillReportTo(host)) {
@@ -122,19 +119,12 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                     startNativeVerification(pending, false);
                     pending.OnStarted(host);
                 }
-                _latest = pending;
-                _latestStartedCallOrder = order;
+                SetLatest(pending, order);
                 return pending.Task;
             }
             var request = new Request(this, phoneNumber, ++_lastRequestOrder, forceResend);
             startNativeVerification(request, forceResend);
-            _latest = request;
-            _latestStartedCallOrder = Math.Max(order, _latestStartedCallOrder);
-            foreach(var other in _requests) {
-                if(other.PhoneNumber != phoneNumber) {
-                    other.Cancel();
-                }
-            }
+            SetLatest(request, order);
             _requests.RemoveAll(x => !x.IsPending);
             _requests.Add(request);
             request.OnStarted(host);
@@ -154,7 +144,8 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
 
     /// <summary>
     /// Returns the credential for the latest request: its instant credential if it was verified without a code,
-    /// otherwise one created from its verification ID and <paramref name="verificationCode"/>.
+    /// otherwise one created from <paramref name="verificationCode"/> and the verification ID of its number, or the last
+    /// verification ID of any number if its number has none.
     /// </summary>
     public TCredential GetCredential(
         string verificationCode,
@@ -170,8 +161,9 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             if(_latest.InstantCredential is { } instantCredential) {
                 return instantCredential;
             }
-            // until a new code is sent, the previous code for this number stays usable
+            // until a new code is sent, the previous code stays usable
             verificationId = GetVerificationId(_latest.PhoneNumber)
+                ?? _lastVerificationId
                 ?? throw new InvalidOperationException(
                     "Phone number verification hasn't produced a verification ID. Await VerifyPhoneNumberAsync before signing in or linking."
                 );
@@ -185,11 +177,26 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     }
 
     /// <summary>
+    /// Makes <paramref name="request"/> the latest one for its number, and for sign-in unless a later call for another
+    /// number has already started.
+    /// </summary>
+    private void SetLatest(Request request, long callOrder)
+    {
+        // a resend that starts after a later call for its number takes that call's place
+        var previousOrder = _latestByNumber.TryGetValue(request.PhoneNumber, out var previous) ? previous.LastCallOrder : 0;
+        request.LastCallOrder = Math.Max(callOrder, previousOrder);
+        _latestByNumber[request.PhoneNumber] = request;
+        if(_latest is null || request.LastCallOrder >= _latest.LastCallOrder) {
+            _latest = request;
+        }
+    }
+
+    /// <summary>
     /// Returns the pending request an ordinary call for <paramref name="phoneNumber"/> joins, if any.
     /// </summary>
     private Request? FindPending(string phoneNumber)
     {
-        return _latest is { IsPending: true } latest && latest.PhoneNumber == phoneNumber
+        return _latestByNumber.TryGetValue(phoneNumber, out var latest) && latest.IsPending
             ? latest
             : FindPendingOrdinary(phoneNumber);
     }
@@ -249,6 +256,11 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         internal object? Host { get; private set; }
 
         internal bool IsResend { get; }
+
+        /// <summary>
+        /// The order of the latest call that started or joined this request, see <see cref="NextCallOrder"/>.
+        /// </summary>
+        internal long LastCallOrder { get; set; }
 
         internal TCredential? InstantCredential { get; private set; }
 
@@ -357,11 +369,6 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             }
         }
 
-        internal void Cancel()
-        {
-            Finish(x => x.TrySetCanceled());
-        }
-
         /// <summary>
         /// Completes the pending ordinary request for this number. Only after a code was sent: before that, the native
         /// SDK has no session a later call could have been attached to.
@@ -380,6 +387,10 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             // an earlier request's late code must not replace the ID a later request for this number got
             if(!_owner._verificationIds.TryGetValue(PhoneNumber, out var known) || known.RequestOrder <= _order) {
                 _owner._verificationIds[PhoneNumber] = (verificationId, _order);
+                // a late timeout that repeats a known ID isn't a newly sent code
+                if(known.Id != verificationId) {
+                    _owner._lastVerificationId = verificationId;
+                }
             }
         }
 
@@ -388,7 +399,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             Interlocked.Exchange(ref _timeoutTimer, null)?.Dispose();
             complete(_completion);
             lock(_owner._gate) {
-                // the latest request is kept for sign-in and must not keep a finished activity alive
+                // the latest request of each number is kept and must not keep a finished activity alive
                 Host = null;
             }
         }

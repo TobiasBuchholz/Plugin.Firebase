@@ -13,18 +13,9 @@ This is a wrapper library around the native Android and iOS Firebase SDKs which 
   - Due to this change, consumers should no longer need to explicitly manage AndroidX dependencies on latest MAUI 9 or 10. These could always be needed again in the future as MAUI dependencies shift, or due to conflicts with other plugins etc.
 
 ### Removed Auth provider implementations (Facebook, Apple, Google)
-The plugin remains compatible with these (and other) auth providers, but it is now the developers' responsibility to implement them by directly accessing the native SDKs per-platform.
+The discontinued v3 packages `Plugin.Firebase.Auth.Google` and `Plugin.Firebase.Auth.Facebook` are incompatible with `Plugin.Firebase.Auth` 5.0 and later. Remove them when upgrading.
 
-For Google and Facebook, the existing v3 provider packages may or may not still work. If not, you may examine the source code of this project (< v4.0) to migrate the implementations into your own project. In either case, you should be aware that both of these provider implementations use deprecated native APIs and it is strongly recommended to migrate to modern native APIs.
-
-For Apple, Android was never supported by this plugin, and platform code on the Apple side was just this [method](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/922389c49c223f190eba69509dda6a53a04b241a/src/Auth/Platforms/iOS/FirebaseAuthImplementation.cs#L116).
-
-To properly use these providers (and others) with this plugin, the general approach is:
-1) Acquire a Firebase Auth `AuthCredential` (`Firebase.Auth.AuthCredential` from `Xamarin.Firebase.Auth` (Android) or `AdamE.Firebase.Auth`(iOS)). This is the part that can differ wildly by platform / provider, and sometimes requires additional platform binding libraries which may or may not be available readily available on NuGet. Starting-point documentation for this is https://firebase.google.com/docs/auth
-2) Pass the `AuthCredential` to the `SignInWithCredential` or `LinkWithCredential` methods of the native auth implementations (i.e., `FirebaseAuth.DefaultInstance`)
-
-Since Plugin.Firebase uses the same `FirebaseAuth.DefaultInstance` objects internally, it will autmoatically pick up on the auth state changes from the native SDKs.
-
+For Google, Facebook, Apple and other providers, use the [native provider SDKs](https://firebase.google.com/docs/auth) in platform-specific code to obtain a Firebase credential. See [Native provider credentials](docs/auth.md#native-provider-credentials) for how to sign in or link that credential with Plugin.Firebase.Auth.
 
 View the [v4.0 pull request](https://github.com/TobiasBuchholz/Plugin.Firebase/pull/553) for more information.
 

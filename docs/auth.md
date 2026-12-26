@@ -12,15 +12,7 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
 
 - Follow the instructions for the [basic setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/README.md#basic-setup)
 - Enable Authentication at your project in the [Firebase Console](https://console.firebase.google.com/).
-- When using [Plugin.Firebase.Auth.Google](https://www.nuget.org/packages/Plugin.Firebase.Auth.Google/), add the following lines of code after calling `CrossFirebase.Initialize()`:
-```c#
-#if IOS
-  FirebaseAuthGoogleImplementation.Initialize();
-#elif ANDROID
-  FirebaseAuthGoogleImplementation.Initialize("your-google-request-id-token");
-#endif
-```
-- The `googleRequestIdToken` can be accessed at the [Google API Console](https://console.developers.google.com/apis/credentials) (make sure to use the Client-ID of the Web client)
+- For Google or Facebook sign-in, use [native provider credentials](#native-provider-credentials). The discontinued v3 packages `Plugin.Firebase.Auth.Google` and `Plugin.Firebase.Auth.Facebook` are incompatible with `Plugin.Firebase.Auth` 5.0 and later.
 
 ### iOS specifics
 - Enable keychain entitlement in Entitlements.plist:
@@ -33,7 +25,7 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
     </array>
   </dict>
 ```
-- In case you are using Authentication via Google, add an url scheme to your apps `Info.plist`:
+- For [Google Sign-In](https://firebase.google.com/docs/auth/ios/google-signin), add a URL scheme to your app's `Info.plist`. Replace the example value with `REVERSED_CLIENT_ID` from `GoogleService-Info.plist`.
 ```xml
   <key>CFBundleURLTypes</key>
   <array>
@@ -52,12 +44,9 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
 - Make sure you have added the SHA-1 fingerprint matching the keystore you've used for signing the app bundle to the android project settings in the firebase console: 
 
 ![firestore_poco.png](../art/project_settings_sha1.png)
-- Call `FirebaseAuthImplementation.HandleActivityResultAsync(requestCode, resultCode, data);` from `MainActivity.OnActivityResult(...)`
-- If you are on version 2.0.5 or later, add the following package to your project's `.csproj` file to prevent build errors:
-```xml
-  <PackageReference Include="Xamarin.AndroidX.Browser" Version="1.6.0.2" />
-```
-- With .NET MAUI 11, restore reports `NU1608` for `Xamarin.AndroidX.Credentials.PlayServicesAuth`, which fails the build when warnings are treated as errors. MAUI 11 resolves `Xamarin.AndroidX.Credentials` 1.6.x, while `Xamarin.Firebase.Auth` 123.0.0 asks for the 1.2.x Play Services provider. Until the package resolves this itself ([#807](https://github.com/TobiasBuchholz/Plugin.Firebase/issues/807)), reference the matching provider in your app:
+
+- On Android, .NET MAUI 11 resolves `Xamarin.AndroidX.Credentials` 1.6.x, while `Xamarin.Firebase.Auth` 123.0.0 pulls in the 1.2.x Play Services provider. To avoid `NU1608`, reference a provider version that matches the Credentials version in your app. For example, with Credentials 1.6.0.1, add this to your `.csproj`:
+
 ```xml
 <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
   <PackageReference Include="Xamarin.AndroidX.Credentials.PlayServicesAuth" Version="1.6.0.1" />

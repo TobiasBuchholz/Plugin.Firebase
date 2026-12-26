@@ -581,6 +581,32 @@ public class PhoneNumberVerificationTrackerTests
         first.OnCodeSent("vid-stale", "token-stale");
 
         Assert.Equal("vid-a2:123456", GetCredential("123456"));
+
+        // the next resend keeps the newer code too, and ignores its auto-retrieval timeout
+        var (task, resend) = Verify(PhoneNumberA);
+        Assert.Equal("vid-a2:123456", GetCredential("123456"));
+        resend.OnCodeAutoRetrievalTimeOut("vid-a2");
+        Assert.False(task.IsCompleted);
+    }
+
+    [Fact]
+    public void late_code_of_superseded_resend_does_not_replace_newer_code_for_next_resend()
+    {
+        var (_, sent) = Verify(PhoneNumberA);
+        sent.OnCodeSent("vid-a1", "token-a1");
+        var (_, superseded) = Verify(PhoneNumberA);
+        Verify(PhoneNumberB);
+        var (_, newer) = Verify(PhoneNumberA);
+        newer.OnCodeSent("vid-a3", "token-a3");
+        superseded.OnCodeSent("vid-a2", "token-a2");
+
+        var (task, resend) = Verify(PhoneNumberA);
+
+        Assert.Equal("vid-a3:123456", GetCredential("123456"));
+        resend.OnHostStopped(_host);
+        var (_, retry) = Verify(PhoneNumberA);
+        retry.OnCodeAutoRetrievalTimeOut("vid-a3");
+        Assert.False(task.IsCompleted);
     }
 
     [Fact]
@@ -1122,6 +1148,66 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
+    public async Task posted_start_does_not_replace_later_call_for_different_number()
+    {
+        var posted = new List<Action>();
+        var taskA = PostVerify(PhoneNumberA, posted);
+        var (taskB, requestB) = Verify(PhoneNumberB);
+
+        Assert.Single(posted)();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => taskA.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken));
+        Assert.Single(_resendTokensPassed);
+        Assert.False(taskB.IsCompleted);
+        requestB.OnCodeSent("vid-b", "token-b");
+        Assert.True(taskB.IsCompletedSuccessfully);
+        Assert.Equal("vid-b:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public async Task posted_start_shares_result_of_later_call_for_same_number()
+    {
+        var posted = new List<Action>();
+        var first = PostVerify(PhoneNumberA, posted);
+        var (_, later) = Verify(PhoneNumberA);
+        later.OnCodeSent("vid-a", "token-a");
+
+        // a native call here would send a second code
+        Assert.Single(posted)();
+
+        await first.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
+        Assert.Single(_resendTokensPassed);
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public async Task posted_start_does_not_replace_request_that_a_later_call_joined()
+    {
+        var posted = new List<Action>();
+        var (taskA, _) = Verify(PhoneNumberA);
+        var taskB = PostVerify(PhoneNumberB, posted);
+        _ = _sut.Start(PhoneNumberA, _host, (_, _) => throw new InvalidOperationException("not expected"));
+
+        Assert.Single(posted)();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => taskB.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken));
+        Assert.False(taskA.IsCompleted);
+    }
+
+    [Fact]
+    public void posted_start_runs_if_later_call_failed_to_start()
+    {
+        var posted = new List<Action>();
+        var task = PostVerify(PhoneNumberA, posted);
+        Assert.Throws<ArgumentException>(() => StartWithSynchronousFailure(PhoneNumberB));
+
+        Assert.Single(posted)();
+
+        Assert.Single(_resendTokensPassed);
+        Assert.False(task.IsCompleted);
+    }
+
+    [Fact]
     public async Task start_that_cannot_be_posted_faults_task_without_running()
     {
         var task = CallbackThreadStart.Run(
@@ -1142,6 +1228,20 @@ public class PhoneNumberVerificationTrackerTests
             _resendTokensPassed.Add(resendToken);
         });
         return (task, request!);
+    }
+
+    // like PhoneNumberAuth for a call from another thread: the call gets its order before it is posted
+    private Task PostVerify(string phoneNumber, List<Action> posted)
+    {
+        var callOrder = _sut.NextCallOrder();
+        return CallbackThreadStart.Run(
+            isOnCallbackThread: false,
+            post: x => {
+                posted.Add(x);
+                return true;
+            },
+            () => _sut.Start(phoneNumber, _host, (_, resendToken) => _resendTokensPassed.Add(resendToken), callOrder)
+        );
     }
 
     private void StartWithSynchronousFailure(string phoneNumber)

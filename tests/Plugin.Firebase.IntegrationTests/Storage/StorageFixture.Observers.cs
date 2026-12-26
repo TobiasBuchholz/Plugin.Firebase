@@ -7,73 +7,62 @@ public sealed partial class StorageFixture
     [Fact]
     public async Task removes_observer_added_for_several_statuses()
     {
-        await AssertRemovedObserverGetsNoCallbackAsync(
+        await AssertRemovedObserverMissesPauseAsync(
             "texts/removed_observer_several_statuses.txt",
-            StorageTaskStatus.Success,
-            StorageTaskStatus.Progress);
+            StorageTaskStatus.Pause,
+            StorageTaskStatus.Failure);
     }
 
 
     [Fact]
     public async Task removes_observer_added_twice_for_the_same_status()
     {
-        await AssertRemovedObserverGetsNoCallbackAsync(
+        await AssertRemovedObserverMissesPauseAsync(
             "texts/removed_observer_same_status.txt",
-            StorageTaskStatus.Success,
-            StorageTaskStatus.Success);
+            StorageTaskStatus.Pause,
+            StorageTaskStatus.Pause);
     }
 
-    private static async Task AssertRemovedObserverGetsNoCallbackAsync(string path, params StorageTaskStatus[] statuses)
+    // Only the test itself pauses the upload, and it does so after it removed the observer. So no callback can be queued
+    // before the removal, however long the test thread is held up.
+    private static async Task AssertRemovedObserverMissesPauseAsync(string path, params StorageTaskStatus[] statuses)
     {
-        var transferTask = await StartPausedUploadAsync(path);
-        var removedObserverCallback = new CallbackProbe<IStorageTaskSnapshot>();
-        Action<IStorageTaskSnapshot> removedObserver = snapshot => removedObserverCallback.TrySetResult(snapshot);
-        // A paused upload raises none of these statuses, so no callback can be queued before the observer is removed.
+        // Large enough that the upload is still running when it gets paused.
+        var transferTask = CrossFirebaseStorage
+            .Current
+            .GetReferenceFromPath(path)
+            .PutBytes(new byte[8 * 1024 * 1024]);
+        var removedObserverCall = new CallbackProbe<IStorageTaskSnapshot>();
+        Action<IStorageTaskSnapshot> removedObserver = snapshot => removedObserverCall.TrySetResult(snapshot);
         foreach(var status in statuses) {
             transferTask.AddObserver(status, removedObserver);
         }
         transferTask.RemoveObserver(removedObserver);
 
-        transferTask.Resume();
-        await transferTask.AwaitAsync().WaitForTestAsync(
-            IntegrationTestTimeouts.LongCallback,
-            "resumed storage upload with removed observer");
-
-        // Added after the upload finished, so its callback is queued behind those of observers that were still attached.
         var control = new CallbackProbe<IStorageTaskSnapshot>();
         Action<IStorageTaskSnapshot> controlObserver = snapshot => control.TrySetResult(snapshot);
-        transferTask.AddObserver(StorageTaskStatus.Success, controlObserver);
+        // Android fails an upload that is paused before it starts running, so wait until it has sent something.
+        Action<IStorageTaskSnapshot> progressObserver = snapshot => {
+            if(snapshot.TransferredUnitCount > 0) {
+                transferTask.Pause();
+            }
+        };
+        transferTask.AddObserver(StorageTaskStatus.Pause, controlObserver);
+        transferTask.AddObserver(StorageTaskStatus.Progress, progressObserver);
 
         try {
             await control.WaitAsync(
-                IntegrationTestTimeouts.Callback,
-                "storage upload success snapshot of the control observer");
+                IntegrationTestTimeouts.LongCallback,
+                "storage upload pause snapshot of the control observer");
+            // iOS notifies observers in any order. All callbacks are queued on the main thread, so let the others run too.
+            await MainThread.InvokeOnMainThreadAsync(() => { });
 
-            Assert.False(removedObserverCallback.IsCompleted);
+            Assert.False(removedObserverCall.IsCompleted);
         }
         finally {
+            transferTask.RemoveObserver(progressObserver);
             transferTask.RemoveObserver(controlObserver);
+            transferTask.Cancel();
         }
-    }
-
-    // Large enough that the upload is still running when it's paused right after it started.
-    private static async Task<IStorageTransferTask> StartPausedUploadAsync(string path)
-    {
-        var transferTask = CrossFirebaseStorage
-            .Current
-            .GetReferenceFromPath(path)
-            .PutBytes(new byte[1024 * 1024]);
-        var paused = new CallbackProbe<IStorageTaskSnapshot>();
-        Action<IStorageTaskSnapshot> pauseObserver = snapshot => paused.TrySetResult(snapshot);
-        transferTask.AddObserver(StorageTaskStatus.Pause, pauseObserver);
-
-        try {
-            transferTask.Pause();
-            await paused.WaitAsync(IntegrationTestTimeouts.Callback, "storage upload pause");
-        }
-        finally {
-            transferTask.RemoveObserver(pauseObserver);
-        }
-        return transferTask;
     }
 }

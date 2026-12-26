@@ -155,6 +155,7 @@ public sealed partial class StorageFixture
         }
         finally {
             transferTask.RemoveObserver(observer);
+            File.Delete(destinationFilePath);
         }
     }
 

@@ -17,7 +17,8 @@ public static class ListExtensions
     {
         var list = (IList) Activator.CreateInstance(typeof(List<>).MakeGenericType(targetType))!;
         for(nuint i = 0; i < @this.Count; i++) {
-            list!.Add(@this.GetItem<NSObject>(i)!.ToObject(targetType));
+            // GetItem returns null for an NSNull element, which is how a JSON null arrives
+            list!.Add(@this.GetItem<NSObject>(i)?.ToObject(targetType));
         }
         return list!;
     }

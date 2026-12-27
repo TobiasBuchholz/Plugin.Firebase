@@ -450,7 +450,7 @@ public class PhoneNumberVerificationTrackerTests
 
         Assert.Equal(new[] { false, true, false, false }, _nativeCalls);
         Assert.Equal("token-a2", _sut.GetResendToken(PhoneNumberA));
-        Assert.False(task.IsCompleted);
+        Assert.True(task.IsCompletedSuccessfully);
     }
 
     [Fact]
@@ -552,75 +552,137 @@ public class PhoneNumberVerificationTrackerTests
         Assert.Equal("vid-a2:654321", GetCredential("654321"));
     }
 
-    [Fact]
-    public void ordinary_repeat_after_code_sent_waits_for_timeout_of_first_request()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ordinary_repeat_after_code_sent_completes_at_once_and_keeps_code(bool hostStopped)
     {
         var (_, first) = Verify(PhoneNumberA);
         first.OnCodeSent("vid-a1", "token-a1");
+        if(hostStopped) {
+            // native dropped the callbacks and may never report again
+            first.OnHostStopped(_host);
+        }
 
         var (task, _) = Verify(PhoneNumberA);
 
         Assert.Equal(new[] { false, false }, _nativeCalls);
-        Assert.False(task.IsCompleted);
-        Assert.Equal("vid-a1:123456", GetCredential("123456"));
-        first.OnCodeAutoRetrievalTimeOut("vid-a1");
         Assert.True(task.IsCompletedSuccessfully);
         Assert.Equal("vid-a1:123456", GetCredential("123456"));
     }
 
-    [Fact]
-    public void ordinary_repeat_attached_after_host_stopped_completes_on_its_own_timeout_callback()
+    [Theory]
+    [InlineData("completed")]
+    [InlineData("failed")]
+    [InlineData("timed out")]
+    public void ordinary_repeat_after_native_session_ended_waits_for_new_verification(string end)
     {
-        // the stop dropped the first request's callbacks, so native reports to the repeat call's
         var (_, first) = Verify(PhoneNumberA);
         first.OnCodeSent("vid-a1", "token-a1");
-        first.OnHostStopped(_host);
+        EndNativeSession(first, end);
+        var failure = new InvalidOperationException("quota exceeded");
+
         var (task, repeat) = Verify(PhoneNumberA);
 
-        repeat.OnCodeAutoRetrievalTimeOut("vid-a1");
-
-        Assert.True(task.IsCompletedSuccessfully);
+        Assert.False(task.IsCompleted);
         Assert.Equal("vid-a1:123456", GetCredential("123456"));
-    }
-
-    [Fact]
-    public void auto_retrieval_on_first_request_completes_waiting_repeat_and_keeps_code()
-    {
-        var (_, first) = Verify(PhoneNumberA);
-        first.OnCodeSent("vid-a1", "token-a1");
-        var (task, _) = Verify(PhoneNumberA);
-
-        first.OnVerificationCompleted("auto-retrieved");
-
-        Assert.True(task.IsCompletedSuccessfully);
-        Assert.Equal("vid-a1:123456", GetCredential("123456"));
-    }
-
-    [Fact]
-    public void failure_of_first_request_after_code_sent_ends_waiting_repeat()
-    {
-        var failure = new InvalidOperationException("late failure");
-        var (_, first) = Verify(PhoneNumberA);
-        first.OnCodeSent("vid-a1", "token-a1");
-        var (task, _) = Verify(PhoneNumberA);
-
-        first.OnVerificationFailed(failure);
-
+        repeat.OnVerificationFailed(failure);
         Assert.Same(failure, AssertFaultedWith<InvalidOperationException>(task));
     }
 
+    [Theory]
+    [InlineData("completed")]
+    [InlineData("failed")]
+    [InlineData("timed out")]
+    public void end_reported_to_attached_repeat_makes_next_call_wait(string end)
+    {
+        // the stop dropped the first request's callbacks, so native reports the end to the repeat call's
+        var (_, first) = Verify(PhoneNumberA);
+        first.OnCodeSent("vid-a1", "token-a1");
+        first.OnHostStopped(_host);
+        var (attached, repeat) = Verify(PhoneNumberA);
+
+        EndNativeSession(repeat, end);
+
+        Assert.True(attached.IsCompletedSuccessfully);
+        Assert.Equal("vid-a1:123456", GetCredential("123456"));
+        var (task, next) = Verify(PhoneNumberA);
+        Assert.False(task.IsCompleted);
+        next.OnCodeSent("vid-a2", "token-a2");
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal("vid-a2:654321", GetCredential("654321"));
+    }
+
     [Fact]
-    public void repeat_after_canceled_repeat_completes_on_timeout_of_first_request()
+    public void failed_resend_ends_native_session_for_ordinary_repeat()
     {
         var (_, first) = Verify(PhoneNumberA);
         first.OnCodeSent("vid-a1", "token-a1");
-        var (canceled, _) = Verify(PhoneNumberA);
-        Verify(PhoneNumberB);
+        var (_, resend) = Resend(PhoneNumberA);
+        resend.OnVerificationFailed(new InvalidOperationException("quota exceeded"));
+
         var (task, _) = Verify(PhoneNumberA);
 
-        first.OnCodeAutoRetrievalTimeOut("vid-a1");
+        Assert.False(task.IsCompleted);
+    }
 
-        Assert.True(canceled.IsCanceled);
+    [Fact]
+    public void ordinary_repeat_waits_once_reuse_window_after_code_sent_has_passed()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        // a reCAPTCHA challenge: native registers its session after it
+        _time.Advance(TimeSpan.FromMinutes(1));
+        first.OnCodeSent("vid-a1", "token-a1");
+
+        _time.Advance(Tracker.NativeSessionReuseWindow - TimeSpan.FromTicks(1));
+        var (withinWindow, _) = Verify(PhoneNumberA);
+        // that call was attached, which restarted the window
+        _time.Advance(Tracker.NativeSessionReuseWindow - TimeSpan.FromTicks(1));
+        var (withinRestartedWindow, _) = Verify(PhoneNumberA);
+        _time.Advance(Tracker.NativeSessionReuseWindow);
+        var (afterWindow, _) = Verify(PhoneNumberA);
+
+        Assert.True(withinWindow.IsCompletedSuccessfully);
+        Assert.True(withinRestartedWindow.IsCompletedSuccessfully);
+        Assert.False(afterWindow.IsCompleted);
+        Assert.Equal(4, _nativeCalls.Count);
+    }
+
+    [Fact]
+    public void completed_repeat_uses_new_code_if_native_sends_one_after_all()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        first.OnCodeSent("vid-a1", "token-a1");
+        var (_, repeat) = Verify(PhoneNumberA);
+
+        repeat.OnCodeSent("vid-a2", "token-a2");
+
+        Assert.Equal("vid-a2:654321", GetCredential("654321"));
+    }
+
+    [Fact]
+    public void completed_repeat_does_not_time_out_or_keep_host()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        first.OnCodeSent("vid-a1", "token-a1");
+        var (task, repeat) = Verify(PhoneNumberA);
+
+        _time.Advance(VerificationTimeout * 2);
+
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Null(repeat.Host);
+    }
+
+    [Fact]
+    public void return_to_number_with_native_session_completes_at_once_and_cancels_other_number()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        first.OnCodeSent("vid-a1", "token-a1");
+        var (other, _) = Verify(PhoneNumberB);
+
+        var (task, _) = Verify(PhoneNumberA);
+
+        Assert.True(other.IsCanceled);
         Assert.True(task.IsCompletedSuccessfully);
         Assert.Equal("vid-a1:123456", GetCredential("123456"));
     }
@@ -667,6 +729,7 @@ public class PhoneNumberVerificationTrackerTests
     {
         var (_, first) = Verify(PhoneNumberA);
         first.OnCodeSent("vid-a1", "token-a1");
+        first.OnCodeAutoRetrievalTimeOut("vid-a1");
         var (repeatTask, repeat) = Verify(PhoneNumberA);
 
         var (resendTask, resend) = Resend(PhoneNumberA);
@@ -676,13 +739,13 @@ public class PhoneNumberVerificationTrackerTests
         resend.OnCodeSent("vid-a2", "token-a2");
         Assert.True(repeatTask.IsCompletedSuccessfully);
         Assert.True(resendTask.IsCompletedSuccessfully);
-        // the repeat call was attached to the first session, whose timeout is still to come
+        // a late timeout of the first session must not replace the new code
         repeat.OnCodeAutoRetrievalTimeOut("vid-a1");
         Assert.Equal("vid-a2:654321", GetCredential("654321"));
     }
 
     [Fact]
-    public void timeout_of_first_session_does_not_replace_code_of_resend_that_completed_repeat()
+    public void timeout_of_first_session_reported_to_repeat_does_not_replace_code_of_resend()
     {
         // the first session's callbacks were dropped, and the repeat call is attached to it when the resend's code comes
         var (_, first) = Verify(PhoneNumberA);
@@ -692,19 +755,20 @@ public class PhoneNumberVerificationTrackerTests
         Verify(PhoneNumberB);
         var (task, repeat) = Verify(PhoneNumberA);
 
-        resend.OnCodeSent("vid-a2", "token-a2");
         Assert.True(task.IsCompletedSuccessfully);
+        resend.OnCodeSent("vid-a2", "token-a2");
         repeat.OnCodeAutoRetrievalTimeOut("vid-a1");
 
         Assert.Equal("vid-a2:654321", GetCredential("654321"));
     }
 
     [Fact]
-    public void failed_resend_leaves_ordinary_repeat_pending_until_first_request_times_out()
+    public void failed_resend_leaves_ordinary_repeat_pending_until_its_own_code_is_sent()
     {
         var (_, first) = Verify(PhoneNumberA);
         first.OnCodeSent("vid-a1", "token-a1");
-        var (repeatTask, _) = Verify(PhoneNumberA);
+        first.OnCodeAutoRetrievalTimeOut("vid-a1");
+        var (repeatTask, repeat) = Verify(PhoneNumberA);
         var (resendTask, resend) = Resend(PhoneNumberA);
 
         resend.OnVerificationFailed(new InvalidOperationException("quota exceeded"));
@@ -713,9 +777,9 @@ public class PhoneNumberVerificationTrackerTests
         Assert.False(repeatTask.IsCompleted);
         var again = _sut.Start(PhoneNumberA, _host, (_, _) => throw new InvalidOperationException("not expected"));
         Assert.Same(repeatTask, again);
-        first.OnCodeAutoRetrievalTimeOut("vid-a1");
+        repeat.OnCodeSent("vid-a2", "token-a2");
         Assert.True(repeatTask.IsCompletedSuccessfully);
-        Assert.Equal("vid-a1:123456", GetCredential("123456"));
+        Assert.Equal("vid-a2:123456", GetCredential("123456"));
     }
 
     [Fact]
@@ -741,6 +805,7 @@ public class PhoneNumberVerificationTrackerTests
     {
         var (_, first) = Verify(PhoneNumberA);
         first.OnCodeSent("vid-a1", "token-a1");
+        first.OnCodeAutoRetrievalTimeOut("vid-a1");
         var (repeatTask, _) = Verify(PhoneNumberA);
         var (resendTask, _) = Resend(PhoneNumberA);
 
@@ -784,9 +849,9 @@ public class PhoneNumberVerificationTrackerTests
     [Fact]
     public void stop_of_first_request_host_lets_next_call_from_repeat_host_reach_native()
     {
-        // the repeat call shares the first request's native session, and that host's stop drops all of its callbacks
+        // the repeat call depends on the first request's native verification, and that host's stop drops its callbacks
         var (_, first) = Verify(PhoneNumberA);
-        first.OnCodeSent("vid-a1", "token-a1");
+        Verify(PhoneNumberB);
         Assert.False(first.NativeSessionEnd.IsCompleted);
         var newHost = new object();
         var (second, _) = Verify(PhoneNumberA, newHost);
@@ -794,7 +859,7 @@ public class PhoneNumberVerificationTrackerTests
 
         var (third, retry) = Verify(PhoneNumberA, newHost);
 
-        Assert.Equal(new[] { false, false, false }, _nativeCalls);
+        Assert.Equal(new[] { false, false, false, false }, _nativeCalls);
         Assert.Same(second, third);
         retry.OnCodeAutoRetrievalTimeOut("vid-a1");
         Assert.True(third.IsCompletedSuccessfully);
@@ -931,7 +996,7 @@ public class PhoneNumberVerificationTrackerTests
 
         Assert.Equal(new[] { false, false, false }, _nativeCalls);
         Assert.Equal("token-a", _sut.GetResendToken(PhoneNumberA));
-        Assert.False(task.IsCompleted);
+        Assert.True(task.IsCompletedSuccessfully);
     }
 
     [Fact]
@@ -1133,9 +1198,9 @@ public class PhoneNumberVerificationTrackerTests
         // the posted start ran on the callback thread after the callback, so it is a new request
         Assert.Equal(new[] { true, true }, startedOnCallbackThread);
         Assert.Equal(new[] { false, false }, _nativeCalls);
-        Assert.False(second.IsCompleted);
-        await main.Run(() => request!.OnCodeSent("vid-a2", "token-a2"));
+        Assert.NotSame(first, second);
         await second.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
+        await main.Run(() => request!.OnCodeSent("vid-a2", "token-a2"));
         Assert.Equal("vid-a2:123456", GetCredential("123456"));
     }
 
@@ -1185,10 +1250,8 @@ public class PhoneNumberVerificationTrackerTests
         await main.Run(() => { });
 
         Assert.Equal(new[] { false, false, false }, _nativeCalls);
-        Assert.False(back.IsCompleted);
-        await main.Run(() => requests[2].OnCodeSent("vid-a2", "token-a2"));
         await back.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken);
-        Assert.Equal("vid-a2:123456", GetCredential("123456"));
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
     }
 
     [Fact]
@@ -1442,6 +1505,21 @@ public class PhoneNumberVerificationTrackerTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => task.WaitAsync(OverlapTimeout, TestContext.Current.CancellationToken));
         Assert.Empty(_nativeCalls);
+    }
+
+    private static void EndNativeSession(Request request, string end)
+    {
+        switch(end) {
+            case "completed":
+                request.OnVerificationCompleted("auto-retrieved");
+                break;
+            case "failed":
+                request.OnVerificationFailed(new InvalidOperationException("late failure"));
+                break;
+            default:
+                request.OnCodeAutoRetrievalTimeOut("vid-a1");
+                break;
+        }
     }
 
     private (Task Task, Request Request) Resend(string phoneNumber, object? host = null)

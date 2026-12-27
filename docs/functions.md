@@ -47,6 +47,8 @@ Android and iOS still handle a few inputs differently:
 - On Android, an empty or whitespace-only `dataJson`, or `null` followed by other text, is still sent as `null`. iOS throws.
 - Android reads every number as a double, so integers beyond 2^53 (9007199254740992) can be rounded before they are sent. iOS keeps integers that fit in 64 bits exact, but a Node.js function still receives them as a double. Send exact identifiers as strings.
 
+An explicit `null` property in a callable's object response is now passed to the response type on Android, as on iOS. Use a nullable type such as `int?` for any property the function can return as `null`; a non-nullable value type throws `JsonException`.
+
 ## Release notes
 - Version 4.0.0
   - Fixed typed callable responses for native object, array, scalar, and null payloads

@@ -18,37 +18,26 @@ namespace Plugin.Firebase.IntegrationTests.AppCheck
         }
 
         [IosFact]
-        public void throws_when_configured_after_firebase_initialization_on_ios()
+        public void accepts_every_supported_provider_after_firebase_initialization_on_ios()
         {
-            // The native SDK reads the provider factory only when the default app is configured. The harness never
-            // configures DeviceCheck or AppAttest before CrossFirebase.Initialize(), so both would change the provider.
-            var exception = Assert.Throws<InvalidOperationException>(
-                () => CrossFirebaseAppCheck.Configure(AppCheckOptions.DeviceCheck));
-            Assert.Throws<InvalidOperationException>(() => CrossFirebaseAppCheck.Configure(AppCheckOptions.AppAttest));
-
-            // Names the provider the plugin recorded when it configured the default app.
-            Assert.Contains(
-                $"from the '{FirebaseTestHost.LaunchAppCheckOptions.Provider}' provider",
-                exception.Message);
-        }
-
-        [IosFact]
-        public void accepts_the_provider_in_effect_after_firebase_initialization_on_ios()
-        {
-            var provider = FirebaseTestHost.LaunchAppCheckOptions.Provider;
-
-            // Only a provider the plugin recorded as installed is a no-op; an unrecorded one throws for every provider.
-            CrossFirebaseAppCheck.Configure(new AppCheckOptions(provider));
-
-            // A new instance still sees the provider installed before initialization.
-            CrossFirebaseAppCheck.Dispose();
-            CrossFirebaseAppCheck.Configure(new AppCheckOptions(provider));
+            // As in the native SDK, a late call is accepted; Firebase documents that it doesn't take effect.
+            try {
+                CrossFirebaseAppCheck.Configure(AppCheckOptions.Disabled);
+                CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);
+                CrossFirebaseAppCheck.Configure(AppCheckOptions.DeviceCheck);
+                CrossFirebaseAppCheck.Configure(AppCheckOptions.AppAttest);
+            }
+            finally {
+                // The native SDK creates App Check lazily for an app that started without a factory, so restore the
+                // launch provider for the rest of the run.
+                CrossFirebaseAppCheck.Configure(FirebaseTestHost.LaunchAppCheckOptions);
+            }
         }
 
         [IosFact]
         public void installs_the_launch_provider_on_the_default_app_on_ios()
         {
-            // Checks native state, not the plugin's record: the default app has an App Check instance exactly when the
+            // Checks native state: the default app has an App Check instance exactly when the
             // harness configured a provider other than Disabled before initialization.
             AppCheckAssertions.IosDefaultAppCheckInstanceMatches(FirebaseTestHost.LaunchAppCheckOptions.Provider);
         }

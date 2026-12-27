@@ -1,5 +1,4 @@
 using Firebase.AppCheck;
-using Firebase.Core;
 using Foundation;
 
 namespace Plugin.Firebase.AppCheck;
@@ -9,29 +8,17 @@ namespace Plugin.Firebase.AppCheck;
 /// </summary>
 public sealed class FirebaseAppCheckImplementation : IFirebaseAppCheck
 {
-    // The native provider factory is process-wide and applies to the default Firebase app rather than to one wrapper
-    // instance, so every implementation instance, including one created after CrossFirebaseAppCheck.Dispose(), shares
-    // the record of the provider set for the default app.
-    private static readonly AppCheckStartupProviderInstaller Installer =
-        new(IsDefaultAppConfigured, SetProviderFactory);
-
     /// <summary>
     /// Configures the Firebase AppCheck service with the specified options.
     /// </summary>
     /// <remarks>
-    /// The native SDK reads the provider factory when Firebase configures an app, so call this before
-    /// <c>CrossFirebase.Initialize()</c> or the native <c>App.Configure()</c>. Before the default app exists, the
-    /// factory is set right away. Once the default app is configured, configuring the provider the plugin set for it
-    /// does nothing. Any other provider throws, and so does every provider when the plugin set none, because the native
-    /// default (<c>DeviceCheck</c>) or a factory the app set natively may be in effect.
+    /// Sets the native provider factory right away. The native SDK reads it when Firebase configures an app, so call
+    /// this before <c>CrossFirebase.Initialize()</c> or the native <c>App.Configure()</c>. Firebase documents that a
+    /// factory set after that does not take effect.
     /// </remarks>
     /// <param name="options">The AppCheck configuration options.</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <c>null</c>.</exception>
     /// <exception cref="NotSupportedException"><paramref name="options"/> selects a provider iOS does not support.</exception>
-    /// <exception cref="InvalidOperationException">
-    /// The default Firebase app is already configured, and <paramref name="options"/> selects a provider other than
-    /// the one the plugin set, or the plugin set none.
-    /// </exception>
     public void Configure(AppCheckOptions options)
     {
         if(options == null) {
@@ -43,9 +30,7 @@ public sealed class FirebaseAppCheckImplementation : IFirebaseAppCheck
             throw new NotSupportedException($"AppCheck provider '{options.Provider}' is not supported on iOS.");
         }
 
-        // A factory set while the default app is being configured on another thread may miss it. That window is the
-        // native configure call itself, so configure App Check before initializing Firebase.
-        Installer.Configure(options);
+        SetProviderFactory(options.Provider);
     }
 
     // Disabled clears the factory. FirebaseAppCheck installs a DeviceCheck factory as the native default when it is
@@ -69,9 +54,6 @@ public sealed class FirebaseAppCheckImplementation : IFirebaseAppCheck
             AppCheckProviderType.AppAttest => new AppAttestProviderFactory(),
             _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Configure() validates the provider.")
         };
-
-    // Logs I-COR000003 when no default app exists, which is the normal state before CrossFirebase.Initialize().
-    private static bool IsDefaultAppConfigured() => App.DefaultInstance != null;
 
     /// <summary>
     /// Gets a Firebase AppCheck token, optionally forcing a refresh.

@@ -20,7 +20,7 @@ public sealed partial class FirestoreFixture
         await documentCharmander.SetDataAsync(charmander);
 
         var charmanderSightingCount = await sut.RunTransactionAsync(transaction => {
-            var snapshotCharmander = transaction.GetDocument<Pokemon>(documentCharmander)!;
+            var snapshotCharmander = transaction.GetDocument<Pokemon>(documentCharmander);
             var newSightingCount = snapshotCharmander.Data!.SightingCount + 1;
             transaction.SetData(documentSquirtle, squirtle);
             transaction.UpdateData(documentCharmander, (Pokemon.SightingCountField, newSightingCount));

@@ -89,7 +89,7 @@ public sealed partial class FirestoreFixture
                 .GetAwaiter()
                 .GetResult();
         }
-        return transaction.GetDocument<Pokemon>(document)!.Data!;
+        return transaction.GetDocument<Pokemon>(document).Data!;
     }
 
     private sealed class TransactionAbortedByCallerException(Exception innerException)

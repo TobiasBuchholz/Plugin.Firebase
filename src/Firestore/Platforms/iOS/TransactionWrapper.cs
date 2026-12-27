@@ -27,11 +27,12 @@ public sealed class TransactionWrapper : ITransaction
     }
 
     /// <inheritdoc/>
-    public IDocumentSnapshot<T>? GetDocument<T>(IDocumentReference document)
+    public IDocumentSnapshot<T> GetDocument<T>(IDocumentReference document)
     {
-        var snapshot = _wrapped.GetDocument(document.ToNative(), out var error)?.ToAbstract<T>();
+        var snapshot = _wrapped.GetDocument(document.ToNative(), out var error);
         if(error == null) {
-            return snapshot;
+            // the native SDK returns either a snapshot or an error
+            return snapshot!.ToAbstract<T>();
         } else {
             throw FirestoreExceptionFactory.Create(error);
         }

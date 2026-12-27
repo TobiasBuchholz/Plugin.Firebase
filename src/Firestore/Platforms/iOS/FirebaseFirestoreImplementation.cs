@@ -44,7 +44,7 @@ public sealed class FirebaseFirestoreImplementation : DisposableBase, IFirebaseF
     }
 
     /// <inheritdoc/>
-    public async Task<TResult?> RunTransactionAsync<TResult>(Func<ITransaction, TResult> updateFunc)
+    public async Task<TResult> RunTransactionAsync<TResult>(Func<ITransaction, TResult> updateFunc)
     {
         TransactionResultGuard.ThrowIfAsyncResultType(typeof(TResult));
         Exception? exception = null;
@@ -106,7 +106,8 @@ public sealed class FirebaseFirestoreImplementation : DisposableBase, IFirebaseF
             }
             throw;
         }
-        return result;
+        // set by the attempt that committed, so only null when updateFunc returned null
+        return result!;
     }
 
     private static NSError CreateUpdateError(string message)

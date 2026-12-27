@@ -67,7 +67,7 @@ public static class DictionaryExtensions
         return @this.ToDictionary();
     }
 
-    public static IDictionary ToDictionary(this IDictionary @this, Type keyType, Type valueType)
+    internal static IDictionary ToDictionary(this IDictionary @this, Type keyType, Type valueType)
     {
         var dict = (IDictionary)
             Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(keyType, valueType))!;
@@ -77,7 +77,7 @@ public static class DictionaryExtensions
         return dict!;
     }
 
-    public static IDictionary<string, object> ToDictionary(this IDictionary @this)
+    internal static IDictionary<string, object> ToDictionary(this IDictionary @this)
     {
         var dict = new Dictionary<string, object>();
         foreach(DictionaryEntry pair in @this) {
@@ -91,7 +91,7 @@ public static class DictionaryExtensions
         return dict;
     }
 
-    public static IDictionary ToDictionary(this IMap @this, Type keyType, Type valueType)
+    internal static IDictionary ToDictionary(this IMap @this, Type keyType, Type valueType)
     {
         var dict = (IDictionary)
             Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(keyType, valueType))!;
@@ -105,7 +105,7 @@ public static class DictionaryExtensions
         return dict!;
     }
 
-    public static IDictionary<string, object> ToDictionary(this IMap @this)
+    internal static IDictionary<string, object> ToDictionary(this IMap @this)
     {
         var dict = new Dictionary<string, object>();
         foreach(var key in @this.KeySet()!) {
@@ -120,7 +120,7 @@ public static class DictionaryExtensions
         return dict;
     }
 
-    public static IDictionary ToDictionary(this ArrayMap @this, Type keyType, Type valueType)
+    internal static IDictionary ToDictionary(this ArrayMap @this, Type keyType, Type valueType)
     {
         var dict = (IDictionary)
             Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(keyType, valueType))!;
@@ -134,7 +134,7 @@ public static class DictionaryExtensions
         return dict!;
     }
 
-    public static IDictionary<string, object> ToDictionary(this ArrayMap @this)
+    internal static IDictionary<string, object> ToDictionary(this ArrayMap @this)
     {
         var dict = new Dictionary<string, object>();
         foreach(var key in @this.KeySet()!) {
@@ -155,10 +155,9 @@ public static class DictionaryExtensions
             return null;
         }
 
-        if(targetType == typeof(string)) {
-            return value is Java.Lang.ICharSequence charSequence
-                ? charSequence.ToString()
-                : value.ToString();
+        // keys are always Java strings; any other value read as string goes through the converter and throws
+        if(targetType == typeof(string) && value is Java.Lang.ICharSequence charSequence) {
+            return charSequence.ToString();
         }
 
         if(value is Java.Lang.Object javaValue) {

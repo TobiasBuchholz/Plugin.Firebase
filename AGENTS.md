@@ -6,7 +6,7 @@ Do **not** include private app details, proprietary business context, or secrets
 **See [CONTRIBUTING.md](CONTRIBUTING.md) for the complete contribution guide**, including design philosophy, API principles, versioning, and PR expectations.
 
 ## Repository map
-- `src/`: Package implementations (multi-targeted `net10.0`, `net10.0-android`, `net10.0-ios`)
+- `src/`: Package implementations (multi-targeted `net10.0`, `net10.0-android`, `net10.0-ios` and the matching `net11.0` frameworks)
 - `docs/`: Feature docs and setup guides
 - `sample/`: MAUI sample app
 - `tests/`: Integration test harness (runs on device)
@@ -40,6 +40,6 @@ Do **not** include private app details, proprietary business context, or secrets
 - Run `scripts/check-integration-coverage.rb` after adding, renaming, moving, or splitting fixtures.
 
 ## Packaging & CI
-- Packaging guidelines: `docs/packaging-github-packages.md`
+- Local packaging: `docs/BUILDING.md`
 - CI guidance: `docs/ci-cd.md`
-- Workflows: `.github/workflows/ci.yml`, `.github/workflows/publish-github-packages.yml`
+- Workflows: `.github/workflows/ci.yml`, `.github/workflows/integration-emulators.yml`

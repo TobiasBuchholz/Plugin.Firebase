@@ -99,8 +99,10 @@ public sealed class StorageReferenceWrapper : IStorageReference
 
     public IStorageTransferTask DownloadFile(string destinationPath)
     {
-        var uri = AndroidUri.Parse(destinationPath)
-            ?? throw new InvalidOperationException("Could not parse the destination path as a URI.");
+        // Parsing a plain path as a URI would cut it at '#' or '?', decode '%' escapes, and lose it when it has a ':'.
+        var isFileUri = destinationPath.StartsWith("file:/", StringComparison.OrdinalIgnoreCase);
+        var uri = (isFileUri ? AndroidUri.Parse(destinationPath) : AndroidUri.FromFile(new File(destinationPath)))
+            ?? throw new InvalidOperationException("Could not create a file URI for the storage download.");
 
         return _wrapped.GetFile(uri).ToAbstract();
     }

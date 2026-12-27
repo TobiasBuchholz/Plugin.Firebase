@@ -92,7 +92,7 @@ public sealed class PhoneNumberAuth
                 stopListener.Unregister();
                 throw;
             }
-            // Not at the end of the task: later calls for the number can depend on this session after its code was sent.
+            // Not at the end of the task: once it timed out, a later call for this number can still depend on this session.
             // If native never reports the end to these callbacks, the listener goes when the activity stops.
             request.NativeSessionEnd.ContinueWith(
                 static (_, listener) => ((ActivityStopListener) listener!).Unregister(),

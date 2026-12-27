@@ -1,13 +1,12 @@
 import * as admin from "firebase-admin";
 import { classToPlain } from "class-transformer";
-import { QueryDocumentSnapshot } from "firebase-functions/lib/providers/firestore";
+import * as functions from "firebase-functions";
 import { PushNotification } from "../../models/push-notifications/push-notification";
 import { PushNotificationType } from "../../models/push-notifications/push-notification-type";
-import { HttpsError } from "firebase-functions/lib/providers/https";
 
 export class OnPushNotificationCreateFunction {
 
-  public async execute(snapshot: QueryDocumentSnapshot): Promise<any> {
+  public async execute(snapshot: functions.firestore.QueryDocumentSnapshot): Promise<any> {
     const notification = PushNotification.FromData(snapshot.data());
     const sendDate = new Date(Date.now());
     const result = await this.sendNotification(notification);
@@ -24,14 +23,14 @@ export class OnPushNotificationCreateFunction {
       case PushNotificationType.TOPIC:
         return this.sendNotificationViaTopic(notification);
       default:
-        throw new HttpsError('invalid-argument', `notification type is not supported: ${notification.type}`);
+        throw new functions.https.HttpsError('invalid-argument', `notification type is not supported: ${notification.type}`);
     }
   }
   
   private sendNotificationViaTokens(notification: PushNotification): Promise<any> {
     const message = this.createMessage(notification);
     message.tokens = notification.fcmTokens;
-    return admin.messaging().sendMulticast(message);
+    return admin.messaging().sendEachForMulticast(message);
   }
   
   private createMessage(notification: PushNotification): any {

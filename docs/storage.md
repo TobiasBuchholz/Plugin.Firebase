@@ -79,7 +79,21 @@ On iOS, `PutFile` now uploads through the native file upload API instead of read
 
 On Android, a null or empty `filePath` passed to `PutFile` now throws `ArgumentException`, matching iOS. Previously it was passed to the native SDK unchecked.
 
+On Android, `UpdateMetadataAsync` now leaves standard metadata fields that are null (`CacheControl`, `ContentDisposition`, `ContentEncoding`, `ContentLanguage`, `ContentType`) unchanged, matching iOS. Previously a null field cleared the stored value, so updating only the custom metadata deleted the others. Code that passes null to clear a field, for example `cacheControl: null`, no longer clears it: the update succeeds and the stored value stays in place. The plugin has no way to delete a standard field on either platform.
+
 On Android, `GetStreamAsync(maxSize)` now returns a readable stream and enforces `maxSize`. The object is downloaded into memory, as on iOS, and the task fails when it is larger than `maxSize`. Previously the returned stream was already closed and `maxSize` was ignored. The public Android-only `StreamProcessor` class that caused this is removed; it has no replacement.
+
+On Android, `DownloadFile(destinationPath)` now treats `destinationPath` as a file system path, as `PutFile` and iOS do, and writes to exactly that path. Previously it was parsed as a URI, so `%20` was decoded, the name was cut at `#` or `?`, and names with a `:` or a bare `%` could fail. If you percent-encoded the path to work around this, pass the raw path instead; an encoded path now creates a file with that literal name:
+
+```c#
+// Before: saved as "report 1.pdf" on Android. Now saved as "report%201.pdf".
+reference.DownloadFile(Path.Combine(directory, "report%201.pdf"));
+
+// After: saved as "report 1.pdf" on both platforms.
+reference.DownloadFile(Path.Combine(directory, "report 1.pdf"));
+```
+
+Android still parses strings that start with `file:/` as URIs and decodes their percent escapes. iOS doesn't, so pass a plain path in shared code.
 
 Failures that the native Storage SDKs report now surface as `CrossPlatformFirebaseStorageException` on both platforms (see [Error handling](#error-handling)). These are breaking changes; update `catch` blocks and failure observers before upgrading:
 

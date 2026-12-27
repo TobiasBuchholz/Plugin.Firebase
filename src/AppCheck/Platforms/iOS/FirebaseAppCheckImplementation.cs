@@ -33,7 +33,7 @@ public sealed class FirebaseAppCheckImplementation : IFirebaseAppCheck
     /// <c>CrossFirebase.Initialize()</c> or the native <c>App.Configure()</c>. Before the default app exists, the
     /// factory is set right away. Once the default app is configured, configuring the provider the plugin set for it
     /// does nothing. Any other provider throws, and so does every provider when the plugin set none, because the native
-    /// default (<c>DeviceCheck</c>) or a factory the app set natively may be in effect.
+    /// default provider or a factory the app set natively may be in effect.
     /// </remarks>
     /// <param name="options">The AppCheck configuration options.</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <c>null</c>.</exception>
@@ -58,23 +58,24 @@ public sealed class FirebaseAppCheckImplementation : IFirebaseAppCheck
         Installer.Configure(options);
     }
 
-    // Disabled clears the factory. FirebaseAppCheck installs a DeviceCheck factory as the native default when it is
-    // linked, and DeviceCheck produces placeholder tokens where it fails (simulators), which Auth and Functions then
-    // attach to requests and the backend rejects ("The supplied auth credential is malformed or has expired"). With no
-    // factory, FIRAppCheck.initWithApp: returns nil, so no App Check tokens are attached.
+    // Disabled clears the native default factory so Firebase does not attach App Check tokens.
     private static void SetProviderFactory(AppCheckProviderType provider)
     {
-        IAppCheckProviderFactory? factory = provider switch {
-            AppCheckProviderType.Disabled => null,
-            AppCheckProviderType.Debug => new AppCheckDebugProviderFactory(),
-            AppCheckProviderType.DeviceCheck => new DeviceCheckProviderFactory(),
-            AppCheckProviderType.AppAttest => new AppAttestProviderFactoryAdapter(),
-            _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Configure() validates the provider.")
-        };
+        var factory = CreateProviderFactory(provider);
 
         Console.WriteLine($"Plugin.Firebase AppCheck: installing provider '{provider}' (iOS).");
         global::Firebase.AppCheck.AppCheck.SetAppCheckProviderFactory(factory);
     }
+
+    // Internal so an integration test can check a factory without configuring another Firebase app.
+    internal static IAppCheckProviderFactory? CreateProviderFactory(AppCheckProviderType provider) =>
+        provider switch {
+            AppCheckProviderType.Disabled => null,
+            AppCheckProviderType.Debug => new AppCheckDebugProviderFactory(),
+            AppCheckProviderType.DeviceCheck => new DeviceCheckProviderFactory(),
+            AppCheckProviderType.AppAttest => new AppAttestProviderFactory(),
+            _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Configure() validates the provider.")
+        };
 
     // Uses +[FIRApp isDefaultAppConfigured], the FirebaseCore-internal check that Firebase's own SDKs use. The public
     // +[FIRApp defaultApp] logs I-COR000003 when no default app exists, which is the normal state when Configure()
@@ -132,17 +133,5 @@ public sealed class FirebaseAppCheckImplementation : IFirebaseAppCheck
     {
         // The native factory set by Configure() stays in place, so the next app configuration still reads it, as on
         // Android. Before Firebase is initialized, configuring AppCheckOptions.Disabled clears it.
-    }
-
-    private sealed class AppAttestProviderFactoryAdapter : NSObject, IAppCheckProviderFactory
-    {
-        public NSObject? CreateProviderWithApp(App app)
-        {
-            if(!OperatingSystem.IsIOSVersionAtLeast(14)) {
-                return null;
-            }
-
-            return new AppAttestProvider(app);
-        }
     }
 }

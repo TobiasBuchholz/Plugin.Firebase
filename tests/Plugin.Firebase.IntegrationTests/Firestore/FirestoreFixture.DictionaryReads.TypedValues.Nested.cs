@@ -60,4 +60,51 @@ public sealed partial class FirestoreFixture
         Assert.Equal(1L, longMaps["outer"]["one"]);
         Assert.Equal(2L, longMaps["outer"]["two"]);
     }
+
+    [Fact]
+    public async Task reads_maps_into_struct_model_properties()
+    {
+        var sut = CrossFirebaseFirestore.Current;
+        var document = GetTestingDocument(sut, "typed-nested-struct-models");
+        await document.SetDataAsync(new Dictionary<object, object?> {
+            { "home", new Dictionary<object, object?> { { NestedAddress.CityField, "Lisbon" } } },
+            { "work", new Dictionary<object, object?> { { NestedAddress.CityField, "Porto" } } }
+        });
+
+        var data = (await document.GetDocumentSnapshotAsync<StructModelsDocument>()).Data!;
+
+        // a nullable struct property is filled like the struct itself, instead of being left null
+        Assert.Equal("Lisbon", data.Home?.City);
+        Assert.Equal("Porto", data.Work.City);
+    }
+
+    [Fact]
+    public async Task reads_a_map_into_a_struct_property_with_firestore_properties()
+    {
+        var sut = CrossFirebaseFirestore.Current;
+        var document = GetTestingDocument(sut, "typed-nested-attributed-struct");
+        await document.SetDataAsync(new Dictionary<object, object?> {
+            { AttributedStructDocument.CounterField, new Dictionary<object, object?> { { AttributedCounter.CountField, 7L } } }
+        });
+
+        var data = (await document.GetDocumentSnapshotAsync<AttributedStructDocument>()).Data!;
+
+        // a struct without IFirestoreObject has always been filled from a map, so the target check lets it through
+        Assert.Equal(7L, data.Counter.Count);
+    }
+
+    [Fact]
+    public async Task reads_a_map_into_a_model_property_that_can_be_enumerated()
+    {
+        var sut = CrossFirebaseFirestore.Current;
+        var document = GetTestingDocument(sut, "typed-nested-enumerable-model");
+        await document.SetDataAsync(new Dictionary<object, object?> {
+            { "team", new Dictionary<object, object?> { { "name", "blue" } } }
+        });
+
+        var data = (await document.GetDocumentSnapshotAsync<EnumerableModelDocument>()).Data!;
+
+        // a model that implements IEnumerable is read from its map, not treated as a collection
+        Assert.Equal("blue", data.Team?.Name);
+    }
 }

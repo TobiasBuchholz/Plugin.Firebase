@@ -45,5 +45,22 @@ namespace Plugin.Firebase.IntegrationTests.AppCheck
             throw new PlatformNotSupportedException("The native iOS App Check instance is only inspectable on iOS.");
 #endif
         }
+
+        // Sends the selector through the Objective-C runtime, as FIRAppCheck.initWithApp: does while an app is being
+        // configured. A C# call wouldn't show whether the native SDK can call the factory.
+        public static void IosAppAttestFactoryCreatesNativeProvider()
+        {
+#if IOS
+            var factory = Assert.IsAssignableFrom<Foundation.NSObject>(
+                FirebaseAppCheckImplementation.CreateProviderFactory(AppCheckProviderType.AppAttest));
+            var selector = new ObjCRuntime.Selector("createProviderWithApp:");
+
+            Assert.True(factory.RespondsToSelector(selector), "The App Attest factory doesn't implement createProviderWithApp:.");
+            Assert.IsType<global::Firebase.AppCheck.AppAttestProvider>(
+                factory.PerformSelector(selector, global::Firebase.Core.App.DefaultInstance));
+#else
+            throw new PlatformNotSupportedException("The native App Attest provider factory only exists on iOS.");
+#endif
+        }
     }
 }

@@ -102,10 +102,12 @@ public sealed class PhoneNumberAuthAndroidFixture
         await sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
             IntegrationTestTimeouts.PhoneVerification,
             "first phone number verification");
-        var repeat = sut.VerifyPhoneNumberAsync(phoneNumber);
+        // far less than the 60 seconds native waits for the SMS
+        await sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
+            IntegrationTestTimeouts.Callback,
+            "repeat call while native still has its session");
         await Task.Delay(IntegrationTestTimeouts.ShortCallback);
 
-        // the repeat call may already have completed: without Google Play services, native ends its wait for the SMS at once
         Assert.Single(await GetAuthEmulatorCodesAsync(phoneNumber));
 
         var token = sut.GetForceResendingToken(phoneNumber);
@@ -113,7 +115,6 @@ public sealed class PhoneNumberAuthAndroidFixture
         await sut.VerifyPhoneNumberAsync(phoneNumber, token).WaitForTestAsync(
             IntegrationTestTimeouts.PhoneVerification,
             "phone number verification with the resend token");
-        await repeat.WaitForTestAsync(IntegrationTestTimeouts.Callback, "repeat call, at the latest completed by the resend");
 
         var codes = await GetAuthEmulatorCodesAsync(phoneNumber);
         Assert.Equal(2, codes.Count);

@@ -1,8 +1,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if true;
+    // Reads from any collection named listener_denied are rejected, so tests can observe
+    // PERMISSION_DENIED in snapshot listeners. Everything else stays open.
+    match /{path=**}/{collection}/{document} {
+      allow read: if collection != 'listener_denied';
+      allow write: if true;
     }
   }
 }

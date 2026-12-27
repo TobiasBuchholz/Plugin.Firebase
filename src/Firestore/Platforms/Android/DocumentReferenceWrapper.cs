@@ -48,7 +48,11 @@ public sealed class DocumentReferenceWrapper : IDocumentReference
 
     public async Task UpdateDataAsync(Dictionary<object, object?> data)
     {
-        await FirestoreExceptionFactory.Wrap(() => Wrapped.Update(data.ToJavaObjectDictionary()).AsAsync());
+        if(data.ToFieldPathUpdate() is var (fieldPath, value, moreFieldsAndValues)) {
+            await FirestoreExceptionFactory.Wrap(() => Wrapped.Update(fieldPath, value, moreFieldsAndValues).AsAsync());
+        } else {
+            await FirestoreExceptionFactory.Wrap(() => Wrapped.Update(data.ToJavaObjectDictionary()).AsAsync());
+        }
     }
 
     public async Task UpdateDataAsync(params (string, object?)[] data)

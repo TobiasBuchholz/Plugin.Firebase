@@ -17,10 +17,10 @@ public partial interface IFirebaseAuth : IDisposable
     /// </para>
     /// <para>
     /// iOS starts a new request on every call. Android: a repeat call for a phone number that already received a code
-    /// doesn't force a new SMS. While Firebase still has its session for the number, the call completes when that
-    /// session's SMS auto-retrieval times out: after 60 seconds, or right away on a device without Google Play services.
-    /// If the activity stopped after the code was sent, Firebase may report nothing to a repeat call while it still has
-    /// the session. To request a new SMS, use the Android overload that takes the native resend token.
+    /// doesn't force a new SMS. While Firebase still has its session for the number, it sends nothing, the call completes
+    /// right away, and the code that was sent stays usable. Once the session has ended, usually 60 seconds after the
+    /// code was sent, Firebase starts a new verification and the call waits for its result. To request a new SMS
+    /// earlier, use the Android overload that takes the native resend token.
     /// </para>
     /// <para>
     /// Android: sign-in and link use the last code sent to the number of the latest call. If no code was sent to that
@@ -47,8 +47,8 @@ public partial interface IFirebaseAuth : IDisposable
     /// that only happens for test numbers set up with the native
     /// <c>FirebaseAuthSettings.setAutoRetrievedSmsCodeForPhoneNumber</c> setting; in production a code is always sent.
     /// Sign-in and link then use that credential and ignore their verification code until a code is sent or the next
-    /// call to this method. A repeat call can also complete this way if the activity stopped after the code was sent and
-    /// Android then retrieves that SMS automatically.
+    /// call to this method. A call repeated while the previous one is pending can also complete this way if the activity
+    /// stopped in between and Android then retrieves the SMS automatically.
     /// </para>
     /// <para>
     /// Android delivers the verification callbacks on the main thread, and the plugin starts the native verification
@@ -83,8 +83,8 @@ public partial interface IFirebaseAuth : IDisposable
     /// or the last code sent to any number if none was sent to that one.
     /// If the latest call completed before a code was sent, this uses that call's credential and ignores
     /// <paramref name="verificationCode"/> until a code is sent or the next call. That happens for natively configured
-    /// test numbers, or if the activity stopped after the code was sent and Android retrieves that SMS during a repeat
-    /// call.
+    /// test numbers, or if the activity stopped during a pending call and Android retrieves the SMS after the call was
+    /// repeated.
     /// </remarks>
     /// <param name="verificationCode">The code that was send to the given phone number after calling <c>VerifyPhoneNumberAsync(phoneNumber)</c>.</param>
     /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
@@ -121,8 +121,8 @@ public partial interface IFirebaseAuth : IDisposable
     /// or the last code sent to any number if none was sent to that one.
     /// If the latest call completed before a code was sent, this uses that call's credential and ignores
     /// <paramref name="verificationCode"/> until a code is sent or the next call. That happens for natively configured
-    /// test numbers, or if the activity stopped after the code was sent and Android retrieves that SMS during a repeat
-    /// call.
+    /// test numbers, or if the activity stopped during a pending call and Android retrieves the SMS after the call was
+    /// repeated.
     /// </remarks>
     /// <param name="verificationCode">The code that was send to the given phone number after calling <c>VerifyPhoneNumberAsync(phoneNumber)</c>.</param>
     /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>

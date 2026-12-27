@@ -69,7 +69,7 @@ The .NET 10 release enables nullable-reference analysis for Storage and aligns t
 - `IStorageReference.Parent` is null for the root reference.
 - `IStorageListResult.PageToken` is null when there is no next page.
 - `IStorageTaskSnapshot.Metadata` and `Error` are nullable. Successful snapshots have no error; failure snapshots may have no metadata.
-- Optional metadata strings, custom metadata, and `StorageReference` are nullable. The current iOS Firebase SDK no longer exposes a storage reference from metadata, so `StorageReference` is null on iOS.
+- Optional metadata strings, custom metadata, and `StorageReference` are nullable. The current iOS Firebase SDK no longer exposes a storage reference from metadata, so `StorageReference` is null on iOS. In metadata returned by the backend, as in 4.0.0, `CacheControl`, `ContentDisposition`, `ContentEncoding`, `ContentLanguage` and `ContentType` when unset, and `MD5Hash` when unavailable, are null on iOS and an empty string on Android. Check them with `string.IsNullOrEmpty`. When there is no custom metadata, `CustomMetadata` is null on iOS and an empty dictionary on Android.
 - `Generation`, `MetaGeneration`, `CreationTime`, and `UpdatedTime` are nullable value types. Check `HasValue` before using them.
 - Omitted `StorageMetadata` constructor values now remain null instead of becoming `0` or `default(DateTimeOffset)`.
 
@@ -79,7 +79,9 @@ On iOS, `PutFile` now uploads through the native file upload API instead of read
 
 On Android, a null or empty `filePath` passed to `PutFile` now throws `ArgumentException`, matching iOS. Previously it was passed to the native SDK unchecked.
 
-On Android, `UpdateMetadataAsync` now leaves standard metadata fields that are null (`CacheControl`, `ContentDisposition`, `ContentEncoding`, `ContentLanguage`, `ContentType`) unchanged, matching iOS. Previously a null field cleared the stored value, so updating only the custom metadata deleted the others. Code that passes null to clear a field, for example `cacheControl: null`, no longer clears it: the update succeeds and the stored value stays in place. The plugin has no way to delete a standard field on either platform.
+On Android, `UpdateMetadataAsync` now leaves standard metadata fields that are null (`CacheControl`, `ContentDisposition`, `ContentEncoding`, `ContentLanguage`, `ContentType`) unchanged, matching iOS. Previously a null field cleared the stored value, so updating only the custom metadata deleted the others. Code that passes null to clear a field, for example `cacheControl: null`, no longer clears it: the update succeeds and the stored value stays in place. The plugin has no way to delete a standard field on either platform. An empty string counts as a value and is sent; because Android returns an empty string for an unset field, replace it with null before passing fetched metadata back.
+
+When `CustomMetadata` is null, `UpdateMetadataAsync` doesn't send it on Android, but the iOS SDK sends an explicit null, which can clear the stored custom metadata.
 
 On Android, `GetStreamAsync(maxSize)` now returns a readable stream and enforces `maxSize`. The object is downloaded into memory, as on iOS, and the task fails when it is larger than `maxSize`. Previously the returned stream was already closed and `maxSize` was ignored. The public Android-only `StreamProcessor` class that caused this is removed; it has no replacement.
 

@@ -54,7 +54,9 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
 
     private static TResponse DeserializeResponse<TResponse>(NSObject data)
     {
-        if(data == null || data == NSNull.Null) {
+        // compare the type, not NSNull.Null: the native null can come back as another managed NSNull, for example
+        // after new NSNull()
+        if(data is null or NSNull) {
             return default;
         }
 
@@ -81,9 +83,9 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
         }
 
         if(typeof(TResponse) == typeof(string)) {
-            // Earlier releases decoded JSON string literals and JSON null returned by the callable.
+            // Earlier releases decoded JSON string literals returned by the callable.
             // Plain native strings still pass through as-is.
-            return (TResponse) (object) DecodeStringOrNullLiteral(value);
+            return (TResponse) (object) DecodeStringLiteral(value);
         }
 
         var json = IsJson(value)
@@ -92,13 +94,8 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
         return JsonSerializer.Deserialize<TResponse>(json);
     }
 
-    private static string DecodeStringOrNullLiteral(string value)
+    private static string DecodeStringLiteral(string value)
     {
-        // JSON allows only these whitespace characters around a value
-        if(value.AsSpan().Trim(" \t\r\n".AsSpan()).SequenceEqual("null".AsSpan())) {
-            return null;
-        }
-
         if(!value.AsSpan().TrimStart().StartsWith("\"".AsSpan(), StringComparison.Ordinal)) {
             return value;
         }
@@ -123,7 +120,7 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
 
     private static string ConvertDataToJson(NSObject data)
     {
-        if(data == null || data == NSNull.Null) {
+        if(data is null or NSNull) {
             return null;
         }
 

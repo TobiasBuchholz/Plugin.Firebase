@@ -40,4 +40,29 @@ public class FieldValueTests
         Assert.Throws<InvalidOperationException>(() => FieldValue.ServerTimestamp().DoubleIncrementValue);
         Assert.Throws<InvalidOperationException>(() => FieldValue.ArrayUnion(1L).IntegerIncrementValue);
     }
+
+    [Fact]
+    public void array_transforms_reject_a_null_operand_array()
+    {
+        Assert.Throws<ArgumentNullException>("elements", () => FieldValue.ArrayUnion(null!));
+        Assert.Throws<ArgumentNullException>("elements", () => FieldValue.ArrayRemove(null!));
+    }
+
+    [Fact]
+    public void array_transforms_keep_a_null_element()
+    {
+        Assert.Equal([null], FieldValue.ArrayUnion([null]).Elements);
+        Assert.Equal([null], FieldValue.ArrayUnion((object?) null).Elements);
+        Assert.Equal([null], FieldValue.ArrayRemove([null]).Elements);
+        Assert.Equal([null], FieldValue.ArrayRemove((object?) null).Elements);
+    }
+
+    [Fact]
+    public void array_transforms_accept_no_elements()
+    {
+        Assert.Equal([], FieldValue.ArrayUnion().Elements);
+        Assert.Equal([], FieldValue.ArrayUnion(Array.Empty<object?>()).Elements);
+        Assert.Equal([], FieldValue.ArrayRemove().Elements);
+        Assert.Equal([], FieldValue.ArrayRemove(Array.Empty<object?>()).Elements);
+    }
 }

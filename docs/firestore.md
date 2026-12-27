@@ -70,7 +70,9 @@ This class is represented in firestore like this:
 
 ![firestore_poco.png](../art/firestore_poco.png)
 
-A stored array can contain `null` entries. Reading it into a list property keeps them as `null` when the element type is a reference type such as `string` or `object`, or a nullable value type such as `int?`. A list of a non-nullable value type such as `IList<int>` can't hold `null`, so reading an array with a `null` entry into it throws an `ArgumentNullException` when you read `snapshot.Data`. Both platforms behave the same way.
+A stored array can contain `null` entries. Reading it into a list property keeps them as `null` when the element type is a reference type such as `string` or `object`, or a nullable value type such as `int?`. A list of a non-nullable value type such as `IList<int>` can't hold `null`, so reading an array with a `null` entry into it throws an `ArgumentNullException` when you read `snapshot.Data`. The same applies to a `null` value read into a dictionary with a non-nullable value type, such as `Dictionary<string, int>`, dates included. Both platforms behave the same way.
+
+A stored `null` read into a `[FirestoreProperty]` property replaces the property's initial value with `null` if its type is a reference type or a nullable value type. A property of a non-nullable value type, such as `int`, `bool`, an enum, `char` or a struct model, throws an `InvalidCastException` when you read `snapshot.Data`. Only `DateTime` and `DateTimeOffset` get their default value instead, because a server timestamp is `null` in local snapshots until the server confirms the write. A field that is missing from the document leaves the property unchanged.
 
 ### Writing numbers
 
@@ -104,6 +106,12 @@ var name = data["name"] as string;
 
 A snapshot converts its data the first time `Data` is read. For a class model, later reads of the same snapshot return that same instance, so changes you make to it stay visible through the snapshot, but they are not written to Firestore. A failed conversion isn't kept, so the next read of `Data` tries again. Query snapshots likewise return the same document snapshots each time you enumerate `Documents`, `DocumentChanges` or `GetDocumentChanges(...)`. Each of those lists has its own snapshots, so a change made through `Data` in one list isn't visible in another.
 
+On Android, accessing `Documents` wraps the entire result even if you only read the first item. Each cached document holds a JNI global reference while the query snapshot is reachable. The document list and each distinct change list retain their own references. Page large queries with `LimitedTo` and a cursor such as `StartingAfter`, and release earlier snapshots as you go.
+
+### Restarting Firestore
+
+After awaiting `TerminateAsync()`, only `ClearPersistenceAsync()` is supported on the terminated native instance. Other operations can raise `IllegalStateException` on Android or an Objective-C exception on iOS. Call `Restart()` to switch the wrapper to a fresh native instance. Reapply any custom `Settings` and call `UseEmulator` again if applicable before using it. Obtain new document, collection and query references.
+
 ### Updating fields
 
 `UpdateDataAsync` on a document and `UpdateData` on a batch or transaction take a dictionary whose keys are either
@@ -124,6 +132,10 @@ await CrossFirebaseFirestore.Current
 
 `SetDataAsync` and `SetData` don't take `FieldPath` keys. Their dictionary keys are field names and aren't split on
 dots, so nest dictionaries to write a map.
+
+Every other key has to be a string: in `SetDataAsync`, `SetData` and `AddDocumentAsync`, at the top level of an update,
+and in maps inside written values. Any other key throws `ArgumentException` and nothing is written. Inside a
+transaction's update function, `RunTransactionAsync` reports it as described in [Error handling](#error-handling).
 
 ### Error handling
 
@@ -146,9 +158,15 @@ Only native Firebase failures are wrapped. Argument validation by the native SDK
 `Java.Lang.IllegalArgumentException` on Android, or an Objective-C exception on iOS) and managed exceptions, such
 as data conversion errors, propagate unchanged.
 
+In shared code, match both native spellings of `NativeErrorCode`. For example, permission denial is
+`PERMISSION_DENIED` on Android and `PermissionDenied` on iOS.
+
 ```c#
 try {
     await CrossFirebaseFirestore.Current.GetDocument("pokemons/1").UpdateDataAsync(("name", "Bulbasaur"));
+} catch(CrossPlatformFirebaseFirestoreException e)
+    when(e.NativeErrorCode is "PERMISSION_DENIED" or "PermissionDenied") {
+    Console.WriteLine("Write denied.");
 } catch(CrossPlatformFirebaseFirestoreException e) {
     Console.WriteLine($"{e.NativeErrorDomain} {e.NativeErrorCode}: {e.NativeErrorMessage}");
 }
@@ -182,8 +200,7 @@ silently discarded, and an exception it throws is never observed. Custom task-li
 `ConfiguredTaskAwaitable` aren't detected, so don't return those either. Do asynchronous work before or after the
 transaction.
 
-`RunTransactionAsync` returns the value that the update function returned in the attempt that committed, as-is: the
-same instance, never converted to or from a Firestore value. A lazily evaluated result, such as a LINQ query over
+`RunTransactionAsync` returns the value from the committed attempt as-is, preserving `DateTime.Kind` and `DateTimeOffset.Offset`. The result stays in .NET without conversion to a Firestore value. A lazily evaluated result, such as a LINQ query over
 transactional reads, is enumerated only after the transaction has finished, as with the native SDKs, so materialize it
 inside the update function, for example with `ToList()`, if it depends on the transaction.
 
@@ -192,6 +209,8 @@ inside the update function, for example with `ToList()`, if it depends on the tr
 Firestore stores dates as instants. A `DateTimeOffset` always identifies one. A `DateTime` must have `DateTimeKind.Utc` or `DateTimeKind.Local` and is stored as its UTC instant; writing one with `DateTimeKind.Unspecified`, such as `default(DateTime)`, throws `ArgumentException`. Use `DateTime.SpecifyKind` to say which time zone such a value is in. Dates are read back in UTC.
 
 ### Reading numbers
+
+Mapping a stored integer below −2⁵³ or above 2⁵³ to `double` can round the value. A `float` loses precision sooner. Use `long` for exact counters, including list elements and dictionary values.
 
 Firestore stores whole numbers as 64-bit integers and fractional numbers as doubles. Reading a
 document into a property of a numeric type (`byte`, `sbyte`, `short`, `ushort`, `int`, `uint`,
@@ -232,6 +251,8 @@ numbers. For example, these throw:
   dictionary or a model
 - a field name or map key read into a dictionary whose key type can't hold text, such as `int`
 - any value read into a `char`, because `char` isn't a Firestore type
+- a `null` read into a model property of a non-nullable value type other than `DateTime` and
+  `DateTimeOffset` (see [Usage](#usage))
 
 Text reads into `string`, booleans into `bool`, numbers into numeric and enum types as described
 above, timestamps into `DateTime` and `DateTimeOffset`, geo points into `GeoPoint`, references
@@ -288,7 +309,6 @@ On iOS, `DateTime` and `DateTimeOffset` values now also convert directly to and 
 - Reads of such dates return the stored instant. Previously iOS shifted them the other way: the smallest timestamp read as 0001-01-03, and some instants, such as 1500-03-10, threw `ArgumentOutOfRangeException`. Values that older iOS builds wrote before 1582-10-15 were stored shifted, so they now read back at the shifted instant they were stored at, which Android and other clients already read. Rewrite them if you need the original values.
 - `DateTime.MinValue` with `DateTimeKind.Utc`, and `DateTimeOffset.MinValue`, can now be written on iOS. Previously the write failed with an "Invalid timestamp" exception from the native SDK.
 - Reads return exactly the stored microsecond. Previously the `NSDate` conversion could move a value into the previous microsecond, so a value read from a document didn't always match that document in `WhereEqualsTo` or work as a `StartingAfter` cursor.
-- On iOS, a `DateTime` returned from the `RunTransactionAsync<DateTime>` update function now comes back as the same instant, to the tick, instead of throwing `InvalidCastException`. Its `Kind` is `Utc` even if the returned value was `Local`. A `DateTimeOffset` result also comes back as the same instant to the tick, with a zero offset as before.
 - Public iOS helpers in `Plugin.Firebase.Firestore.Platforms.iOS.Extensions`:
   - `NSObjectExtensions.ToNSObject` now returns a `Firebase.Core.Timestamp` for `DateTime` and `DateTimeOffset` values instead of an `NSDate`.
   - `DateExtensions.ToDateTimeOffset(Timestamp)` and `DateExtensions.ToDateTime(Timestamp)` return the exact instant described above, instead of the calendar-shifted value.
@@ -300,10 +320,39 @@ On iOS, `DateTime` and `DateTimeOffset` values now also convert directly to and 
 - On iOS, `null` entries were dropped, so the list was shorter than the stored array and later entries moved to lower indexes: `["a", null, "b"]` read into an `IList<string>` gave two entries. They're now kept, so that list has three entries. A list of a non-nullable value type such as `IList<int>` throws `ArgumentNullException` when you read `snapshot.Data`. Previously `[1, null, 3]` gave `[1, 3]`.
 - If a stored array can contain `null`, use a nullable element type such as `IList<int?>` for a list of a value type.
 
+### Null fields in typed reads
+
+A stored `null` now reads into a `[FirestoreProperty]` property the same way on both platforms (see [Usage](#usage)). Compared with Plugin.Firebase.Firestore 4.0.0:
+
+- On Android, `null` replaces the property's initial value, such as `= new List<string>()`. Previously the property kept it. Now only a missing field does.
+- A `null` read into a property of a non-nullable value type other than `DateTime` and `DateTimeOffset` throws `InvalidCastException` when you read `snapshot.Data`. This includes numbers, `bool`, enums, `char` and struct models. Previously Android kept the initial value and iOS set the default, such as `0` or `false`. Use a nullable type such as `int?` if the field can be `null`.
+- On Android, a `null` read into a `DateTime` or `DateTimeOffset` property sets its default value. Previously the property kept its initial value.
+
+### Null properties in iOS writes
+
+On iOS, a null `[FirestoreProperty]` value of a model is now written as an explicit Firestore null, as on Android. Previously iOS left the field out. This also applies to models nested in other models and lists.
+
+To preserve a stored `null` when reading a model, use a nullable property such as `DateTime?`. On both platforms, a stored `null` resets a non-nullable `DateTime` property to `default(DateTime)`. A missing field leaves the property's initial value unchanged.
+
+- `SetDataAsync(model, SetOptions.Merge())`, and `SetData` with the same options on a batch or transaction, now replace a stored value with null when the model's property is null. Previously iOS kept the stored value. If you use a partially filled model as a patch, name the fields to write, or use a dictionary without the others:
+
+```c#
+// "note" holds "keep" in Firestore, and model.Note is null.
+// Before: iOS kept "keep". Now: "note" becomes null on both platforms.
+await document.SetDataAsync(model, SetOptions.Merge());
+
+// Either of these keeps "note".
+await document.SetDataAsync(model, SetOptions.MergeFields("name"));
+await document.SetDataAsync(new Dictionary<object, object?> { { "name", model.Name } }, SetOptions.Merge());
+```
+
+- A model with a null property no longer matches a map that earlier iOS versions stored without that field, because Firestore compares whole maps. `FieldValue.ArrayRemove` leaves the old element in place without an error, and `FieldValue.ArrayUnion` adds a second one. `WhereEqualsTo`, `WhereArrayContains`, `WhereArrayContainsAny` and `WhereFieldIn` don't match it. `SetOptions.MergeFields` doesn't change this. Rewrite the affected documents, or pass a dictionary without the null fields to match the old maps. Maps written by Android already contained the nulls, so they now match on iOS too.
+
 ### Firestore exception migration
 
 Firestore methods and snapshot listeners expose native Firebase failures as `CrossPlatformFirebaseFirestoreException` on both platforms. See [Error handling](#error-handling) for the exception and its native metadata.
 
+- `CrossPlatformFirebaseFirestoreException` isn't available with Firestore 4.0.0, so keep your existing handlers until you upgrade.
 - Update catches for native exceptions such as `Firebase.Firestore.FirebaseFirestoreException` or `Firebase.FirebaseException` on Android and `Foundation.NSErrorException` on iOS. Catch `CrossPlatformFirebaseFirestoreException` and read `InnerException` if you need the original native exception. Existing catches for `Plugin.Firebase.Core.Exceptions.FirebaseException` still match, including for the iOS methods `GetDocumentSnapshotAsync`, `GetDocumentsAsync`, and `AddDocumentAsync`, which previously reported only the localized description.
 - `ITransaction.GetDocument` throws `CrossPlatformFirebaseFirestoreException` instead of `FirebaseFirestoreException` (Android) or a `FirebaseException` without the native error (iOS).
 - `RunTransactionAsync` throws `CrossPlatformFirebaseFirestoreException` when the native SDK fails the transaction, for example when the backend rejects the commit, or when the update function lets a failed `ITransaction.GetDocument` propagate. Previously this was `FirebaseFirestoreException` on Android, and `NSErrorException` or a `FirebaseException` wrapping the read failure on iOS.
@@ -324,7 +373,7 @@ Writing a `DateTime` whose `Kind` is `DateTimeKind.Unspecified` now throws `Argu
 - Common sources of Unspecified values:
   - `new DateTime(...)` without a kind, and `DateTime.Parse` of a string without an offset.
   - `DateTimeOffset.DateTime`, which drops the offset. Use `DateTimeOffset.UtcDateTime` instead.
-  - A model's `DateTime` property whose field is missing or null in the document. It reads as `default(DateTime)`, so writing the model back throws.
+  - A stored `null` resets a `DateTime` property to `default(DateTime)`, so writing the model back throws. The same happens if the field is missing and the property still has its default value.
   - UI controls: .NET MAUI `DatePicker.Date` can be Unspecified.
 - `DateTime` values read from Firestore are `Utc`, so writing them back is unaffected.
 
@@ -341,15 +390,38 @@ await document.SetDataAsync(("due", DateTime.SpecifyKind(dueDate, DateTimeKind.L
 await document.SetDataAsync(("due", new DateTimeOffset(dueDate, TimeSpan.FromHours(-5))));
 ```
 
+### Map key migration
+
+A dictionary key that isn't a string now throws `ArgumentException` on both platforms, in every write, query filter value and cursor value, and at every depth. The only exception is a `FieldPath` as a top-level key of an update (see [Updating fields](#updating-fields)). Previously Android, and iOS for nested maps, converted such keys with `ToString()`, so `1` became the field `1` and a `FieldPath` became a field named `Plugin.Firebase.Firestore.FieldPath`. On iOS, top-level keys such as an `int` or an enum failed inside the native SDK.
+
+- Convert the key yourself. For keys such as numbers and enums, `ToString()` gives the field name that earlier versions stored, so existing data still matches.
+- Nest dictionaries instead of using a `FieldPath` in a set. Keys of a set aren't split on dots.
+- On iOS, top-level native keys were passed through: `NSString`, and `Firebase.CloudFirestore.FieldPath` in updates. Use a `string` or `Plugin.Firebase.Firestore.FieldPath` instead.
+- In a transaction, `RunTransactionAsync` throws a `FirebaseException` with the `ArgumentException` as `InnerException`, and nothing is committed.
+
+```c#
+// Before: wrote a field named "1" on Android. Now: throws ArgumentException.
+await document.SetDataAsync(new Dictionary<object, object?> { { 1, "a" } });
+
+// Works on both platforms.
+await document.SetDataAsync(new Dictionary<object, object?> { { 1.ToString(), "a" } });
+```
+
 ### Transaction result migration
 
 `RunTransactionAsync` returns the update function’s result directly on both platforms. Earlier releases converted it through the native SDK.
 
-- The result is the same instance that the update function returned. It's no longer deep-copied or normalized through `NSNumber`, `java.lang.Integer` and the other native types. For example, `RunTransactionAsync<object>(_ => 5)` used to return the number as read back from the native value, `RunTransactionAsync<object>(_ => DateTime.UtcNow)` returned a `DateTimeOffset`, and an `IFirestoreObject` came back as a new instance without its `[FirestoreDocumentId]` value.
+- The result is the same instance that the update function returned, so dates keep their `DateTime.Kind` and `DateTimeOffset.Offset`. It's no longer deep-copied or normalized through `NSNumber`, `java.lang.Integer` and the other native types. For example, `RunTransactionAsync<object>(_ => 5)` used to return the number as read back from the native value, `RunTransactionAsync<object>(_ => DateTime.UtcNow)` returned a `DateTimeOffset`, and an `IFirestoreObject` came back as a new instance without its `[FirestoreDocumentId]` value.
 - Results that the conversion couldn't handle now work. A `DateTime` or array `TResult` used to throw after the writes had been committed. Results such as records, tuples or `HashSet<T>` made the conversion fail inside the update function, which aborted the transaction on Android; on iOS the writes were committed and `RunTransactionAsync` threw afterwards.
 - A lazily evaluated result, such as a LINQ query, is returned as-is too, so it's enumerated only after the transaction has finished. Materialize it inside the update function, for example with `ToList()`, if it reads from the transaction.
 - An `async` update function, or one that returns a task through an `object` result, now makes `RunTransactionAsync` throw `ArgumentException` without committing (see [Error handling](#error-handling)). Previously the conversion failed on the task inside the update function. On Android that aborted the transaction, and `RunTransactionAsync` threw the native task's `Java.Lang.RuntimeException`. On iOS the failure didn't abort the transaction, so the writes made before the first `await` were committed, and `RunTransactionAsync` then threw a `FirebaseException` carrying the conversion error's message.
 - On Android, `Plugin.Firebase.Firestore.Platforms.Android.TransactionFunction<TResult>` is now internal. It was an implementation detail of `RunTransactionAsync`; call `RunTransactionAsync` instead.
+
+### Settings and snapshot data migration
+
+- `FirestoreSettings` now requires a `host`. To use the default backend, leave `CrossFirebaseFirestore.Current.Settings` alone. Previously `new FirestoreSettings()` compiled, but assigning it to `Settings` failed because the native SDKs don't accept a null host.
+- Reading `snapshot.Data` again now returns the same instance for a class model. Previously each read created a new object, so changes you made to one weren't visible in the next (see [Usage](#usage)).
+- Query snapshots now keep the document snapshots they return from `Documents`, `DocumentChanges` and `GetDocumentChanges(...)`. Previously each enumeration wrapped the documents again. On Android this holds native references for as long as the query snapshot is reachable, so page large queries (see [Usage](#usage)).
 
 ### Numeric write migration
 
@@ -360,7 +432,7 @@ Numeric writes follow one set of rules on both platforms (see [Writing numbers](
 - `ulong` values and `ulong`-backed enums above `long.MaxValue` throw `ArgumentException` instead of wrapping or failing inside the native SDK.
 - The public `ToJavaObject` (Android) and `ToNSObject` (iOS) extension methods return a `Java.Lang.Long` or `Java.Lang.Double`, or an int64 or double `NSNumber`, for every number. Previously they returned a value of the source width, such as a `Java.Lang.Integer`.
 - On Android, enums in update data, lists, array unions and query operands were converted with wrapping casts: a `uint`-backed enum above `int.MaxValue` became a negative number, and `byte`-, `sbyte`-, `short`- and `ushort`-backed enums failed. They now keep their actual value.
-- On iOS, `byte`- and `sbyte`-backed enums were stored as booleans. They are now stored as integers.
+- On iOS, `sbyte`-backed enums were stored as booleans. They are now stored as integers.
 
 Because of the last two changes, anything that compares those enum values with documents that earlier versions wrote with the wrapped or boolean value stops matching them: `WhereEqualsTo`, `WhereFieldIn`, `WhereArrayContains` and `WhereArrayContainsAny` filters, range filters such as `WhereGreaterThan`, and cursors such as `StartingAt`. `FieldValue.ArrayRemove` won't remove the old elements, and `OrderBy` places the old values elsewhere in the order, because wrapped values are negative and booleans sort before all numbers. Rewrite the affected documents if you query, order or remove on those fields.
 
@@ -432,7 +504,7 @@ elements, and dictionary keys and values. Compared with Plugin.Firebase.Firestor
   `IFirestoreObject` or has properties with the Firestore attributes. That holds for a whole
   document and for a map read into a property, so such a type that read before still reads. A
   nullable struct needs `IFirestoreObject`.
-- Earlier iOS versions stored the values of `byte`- and `sbyte`-backed enums as booleans, so every
+- Earlier iOS versions stored the values of `sbyte`-backed enums as booleans, so every
   value other than `0` read back as `1`. Reading such a field into the enum now throws
   `InvalidCastException`. Rewrite the affected fields with this release, which stores the actual
   value (#747).

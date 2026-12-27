@@ -13,22 +13,15 @@ This is a wrapper library around the native Android and iOS Firebase SDKs which 
   - Due to this change, consumers should no longer need to explicitly manage AndroidX dependencies on latest MAUI 9 or 10. These could always be needed again in the future as MAUI dependencies shift, or due to conflicts with other plugins etc.
 
 ### Removed Auth provider implementations (Facebook, Apple, Google)
-The plugin remains compatible with these (and other) auth providers, but it is now the developers' responsibility to implement them by directly accessing the native SDKs per-platform.
+The discontinued v3 packages `Plugin.Firebase.Auth.Google` and `Plugin.Firebase.Auth.Facebook` are incompatible with `Plugin.Firebase.Auth` 5.0 and later. Remove them when upgrading.
 
-For Google and Facebook, the existing v3 provider packages may or may not still work. If not, you may examine the source code of this project (< v4.0) to migrate the implementations into your own project. In either case, you should be aware that both of these provider implementations use deprecated native APIs and it is strongly recommended to migrate to modern native APIs.
-
-For Apple, Android was never supported by this plugin, and platform code on the Apple side was just this [method](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/922389c49c223f190eba69509dda6a53a04b241a/src/Auth/Platforms/iOS/FirebaseAuthImplementation.cs#L116).
-
-To properly use these providers (and others) with this plugin, the general approach is:
-1) Acquire a Firebase Auth `AuthCredential` (`Firebase.Auth.AuthCredential` from `Xamarin.Firebase.Auth` (Android) or `AdamE.Firebase.Auth`(iOS)). This is the part that can differ wildly by platform / provider, and sometimes requires additional platform binding libraries which may or may not be available readily available on NuGet. Starting-point documentation for this is https://firebase.google.com/docs/auth
-2) Pass the `AuthCredential` to the `SignInWithCredential` or `LinkWithCredential` methods of the native auth implementations (i.e., `FirebaseAuth.DefaultInstance`)
-
-Since Plugin.Firebase uses the same `FirebaseAuth.DefaultInstance` objects internally, it will autmoatically pick up on the auth state changes from the native SDKs.
-
+For Google, Facebook, Apple and other providers, use the [native provider SDKs](https://firebase.google.com/docs/auth) in platform-specific code to obtain a Firebase credential. With `Plugin.Firebase.Auth` 5.0.1 and earlier, sign in through the native default Auth instance or link the credential through its current user. The plugin observes the resulting auth state. See [Native provider credentials](docs/auth.md#native-provider-credentials) for the platform entry points and the new methods in the next Auth release.
 
 View the [v4.0 pull request](https://github.com/TobiasBuchholz/Plugin.Firebase/pull/553) for more information.
 
 ## Supported features
+
+The guides on `development` include changes for the next release, including the .NET 10 and 11 package targets. Check the README of the NuGet version you installed for its supported APIs.
 
 | Feature                                                                         | Plugin                                                                                                                       | Version                                                                                                                                                               |
 |---------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -87,7 +80,7 @@ When selecting package versions for Android, best practice is to [choose a Fireb
 
 Plugin.Firebase 4.x defaults to Firebase BoM 33.0 as its minimum Android Firebase SDK line. Newer BoM lines, such as BoM 34.x / Crashlytics 20.x, should be adopted intentionally across the full Android Firebase dependency set rather than by upgrading one `Xamarin.Firebase.*` package in isolation.
 
-The packages include `net10.0` and `net11.0` assets. On `net11.0-android` the minimum Android version is API 24, the lowest level .NET 11 for Android supports. With .NET MAUI 11, `Plugin.Firebase.Auth` needs one explicit AndroidX package reference on Android; see the [Auth setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/auth.md#android-specifics).
+The packages include `net10.0` and `net11.0` assets. On `net10.0-android` the minimum Android version is API 23 for every package. On `net11.0-android` it is API 24, the lowest level .NET 11 for Android supports. A `net10.0-android` app with a lower `SupportedOSPlatformVersion` fails to build in the Android manifest merger. Earlier Core, Firestore and Analytics versions still built at API 21, although API 23 has been the documented minimum since 4.0. With .NET MAUI 11, `Plugin.Firebase.Auth` needs one explicit AndroidX package reference on Android; see the [Auth setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/auth.md#android-specifics).
 
 - Xamarin.Firebase.Analytics
 - Xamarin.Firebase.Auth
@@ -121,6 +114,7 @@ Initialize the plugin in your `MauiProgram.cs` like this:
 
 ```c#
 using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.LifecycleEvents;
 using Plugin.Firebase.Auth;
 
 #if IOS
@@ -161,6 +155,19 @@ public static class MauiProgram
 }
 ```
 This is the core setup used with the feature packages. The bundled `Plugin.Firebase` package is deprecated and gets no further versions; [docs/bundled.md](docs/bundled.md) explains how to move off it.
+
+On both platforms, `CrossFirebase.Initialize` ignores `name` unless you also pass `firebaseOptions`. A named app alone does not create the default app.
+
+Android calls `OnCreate` again when it recreates an activity. The example above can run each time. If you supply explicit `FirebaseOptions`, the native SDK rejects a second initialization with the same app name. For the default app, use `TryGetDefaultApp` (Core 4.1.0 or later) to pass your `options` only when the app is missing.
+
+```csharp
+CrossFirebase.Initialize(
+    activity,
+    () => Platform.CurrentActivity,
+    CrossFirebase.TryGetDefaultApp(out var _) ? null : options);
+```
+
+Use `out var _` so the discard works even inside the `(activity, _)` callback above. This still updates the activity locator and runs the initialization hooks. An existing default app keeps its original options, including those loaded from resources. For a named app, check that specific name before initializing it.
 
 Ensure the `ApplicationId` in your `.csproj` file matches the `bundle_id` and `package_name` inside of the `[GoogleService-Info.plist|google-services.json]` files:
 ```xml
@@ -223,7 +230,7 @@ As of .NET 10 and the AdamE Firebase iOS bindings 12.x, Native AOT needs the tri
 - Don't use `MtouchLink=SdkOnly`/`None`, `TrimMode=partial`, or a per-assembly `TrimMode=copy` on a `Firebase.*` assembly: these leave the binding assemblies unprocessed. Rooting them with `TrimmerRootAssembly` is fine.
 - Symptoms of an unprocessed binding assembly: the build warns `MT2387: It's not safe to remove the dynamic registrar, because Firebase.<Name> references 'ObjCRuntime.BlockLiteral..ctor ...'`, and at runtime any call that passes a block throws `System.Diagnostics.UnreachableException` from `BlockLiteral.FindTrampoline`. That includes `SubscribeToTopicAsync` and listeners such as `AddAuthStateListener` and `AddSnapshotListener`, which apps often register at startup.
 - Reflection-based code isn't trim-safe either: Firestore's model mapping is not currently compatible with full trimming or Native AOT (see the [Firestore docs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/firestore.md)), and Functions `CallAsync<TResponse>` deserializes the response with reflection-based `System.Text.Json`.
-- If you can't meet these requirements, remove `PublishAot`. iOS Release builds then use Mono, whose default `SdkOnly` link mode leaves the binding assemblies untrimmed, and the SDK keeps the dynamic registrar for them.
+- If you can't meet these requirements, remove `PublishAot`. iOS Release builds then default to Mono on .NET 10 and CoreCLR on .NET 11. On devices, both default to partial trimming (`SdkOnly`), which leaves the binding assemblies untrimmed and keeps the dynamic registrar available.
 
 ## Contributions
 

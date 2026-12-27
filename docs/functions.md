@@ -21,10 +21,6 @@ Call `CrossFirebaseFunctions.Initialize(string region)` before accessing `CrossF
 
 Take a look at the [documentation](https://firebase.google.com/docs/functions/callable?hl=en#call_the_function) for the official Firebase Cloud Function SKDs, because Plugin.Firebase's code is abstracted but still very similar.
 
-If a function returns the text `null`, for example from `JSON.stringify(null)`, `CallAsync<string>` returns `null`, as it does for a null result.
-
-`CallAsync<string>` decodes a string that is itself a complete JSON string literal: if a function returns `"42"`, including both quote characters, the result is `42` without them. In the **next Functions release**, other text passes through unchanged, so the plain text `42` gives the same result and the two can't be told apart. Functions 4.0.0 throws `JsonException` for text that isn't a JSON string literal or `null`.
-
 Since code should be documenting itself you can also take a look at the following classes:
 - [src/.../IFirebaseFunctions.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Functions/Shared/IFirebaseFunctions.cs)
 - [src/.../IHttpsCallable.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Functions/Shared/IHttpsCallable.cs)
@@ -33,7 +29,9 @@ Since code should be documenting itself you can also take a look at the followin
 
 ## Next-release migration notes
 
-`IHttpsCallable.CallAsync(dataJson)` now sends any JSON value as the request data, as the callable protocol allows: an object, array, string, number, boolean or `null`. Previously Android rejected top-level arrays, strings, numbers and booleans, and iOS rejected top-level strings, numbers, booleans and `null`.
+`IHttpsCallable.CallAsync(dataJson)` now sends any JSON value as the request data, as the callable protocol allows: an object, array, string, number, boolean or `null`. Previously Android rejected top-level strings, numbers, booleans and most arrays; it sent an empty array as `{}` and an array of pairs, such as `[["id",1]]`, as an object. iOS rejected top-level strings, numbers, booleans and `null`.
+
+On Android, a top-level number beyond 2^53, or a flat array containing one, such as `[9007199254740993]`, used to be rejected and is now sent, possibly rounded. Send exact identifiers as strings.
 
 On Android, `dataJson` is now parsed as strict JSON, as iOS already did. Input that Gson's lenient mode used to accept now throws Gson's `JsonSyntaxException` before the request is sent. iOS already threw a `FirebaseException` for the same input. Affected input includes:
 
@@ -47,6 +45,7 @@ Android and iOS still handle a few inputs differently:
 
 - When an object repeats a name, Android keeps the last value and iOS keeps the first. Previously Android threw for a repeated top-level name.
 - On Android, an empty or whitespace-only `dataJson`, or `null` followed by other text, is still sent as `null`. iOS throws.
+- Android reads every number as a double, so integers beyond 2^53 (9007199254740992) can be rounded before they are sent. iOS keeps integers that fit in 64 bits exact, but a Node.js function still receives them as a double. Send exact identifiers as strings.
 
 An explicit `null` property in a callable's object response is now passed to the response type on Android, as on iOS. Use a nullable type such as `int?` for any property the function can return as `null`; a non-nullable value type throws `JsonException`.
 

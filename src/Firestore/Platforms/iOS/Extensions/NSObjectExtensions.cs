@@ -2,6 +2,7 @@ using System.Collections;
 using System.Diagnostics;
 using Firebase.CloudFirestore;
 using Firebase.Core;
+using ObjCRuntime;
 using Plugin.Firebase.Firestore.Internal;
 
 namespace Plugin.Firebase.Firestore.Platforms.iOS.Extensions;
@@ -12,9 +13,10 @@ namespace Plugin.Firebase.Firestore.Platforms.iOS.Extensions;
 public static class NSObjectExtensions
 {
     // NSNumber.FromBoolean returns the kCFBooleanTrue and kCFBooleanFalse singletons, which are the
-    // only CFBoolean instances and what Firestore returns for booleans.
-    private static readonly NSNumber BooleanTrue = NSNumber.FromBoolean(true);
-    private static readonly NSNumber BooleanFalse = NSNumber.FromBoolean(false);
+    // only CFBoolean instances and what Firestore returns for booleans. Only the handles are kept: app
+    // code can get the same managed NSNumber and dispose it, while the native objects are never released.
+    private static readonly NativeHandle BooleanTrue = NSNumber.FromBoolean(true).Handle;
+    private static readonly NativeHandle BooleanFalse = NSNumber.FromBoolean(false).Handle;
 
     /// <summary>
     /// Casts a native iOS NSDictionary to a typed .NET object.
@@ -69,7 +71,11 @@ public static class NSObjectExtensions
                         $"[Plugin.Firebase] Couldn't cast property '{attribute.PropertyName}' of '{targetType}' because it's not contained in the NSDictionary."
                     );
                 } else {
-                    property.SetValue(instance, value.ToObject(property.PropertyType, attribute.PropertyName));
+                    var converted = value.ToObject(property.PropertyType, attribute.PropertyName);
+                    property.SetValue(
+                        instance,
+                        FirestoreValueConversion.ToPropertyValue(converted, property.PropertyType, attribute.PropertyName)
+                    );
                 }
             }
 
@@ -235,7 +241,7 @@ public static class NSObjectExtensions
     /// </remarks>
     private static object ToConversionSource(this NSNumber @this)
     {
-        if(@this.Handle == BooleanTrue.Handle || @this.Handle == BooleanFalse.Handle) {
+        if(@this.Handle == BooleanTrue || @this.Handle == BooleanFalse) {
             return @this.BoolValue;
         }
 
@@ -327,8 +333,8 @@ public static class NSObjectExtensions
     public static NSObject ToNSObject(this object? @this)
     {
         if(FirestoreNumericWrites.TryWiden(@this, out var number)) {
-            // the native SDK stores an NSNumber whose objCType is 'c' or 'C' (sbyte, byte) as a boolean, so every
-            // integral value goes through the int64 overload
+            // the native SDK stores an NSNumber created from an sbyte as a boolean, because its objCType is 'c' like
+            // that of a BOOL, so every integral value goes through the int64 overload
             return number is long int64 ? new NSNumber(int64) : new NSNumber((double) number);
         }
 

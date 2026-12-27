@@ -30,7 +30,7 @@ export class OnPushNotificationCreateFunction {
   private sendNotificationViaTokens(notification: PushNotification): Promise<any> {
     const message = this.createMessage(notification);
     message.tokens = notification.fcmTokens;
-    return admin.messaging().sendMulticast(message);
+    return admin.messaging().sendEachForMulticast(message);
   }
   
   private createMessage(notification: PushNotification): any {

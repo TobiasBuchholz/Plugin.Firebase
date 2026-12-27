@@ -5,6 +5,9 @@ on:
     branches: [ master ]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: xcode-27
@@ -58,6 +61,9 @@ jobs:
           dotnet build src/PerformanceMonitoring/PerformanceMonitoring.csproj -c Release
           dotnet build src/RemoteConfig/RemoteConfig.csproj -c Release
           dotnet build src/Storage/Storage.csproj -c Release
+
+      - name: Validate shared implementations
+        run: scripts/validate-shared-implementations.sh
 
       - name: Validate CloudMessaging trimming
         run: scripts/validate-cloudmessaging-trimming.sh

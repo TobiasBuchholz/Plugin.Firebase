@@ -17,16 +17,16 @@ public sealed class TransactionWrapper : ITransaction
         return _wrapped?.ToString() ?? "null";
     }
 
-    public IDocumentSnapshot<T>? GetDocument<T>(IDocumentReference document)
+    public IDocumentSnapshot<T> GetDocument<T>(IDocumentReference document)
     {
-        DocumentSnapshot? snapshot;
+        DocumentSnapshot snapshot;
         try {
             snapshot = _wrapped.Get(document.ToNative());
         } catch(Exception e) when(FirestoreExceptionFactory.IsNativeFirestoreException(e)) {
             // TransactionFunction unwraps this again so the transaction runner's retry rules still apply.
             throw FirestoreExceptionFactory.Create(e);
         }
-        return snapshot?.ToAbstract<T>();
+        return snapshot.ToAbstract<T>();
     }
 
     public ITransaction SetData(IDocumentReference document, object data, SetOptions? options = null)

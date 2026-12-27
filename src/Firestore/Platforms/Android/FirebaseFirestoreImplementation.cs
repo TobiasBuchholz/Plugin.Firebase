@@ -32,7 +32,7 @@ public sealed class FirebaseFirestoreImplementation : DisposableBase, IFirebaseF
         return new DocumentReferenceWrapper(_firestore.Document(documentPath));
     }
 
-    public async Task<TResult?> RunTransactionAsync<TResult>(Func<ITransaction, TResult> updateFunc)
+    public async Task<TResult> RunTransactionAsync<TResult>(Func<ITransaction, TResult> updateFunc)
     {
         TransactionResultGuard.ThrowIfAsyncResultType(typeof(TResult));
         var function = new TransactionFunction<TResult>(updateFunc);
@@ -54,7 +54,8 @@ public sealed class FirebaseFirestoreImplementation : DisposableBase, IFirebaseF
             // includes a native failure that TransactionFunction handed back to the transaction runner
             throw FirestoreExceptionFactory.Create(e);
         }
-        return function.Result;
+        // set by the attempt that committed, so only null when updateFunc returned null
+        return function.Result!;
     }
 
     public IWriteBatch CreateBatch()

@@ -92,7 +92,7 @@ public interface IFirebaseFirestore : IDisposable
     /// A task whose result is the value returned by the final, committed call of <paramref name="updateFunc"/>, as-is: the
     /// same instance, not a converted copy.
     /// </returns>
-    Task<TResult?> RunTransactionAsync<TResult>(Func<ITransaction, TResult> updateFunc);
+    Task<TResult> RunTransactionAsync<TResult>(Func<ITransaction, TResult> updateFunc);
 
     /// <summary>
     /// Creates a write batch, used for performing multiple writes as a single atomic operation.

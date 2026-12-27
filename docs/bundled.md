@@ -67,9 +67,9 @@ if(CrossFirebase.TryGetDefaultApp(out var _)) {
 ### App Check
 
 **Migrate off the bundle before upgrading to App Check 5.x.** On both Android and iOS, the 4.2.1 bundle
-calls the removed static `CrossFirebaseAppCheck.Configure` method when App Check options are supplied.
-Mixing these versions can cause `MissingMethodException` during startup. Stay on a compatible App Check 4.x
-version until you replace the bundle with component packages.
+initializer references the removed static `CrossFirebaseAppCheck.Configure` method. Mixing these versions can make
+`CrossFirebase.Initialize` throw `MissingMethodException` during startup, even if you don't pass App Check options.
+Stay on a compatible App Check 4.x version until you replace the bundle with component packages.
 
 If the old initializer took `appCheckOptions`, pass the same options to
 `CrossFirebaseAppCheck.Current.Configure(options)` before Core initialization. For production builds with App Check

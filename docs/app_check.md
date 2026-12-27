@@ -132,7 +132,9 @@ See also the [sample Playground project](../sample/Playground/Playground.csproj)
 
 Removing the static `Configure` and `GetTokenAsync` methods breaks source and binary compatibility.
 You can migrate on 4.x using `CrossFirebaseAppCheck.Current` or an injected `IFirebaseAppCheck`.
-Callers already using the interface need no changes.
+Callers already using the interface aren't affected by this removal, but `Configure` and `Dispose` also behave
+differently. For example, on iOS, configuring App Check after `CrossFirebase.Initialize()` can now throw. Check the
+[migration notes](#next-release-migration-notes) before upgrading.
 
 Keep the same provider options and configure the provider before initializing Firebase.
 Token requests still default to `forceRefresh: false`.

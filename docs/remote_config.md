@@ -44,6 +44,7 @@ Since code should be documenting itself you can also take a look at the followin
   - Target .NET 10 and raise the minimum Firebase iOS binding version to 12.19.3; the minimum platform versions remain iOS 15 and Android 23.
   - Corrected nullable contracts and native dictionary conversions.
   - Added real-time Remote Config update listeners; retain and dispose the returned registration to remove a listener.
+  - **Breaking for implementers.** Custom implementations of `IFirebaseRemoteConfig` must add `AddOnConfigUpdateListener`, which returns an `IDisposable` registration.
 - Version 3.1.1
   - Using AdamE.Firebase.iOS.* minimum version 11
 - Version 3.1.0

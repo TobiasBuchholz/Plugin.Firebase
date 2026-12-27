@@ -90,6 +90,7 @@ Passing a typed null to the dictionary overload clears all default event paramet
   - Target .NET 10 and raise the minimum Firebase iOS binding version to 12.19.3; the minimum platform versions remain iOS 15 and Android 23.
   - Add `SetConsent(...)` with Firebase consent types and statuses.
   - Add `SetDefaultEventParameters(...)`, including clearing defaults by passing a typed `null`.
+  - **Breaking for implementers.** Custom implementations of `IFirebaseAnalytics` must add `SetConsent` and both overloads of `SetDefaultEventParameters` (dictionary and tuple array).
   - Guard standalone Android use before initialization with an actionable `InvalidOperationException`.
   - Correct nullable contracts for app instance IDs, event parameters, user IDs, and user-property values.
 - Version 3.1.2

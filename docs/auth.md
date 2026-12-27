@@ -226,6 +226,7 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
   - Preserve nested token claims as dictionaries and lists instead of platform-native container objects.
   - Add platform-native credential overloads for signing in and linking users.
   - Add email/password user reauthentication and user-level reload APIs.
+  - **Breaking for implementers.** Custom implementations of `IFirebaseUser` must add `ReauthenticateWithEmailAndPasswordAsync` and `ReloadAsync`. On Android and iOS, custom implementations of `IFirebaseAuth` must add `SignInWithCredentialAsync` and `LinkWithCredentialAsync`.
   - Mark `ReloadCurrentUserAsync()` obsolete; use `CurrentUser.ReloadAsync()` after checking `CurrentUser` is not `null`.
   - Add request-based profile updates that distinguish omitted fields, `null`, and empty strings; mark the legacy string overload obsolete.
   - Correct nullable contracts for the current user and native values returned by Firebase.

@@ -88,6 +88,7 @@ Failures that the native Storage SDKs report now surface as `CrossPlatformFireba
   - Target .NET 10 and raise the minimum Firebase iOS binding version to 12.19.3; the minimum platform versions remain iOS 15 and Android 23.
   - Corrected nullable reference and value contracts, constructor defaults, timestamp mapping, iOS metadata forwarding, and native task-snapshot error propagation. See [Next-release migration notes](#next-release-migration-notes).
   - Added Storage emulator support, fixed iOS `ListAllAsync()` paging, and enforced iOS in-memory download size limits.
+  - **Breaking for implementers.** Custom implementations of `IFirebaseStorage` must add `UseEmulator(string host, int port)`.
   - Normalize native Storage errors and return a readable, size-limited Android download stream.
 
 - Version 3.1.1

@@ -23,6 +23,8 @@ Take a look at the [documentation](https://firebase.google.com/docs/functions/ca
 
 If a function returns the text `null`, for example from `JSON.stringify(null)`, `CallAsync<string>` returns `null`, as it does for a null result.
 
+`CallAsync<string>` passes plain text through. A string that is itself a complete JSON string literal is decoded: if a function returns `"42"`, including both quote characters, the result is `42` without them. That is also the result for the plain text `42`, so the two can't be told apart.
+
 Since code should be documenting itself you can also take a look at the following classes:
 - [src/.../IFirebaseFunctions.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Functions/Shared/IFirebaseFunctions.cs)
 - [src/.../IHttpsCallable.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Functions/Shared/IHttpsCallable.cs)
@@ -49,8 +51,8 @@ Android and iOS still handle a few inputs differently:
 An explicit `null` property in a callable's object response is now passed to the response type on Android, as on iOS. Use a nullable type such as `int?` for any property the function can return as `null`; a non-nullable value type throws `JsonException`.
 
 ## Release notes
-- Version 4.0.0
-  - Fixed typed callable responses for native object, array, scalar, and null payloads
+- Next
+  - Fixed typed callable responses for native object, array, scalar, and null payloads. Version 4.0.0 deserialized the `ToString()` text of the native result, which isn't valid JSON for objects, for example.
 - Version 3.1.1
   - Using AdamE.Firebase.iOS.* minimum version 11
 - Version 3.1.0

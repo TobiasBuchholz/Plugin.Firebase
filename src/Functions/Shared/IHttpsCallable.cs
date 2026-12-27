@@ -24,6 +24,11 @@ public interface IHttpsCallable
     /// backend made by this method automatically includes a Firebase Instance ID token to identify the app instance.
     /// If a user is logged in with Firebase Auth, an auth ID token for the user is also automatically included.
     /// </summary>
+    /// <remarks>
+    /// With <see cref="string"/> as <typeparamref name="TResponse"/>, plain text returned by the function passes through. A string
+    /// that is itself a complete JSON string literal, such as <c>"42"</c> including both quote characters, is returned without the
+    /// quotes and can't be told apart from the plain text <c>42</c>. The text <c>null</c> is returned as <see langword="null"/>.
+    /// </remarks>
     /// <inheritdoc cref="CallAsync(string)" path="/param[@name='dataJson']"/>
     /// <typeparam name="TResponse">The type that gets returned in a successful call by the Cloud Function.</typeparam>
     Task<TResponse> CallAsync<TResponse>(string dataJson = null);

@@ -281,6 +281,52 @@ public class FirestoreValueConversionTests
     }
 
     [Theory]
+    [InlineData(typeof(int))]
+    [InlineData(typeof(long))]
+    [InlineData(typeof(double))]
+    [InlineData(typeof(decimal))]
+    [InlineData(typeof(bool))]
+    [InlineData(typeof(char))]
+    [InlineData(typeof(Rating))]
+    [InlineData(typeof(StructModel))]
+    [InlineData(typeof(AttributedStruct))]
+    public void throws_when_null_is_read_into_a_property_of_a_non_nullable_value_type(Type propertyType)
+    {
+        var exception = Assert.Throws<InvalidCastException>(
+            () => FirestoreValueConversion.ToPropertyValue(null, propertyType, "count"));
+
+        Assert.Equal($"Can't convert a null value read from Firestore field 'count' to {propertyType}.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(typeof(string))]
+    [InlineData(typeof(object))]
+    [InlineData(typeof(IList<string>))]
+    [InlineData(typeof(Model))]
+    [InlineData(typeof(int?))]
+    [InlineData(typeof(bool?))]
+    [InlineData(typeof(char?))]
+    [InlineData(typeof(Rating?))]
+    [InlineData(typeof(StructModel?))]
+    [InlineData(typeof(DateTime?))]
+    [InlineData(typeof(DateTimeOffset?))]
+    // a pending server timestamp reads as null, so the dates let it through
+    [InlineData(typeof(DateTime))]
+    [InlineData(typeof(DateTimeOffset))]
+    public void passes_null_through_for_properties_of_any_other_type(Type propertyType)
+    {
+        Assert.Null(FirestoreValueConversion.ToPropertyValue(null, propertyType, "value"));
+    }
+
+    [Fact]
+    public void returns_a_property_value_that_is_not_null_unchanged()
+    {
+        object value = 5;
+
+        Assert.Same(value, FirestoreValueConversion.ToPropertyValue(value, typeof(int), "count"));
+    }
+
+    [Theory]
     [InlineData(2L)]
     [InlineData("text")]
     [InlineData(true)]

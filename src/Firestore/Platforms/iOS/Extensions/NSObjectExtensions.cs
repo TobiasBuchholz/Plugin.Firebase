@@ -71,7 +71,11 @@ public static class NSObjectExtensions
                         $"[Plugin.Firebase] Couldn't cast property '{attribute.PropertyName}' of '{targetType}' because it's not contained in the NSDictionary."
                     );
                 } else {
-                    property.SetValue(instance, value.ToObject(property.PropertyType, attribute.PropertyName));
+                    var converted = value.ToObject(property.PropertyType, attribute.PropertyName);
+                    property.SetValue(
+                        instance,
+                        FirestoreValueConversion.ToPropertyValue(converted, property.PropertyType, attribute.PropertyName)
+                    );
                 }
             }
 

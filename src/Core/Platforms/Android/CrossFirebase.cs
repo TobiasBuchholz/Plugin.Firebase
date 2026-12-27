@@ -22,7 +22,13 @@ public static class CrossFirebase
     /// <param name="activity">The current activity. This will be passed into the platform FirebaseApp.Initialize method.</param>
     /// <param name="activityLocator">A delegate that should always return the 'current' activity. This will be invoked whenever the plugin needs to pass an activity into native Firebase SDK methods.</param>
     /// <param name="firebaseOptions">Optional Firebase configuration options.</param>
-    /// <param name="name">Optional name for the Firebase app instance.</param>
+    /// <param name="name">Optional app name. Ignored when <paramref name="firebaseOptions"/> is null.</param>
+    /// <remarks>
+    /// Explicit options create a new app. The native SDK throws if that name already exists.
+    /// When an activity is recreated, use <c>TryGetDefaultApp(out var _) ? null : options</c> for the
+    /// default app. Passing null reuses its original options and still updates the activity locator
+    /// and runs the hooks. Check named apps separately.
+    /// </remarks>
     public static void Initialize(
         Activity activity,
         Func<Activity> activityLocator,
@@ -44,10 +50,12 @@ public static class CrossFirebase
             FirebaseInitializationHooks.InvokeAfterInitialize();
         } else {
             Console.WriteLine(
-                "[Plugin.Firebase.Core] Warning: FirebaseApp.Initialize() did not create a default Firebase app instance. "
-                    + "Likely cause: google-services.json is missing, corrupt, or has a package_name that doesn't match ApplicationId. "
-                    + "Provide explicit FirebaseOptions to CrossFirebase.Initialize() to fix. "
-                    + "AppCheck and other lifecycle-dependent services will not be initialized."
+                "[Plugin.Firebase.Core] Warning: No default Firebase app exists. "
+                    + (firebaseOptions != null && name != null
+                        ? "Initializing a named app does not create the default app. "
+                        : "Check google-services.json and its package_name against ApplicationId, or supply explicit "
+                            + "FirebaseOptions only when TryGetDefaultApp(out var _) returns false. ")
+                    + "AppCheck and other after-initialize hooks were skipped."
             );
         }
     }

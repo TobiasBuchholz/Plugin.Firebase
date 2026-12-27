@@ -42,6 +42,12 @@ public interface IFirebaseUser
     /// <summary>
     /// Changes the user's profile data.
     /// </summary>
+    /// <param name="request">The requested profile changes. Omitted fields remain unchanged.</param>
+    Task UpdateProfileAsync(UserProfileChangeRequest request);
+
+    /// <summary>
+    /// Changes the user's profile data.
+    /// </summary>
     /// <remarks>
     /// This legacy overload treats <c>""</c> as omitted. Use the <see cref="UserProfileChangeRequest"/>
     /// to pass <c>""</c> through as a value.

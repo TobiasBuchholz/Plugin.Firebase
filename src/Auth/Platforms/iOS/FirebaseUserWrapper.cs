@@ -7,7 +7,7 @@ namespace Plugin.Firebase.Auth.Platforms.iOS;
 /// <summary>
 /// Wraps a native iOS Firebase User for cross-platform access.
 /// </summary>
-public sealed class FirebaseUserWrapper : IFirebaseUser, IUserProfileChangeRequestHandler
+public sealed class FirebaseUserWrapper : IFirebaseUser
 {
     private readonly User _wrapped;
 

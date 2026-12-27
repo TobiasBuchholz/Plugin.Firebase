@@ -8,7 +8,7 @@ using ProfileChangeRequest = Plugin.Firebase.Auth.UserProfileChangeRequest;
 
 namespace Plugin.Firebase.Auth.Platforms.Android;
 
-public sealed class FirebaseUserWrapper : IFirebaseUser, IUserProfileChangeRequestHandler
+public sealed class FirebaseUserWrapper : IFirebaseUser
 {
     private readonly FirebaseUser _wrapped;
 

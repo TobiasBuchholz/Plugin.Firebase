@@ -17,24 +17,25 @@ public sealed class PhoneNumberAuth
     }
 
     /// <summary>
-    /// Starts the verification on the main thread, where the native SDK delivers its callbacks and Android reports
-    /// activity stops. <paramref name="getActivity"/> runs there too, so a call from another thread uses the activity
-    /// that is current when the verification starts. Calls keep the order in which they were made: one that is still
-    /// waiting for the main thread doesn't replace a later call that has already started there, and doesn't look up
-    /// the activity either.
+    /// Starts the verification on the main thread, where the native SDK delivers its callbacks.
+    /// <paramref name="getActivity"/> runs there too, so a call from another thread uses the activity that is current
+    /// when the verification starts. Every call reaches the native SDK, which decides whether it starts a new
+    /// verification or joins the one it has for the number. With <paramref name="forceResendingToken"/> it always
+    /// starts a new one.
     /// </summary>
-    internal Task VerifyPhoneNumberAsync(Func<Activity> getActivity, string phoneNumber)
+    internal Task<PhoneAuthProvider.ForceResendingToken?> VerifyPhoneNumberAsync(
+        Func<Activity> getActivity,
+        string phoneNumber,
+        PhoneAuthProvider.ForceResendingToken? forceResendingToken = null)
     {
         var callOrder = _verifications.NextCallOrder();
-        return StartOnMainThread(
-            () => _verifications.GetTaskIfSuperseded(phoneNumber, callOrder) ?? Start(getActivity(), phoneNumber, callOrder)
-        );
+        return StartOnMainThread(() => Start(getActivity(), phoneNumber, forceResendingToken, callOrder));
     }
 
     /// <summary>
     /// Runs <paramref name="start"/> now if the caller is on the main thread, otherwise posts it there without waiting.
     /// </summary>
-    internal static Task StartOnMainThread(Func<Task> start)
+    internal static Task<T> StartOnMainThread<T>(Func<Task<T>> start)
     {
         var mainLooper = Looper.MainLooper!;
         return CallbackThreadStart.Run(
@@ -45,16 +46,21 @@ public sealed class PhoneNumberAuth
         );
     }
 
-    private Task Start(Activity activity, string phoneNumber, long callOrder)
+    private Task<PhoneAuthProvider.ForceResendingToken?> Start(
+        Activity activity,
+        string phoneNumber,
+        PhoneAuthProvider.ForceResendingToken? forceResendingToken,
+        long callOrder)
     {
-        return _verifications.Start(phoneNumber, activity, (request, resendToken) => {
-            // each native call gets its own callbacks, bound to its request
+        return _verifications.Start(phoneNumber, forceResend: forceResendingToken is not null, verification => {
+            // Each native call gets its own callbacks. The native SDK reports to those of a joined call only if it
+            // dropped the earlier ones.
             var callbacks = new PhoneVerificationStateChangeCallbacks(
-                onCodeSent: x => request.OnCodeSent(x.VerificationId, x.forceResendingToken),
-                onVerificationCompleted: request.OnVerificationCompleted,
+                onCodeSent: x => verification.OnCodeSent(x.VerificationId, x.forceResendingToken),
+                onVerificationCompleted: verification.OnVerificationCompleted,
                 onVerificationFailed: exception =>
-                    request.OnVerificationFailed(FirebaseAuthExceptionFactory.Create(exception)),
-                onCodeAutoRetrievalTimeOut: request.OnCodeAutoRetrievalTimeOut
+                    verification.OnVerificationFailed(FirebaseAuthExceptionFactory.Create(exception)),
+                onCodeAutoRetrievalTimeOut: verification.OnCodeAutoRetrievalTimeOut
             );
             var options = PhoneAuthOptions
                 .NewBuilder()
@@ -62,28 +68,10 @@ public sealed class PhoneNumberAuth
                 .SetTimeout(Long.ValueOf(60), TimeUnit.Seconds!)
                 .SetActivity(activity)
                 .SetCallbacks(callbacks);
-            if(resendToken is not null) {
-                // With a resend token, native skips its per-number session reuse and starts a new verification. The
-                // tracker only passes it for a new request, not when it repeats the native call of a pending one.
-                options.SetForceResendingToken(resendToken);
+            if(forceResendingToken is not null) {
+                options.SetForceResendingToken(forceResendingToken);
             }
-
-            // Registered before the native call, on the main thread, which also reports the stops: no stop can fall
-            // between registering and the end of this call. No lambda in here may capture the activity: the callbacks
-            // and the continuation can outlive it.
-            var stopListener = new ActivityStopListener(activity, request.OnHostStopped);
-            stopListener.Register();
-            try {
-                PhoneAuthProvider.VerifyPhoneNumber(options.Build());
-            } catch {
-                stopListener.Unregister();
-                throw;
-            }
-            request.Task.ContinueWith(
-                static (_, listener) => ((ActivityStopListener) listener!).Unregister(),
-                stopListener,
-                TaskScheduler.Default
-            );
+            PhoneAuthProvider.VerifyPhoneNumber(options.Build());
         }, callOrder);
     }
 

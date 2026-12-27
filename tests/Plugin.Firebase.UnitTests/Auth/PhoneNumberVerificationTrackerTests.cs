@@ -546,6 +546,79 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
+    public void late_code_of_timed_out_verification_completes_pending_call()
+    {
+        // native still runs the verification and joins the new call to it, behind the first call's callbacks
+        var (_, first) = Verify(PhoneNumberA);
+        _time.Advance(VerificationTimeout);
+        var (task, _) = Verify(PhoneNumberA);
+
+        first.OnCodeSent("vid-a", "token-a");
+
+        Assert.Equal("token-a", AssertResult(task));
+        Assert.Equal("vid-a:123456", GetCredential("123456"));
+    }
+
+    [Fact]
+    public void late_failure_of_timed_out_verification_faults_pending_call()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        _time.Advance(VerificationTimeout);
+        var (task, _) = Verify(PhoneNumberA);
+
+        first.OnVerificationFailed(new InvalidOperationException("quota exceeded"));
+
+        AssertFaultedWith<InvalidOperationException>(task);
+        var (next, _) = Verify(PhoneNumberA);
+        Assert.NotSame(task, next);
+        Assert.False(next.IsCompleted);
+    }
+
+    [Fact]
+    public void call_after_late_code_of_timed_out_verification_completes_at_once()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        _time.Advance(VerificationTimeout);
+        first.OnCodeSent("vid-a", "token-a");
+
+        var (task, _) = Verify(PhoneNumberA);
+
+        Assert.Equal("token-a", AssertResult(task));
+        // the end of the verification still starts a new one for the next call
+        first.OnCodeAutoRetrievalTimeOut("vid-a");
+        var (next, _) = Verify(PhoneNumberA);
+        Assert.False(next.IsCompleted);
+    }
+
+    [Fact]
+    public void resend_after_timeout_does_not_take_over_late_callbacks()
+    {
+        var (_, old) = Verify(PhoneNumberA);
+        old.OnCodeSent("vid-a1", "token-a1");
+        old.OnCodeAutoRetrievalTimeOut("vid-a1");
+        var (_, timedOut) = Verify(PhoneNumberA);
+        _time.Advance(VerificationTimeout);
+        var (task, _) = Resend(PhoneNumberA);
+
+        timedOut.OnVerificationFailed(new InvalidOperationException("late failure"));
+
+        Assert.False(task.IsCompleted);
+    }
+
+    [Fact]
+    public void synchronous_native_failure_after_timeout_leaves_late_callbacks_with_timed_out_verification()
+    {
+        var (_, first) = Verify(PhoneNumberA);
+        _time.Advance(VerificationTimeout);
+        Assert.Throws<ArgumentException>(() => StartWithSynchronousFailure(PhoneNumberA));
+
+        first.OnCodeSent("vid-a", "token-a");
+
+        var (task, _) = Verify(PhoneNumberA);
+        Assert.Equal("token-a", AssertResult(task));
+    }
+
+    [Fact]
     public void completed_verification_does_not_time_out_later()
     {
         var (task, callbacks) = Verify(PhoneNumberA);

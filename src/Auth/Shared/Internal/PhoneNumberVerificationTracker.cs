@@ -82,8 +82,11 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                 number = new Number();
             }
             var previous = number.Current;
-            var verification = forceResend || previous is null
-                ? new Verification(this, number, ++_lastVerificationOrder)
+            // The native SDK may still run a verification whose task timed out here. It joins the next call to that one,
+            // so the new task takes over its callbacks.
+            var timedOut = !forceResend && previous is { IsTimedOut: true } ? previous : null;
+            var verification = forceResend || previous is null || timedOut is not null
+                ? new Verification(this, number, ++_lastVerificationOrder, timedOut)
                 : previous;
             var previousCredential = number.InstantCredential;
             // set before the native call, so a callback delivered during it finds the verification
@@ -95,6 +98,7 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
             try {
                 startNativeVerification(verification);
             } catch {
+                timedOut?.TakeBackCallbacks();
                 number.Current = previous;
                 number.InstantCredential = previousCredential;
                 throw;
@@ -174,26 +178,47 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         private int _nativeCalls;
         private bool _codeSent;
         private bool _ended;
+        private TResendToken? _resendToken;
+        // the verification that took over this one's callbacks after its task timed out
+        private Verification? _successor;
 
         internal Verification(
             PhoneNumberVerificationTracker<TCredential, TResendToken> owner,
             Number number,
-            long order)
+            long order,
+            Verification? timedOut = null)
         {
             _owner = owner;
             _number = number;
             _order = order;
             _earlierVerificationId = number.VerificationId;
+            if(timedOut is not null) {
+                timedOut._successor = this;
+                if(timedOut._codeSent) {
+                    // the code arrived after the timeout
+                    _codeSent = true;
+                    _completion.TrySetResult(timedOut._resendToken);
+                }
+            }
         }
 
         public Task<TResendToken?> Task => _completion.Task;
 
+        internal bool IsTimedOut { get; private set; }
+
         private bool IsPending => !_completion.Task.IsCompleted;
+
+        internal void TakeBackCallbacks() => _successor = null;
 
         public void OnCodeSent(string verificationId, TResendToken resendToken)
         {
             lock(_owner._gate) {
+                if(_successor is { } successor) {
+                    successor.OnCodeSent(verificationId, resendToken);
+                    return;
+                }
                 _codeSent = true;
+                _resendToken = resendToken;
                 RememberVerificationId(verificationId);
                 Complete(x => x.TrySetResult(resendToken));
             }
@@ -202,6 +227,10 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         public void OnVerificationCompleted(TCredential credential)
         {
             lock(_owner._gate) {
+                if(_successor is { } successor) {
+                    successor.OnVerificationCompleted(credential);
+                    return;
+                }
                 if(!End()) {
                     return;
                 }
@@ -217,7 +246,9 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         public void OnVerificationFailed(Exception exception)
         {
             lock(_owner._gate) {
-                if(End()) {
+                if(_successor is { } successor) {
+                    successor.OnVerificationFailed(exception);
+                } else if(End()) {
                     Complete(x => x.TrySetException(exception));
                 }
             }
@@ -226,6 +257,10 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
         public void OnCodeAutoRetrievalTimeOut(string verificationId)
         {
             lock(_owner._gate) {
+                if(_successor is { } successor) {
+                    successor.OnCodeAutoRetrievalTimeOut(verificationId);
+                    return;
+                }
                 if(!_codeSent && verificationId == _earlierVerificationId) {
                     // The timeout of the number's earlier verification. The native SDK reports it here if it joined a
                     // call to that verification because this one, a resend, hadn't reached it yet.
@@ -303,10 +338,8 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
                     return;
                 }
                 Complete(x => x.TrySetException(exception));
-                if(ReferenceEquals(_number.Current, this)) {
-                    // the next call gets a new task; this verification's late callbacks are still used
-                    _number.Current = null;
-                }
+                // the next call gets a new task, which this verification's late callbacks complete
+                IsTimedOut = true;
             }
         }
     }

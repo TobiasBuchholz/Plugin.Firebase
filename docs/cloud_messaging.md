@@ -52,7 +52,22 @@ Firebase Cloud Messaging offers a broad range of messaging options and capabilit
     </intent-filter>
   </receiver>
 ```
-- Call `FirebaseCloudMessagingImplementation.OnNewIntent(intent)` from `MainActivity.OnCreate(...)` and `MainActivity.OnNewIntent(...)`
+- Call `FirebaseCloudMessagingImplementation.OnNewIntent(intent)` from `MainActivity.OnCreate(...)` and `MainActivity.OnNewIntent(...)`. In `OnCreate`, skip the call when Android restores the activity, because it then passes the original intent again and an old tap could be raised a second time:
+```c#
+  protected override void OnCreate(Bundle savedInstanceState)
+  {
+      base.OnCreate(savedInstanceState);
+      if(savedInstanceState == null) {
+          FirebaseCloudMessagingImplementation.OnNewIntent(Intent);
+      }
+  }
+
+  protected override void OnNewIntent(Intent intent)
+  {
+      base.OnNewIntent(intent);
+      FirebaseCloudMessagingImplementation.OnNewIntent(intent);
+  }
+```
 - Create a notification channel and set the ```ChannelId``` to ```FirebaseCloudMessagingImplementation```:
 ```c#
   private void CreateNotificationChannel()
@@ -259,12 +274,20 @@ On iOS, `NotificationTapped` and `NotificationReceived` deliver more of the payl
 
 - A tap that arrives before the first `NotificationTapped` subscriber, such as the tap that cold-starts the app, keeps its action identifier when it is raised for that subscriber. Previously only an immediate tap had it. On this path too, it overwrites a sender-supplied `ActionIdentifier` data key.
 - A payload with neither an `aps.alert` nor a `notification` dictionary (for example a local notification) now converts with `Data` holding its user info entries. `Body` and `Title` come from `Data["body"]` and `Data["title"]` when present, as on Android. If that leaves either one missing or empty, it comes from the request's displayed `UNNotificationContent.Body` or `Title`, so a local notification raised to `NotificationReceived` or `NotificationTapped` carries the title and body it shows. A payload with an `aps.alert` or `notification` dictionary never uses the displayed values; a field missing from that dictionary still comes from `Data["body"]` or `Data["title"]`. A `notification` dictionary is now also read when the payload has an `aps` dictionary without `alert`. Previously `Data` was `null` and `Body` and `Title` were empty, even for a local notification with a displayed title and body: the custom keys were dropped, an immediate tap threw a `NullReferenceException`, and a `NotificationReceived` subscriber couldn't mark such a notification `is_silent_in_foreground`.
+- A payload whose `aps.alert` is a plain string now has its `ImageUrl` read from `fcm_options.image`, as a payload with a dictionary alert already did. Without an image, `ImageUrl` is now `null` instead of an empty string, as for other payloads and on Android. Previously `ImageUrl` was always an empty string for a string alert (#789).
 
 On iOS and Android, a kept `NotificationTapped` tap, such as the tap that cold-starts the app, is now raised at most once:
 
 - If the first subscriber throws while the kept tap is replayed to it, the tap is no longer kept. Subscribers added later don't receive it. Previously it stayed kept and was raised again to every subscriber, including the one that threw, each time another subscriber was added.
 - As before, the exception propagates out of `+=` and the throwing handler stays subscribed.
 - A tap that arrives on one thread while the first subscriber is being added on another is now raised to that subscriber. Previously it could stay kept, so an app that subscribes once at startup never received it (#787).
+
+On Android, `FirebaseCloudMessagingImplementation.OnNewIntent(intent)` now raises `NotificationTapped` once for a notification tap it is given more than once:
+
+- An intent from a remote notification, which carries `google.message_id`, was raised again each time it was passed to `OnNewIntent`, for example from `MainActivity.OnCreate` after the activity was recreated. The plugin now remembers the message IDs it has raised a tap for while the process runs, and skips an intent with one of them. The intent's extras are not changed (#804). An intent that also carries a local notification still raises that notification's tap.
+- The tap counts as handled before the subscribers run. If a subscriber throws, handling the same intent again no longer raises the tap a second time.
+- Message IDs are not kept after the process ends. If Android then restores the activity, it passes the original intent to `OnCreate` again. Update your `MainActivity.OnCreate(...)` to call `OnNewIntent` only when `savedInstanceState` is `null`, as shown in the [Android setup](#android-specifics), so an old tap isn't raised again.
+- A tap can still be raised again when the user reopens the app from Recents after its activity was finished and its process ended, because Android then starts a new activity with the original intent and no saved state. A local notification's tap can be raised again this way even while the process is still running. Keep your own duplicate check if your app must not handle a tap again in these cases.
 
 ## Release notes
 - Version 4.0.1

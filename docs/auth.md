@@ -207,6 +207,8 @@ On Android, `VerifyPhoneNumberAsync` now completes once the verification code ha
 
 ### Typed claim reads
 
+On Android and iOS, `IAuthTokenResult.Claims` and `GetClaim<T>` now support nested JSON objects. Untyped reads (`Claims` and `GetClaim<object>`) recursively convert objects to `Dictionary<string, object>` and arrays to `List<object>`. In Auth 5.0.1, reading an object-valued claim threw `ArgumentException`. The nested `firebase` object in a typical ID token could therefore prevent access to the entire `Claims` collection (#607).
+
 `IAuthTokenResult.GetClaim<T>` now converts numeric claims to the requested type, with the same rules on both platforms:
 
 - A numeric claim can be read as any numeric type (including `decimal`), an enum, or a nullable form of either. Previously Android threw `InvalidCastException` unless `T` was exactly the type the native SDK parsed the claim into, so `GetClaim<long>` failed for a small value. iOS returned `null` for `decimal`, so the call threw `NullReferenceException`.
@@ -214,20 +216,18 @@ On Android, `VerifyPhoneNumberAsync` now completes once the verification code ha
 - A fractional value read as an integral type or an enum truncates toward zero, so 2.7 becomes 2 and -2.7 becomes -2. The range check uses the value before truncation, so 2147483647.9 read as `int` or -0.5 read as `uint` throws `OverflowException`. NaN and infinity throw `OverflowException` when read as an integral type, an enum, or `decimal`. A value that would round to infinity when read as `float` throws `OverflowException`.
 - Claims are not coerced between JSON types. A string or boolean claim read as a number, a numeric or boolean claim read as `string`, a numeric claim read as `bool`, and any claim read as `char` throw `InvalidCastException`. Android already threw in these cases. iOS used to return 1 or 0 for a boolean read as a number, whether a number was non-zero for a number read as `bool`, `null` for a number or boolean read as `string`, and a character made from the low byte of a number read as `char`.
 - The elements of a requested list type, such as `GetClaim<List<long>>`, and the values of a requested dictionary type follow the same rules:
-  - On iOS, a number in a list or dictionary requested with `string` elements used to become `null`, and with `bool` elements `true` or `false`. It now throws `InvalidCastException`. A number that doesn't fit a numeric element type throws `OverflowException` instead of wrapping.
-  - On Android, numbers in a list or dictionary requested with a numeric element type now convert to it. Previously any element type other than the one the native SDK parsed the number into threw `ArgumentException`.
-  - The exception was a dictionary inside a list, whose values went through `Convert.ChangeType`. That rounded fractions (2.7 read as `long` became 3) and coerced between types, for example `"123"` to 123 and `true` to 1.
-  - A number in a list requested with `string` or `bool` elements, or in a dictionary requested with `string` or `bool` values, now throws `InvalidCastException`. Previously Android converted dictionary values requested as `string` with `ToString()`, so `GetClaim<Dictionary<string, string>>` returned `"7"` for a numeric value.
-  - An object or array read as a type that isn't a dictionary or list, for example a nested object in a dictionary requested with `string` values, throws `InvalidCastException`. Previously it threw `ArgumentException`, or on Android became the object's `ToString()` text when it was a dictionary value requested as `string`.
-- A `double` claim value read as `decimal` is converted from its shortest round-trip text, which has up to 17 significant digits. Previously only 15 were kept, so 9007199254740994 read as `decimal` became 9007199254740990. A `decimal` has at most 28 decimal places, so a small value can lose significant digits or become zero: 1.2345678901234568e-22 becomes 1.234568e-22, and 1e-30 becomes 0.
-- On iOS, the native JSON parser stores some numbers that don't fit a 64-bit integer or a `double`, such as integers outside the 64-bit range, as `NSDecimalNumber`. A typed numeric read now converts and range checks these from the digits the parser stored, instead of from a rounded `double`:
-  - -9223372036854775809 read as `long` throws `OverflowException`. Previously it rounded to -2^63 and returned `long.MinValue`.
-  - 9223372036854775806.9 read as `long` returns 9223372036854775806. Previously it rounded to 2^63 and threw `OverflowException`.
+  - Numbers convert to the requested numeric type. A number outside its range throws `OverflowException`. In 5.0.1, iOS could wrap out-of-range list elements, and Android threw `ArgumentException` if the requested list element type differed from the native numeric type.
+  - Reading a number as a `string` or `bool` throws `InvalidCastException`. In 5.0.1, iOS converted numeric list elements to `null` for `List<string>` and to `true` or `false` for `List<bool>`.
+  - Reading an object or array as an incompatible type now throws `InvalidCastException`. One example is requesting `Dictionary<string, string>` when a value is a nested object. In 5.0.1, that read threw `ArgumentException`.
+- A `double` claim value read as `decimal` is converted from its shortest round-trip text, which has up to 17 significant digits. A `decimal` has at most 28 decimal places, so a small value can lose significant digits or become zero: 1.2345678901234568e-22 becomes 1.234568e-22, and 1e-30 becomes 0.
+- On iOS, the native JSON parser stores some numbers that don't fit a 64-bit integer or a `double`, such as integers outside the 64-bit range, as `NSDecimalNumber`. Typed numeric reads use the stored digits for conversion and range checks.
+  - -9223372036854775809 read as `long` throws `OverflowException`.
+  - 9223372036854775806.9 read as `long` returns 9223372036854775806.
   - Read as `float` or `double`, the value is correctly rounded from its stored digits. Read as `decimal`, it is range checked and then rounded to the 28 or 29 significant digits and at most 28 decimal places a `decimal` holds. So 79228162514264337593543950335.1 throws `OverflowException`, and a small value can lose digits or become zero, as above.
   - Digits the parser has already rounded away can't be recovered. For example, it parses 1.0000000000000001 as 1, and 255.00000000000000000000000000000000000000000001 as 255, which then fits a `byte`.
-  - Android parses such numbers as `double`, so there they keep only `double` precision, and the same claim can convert differently on the two platforms. Untyped reads (`Claims`, or `GetClaim<object>`) still return these numbers as `double` on iOS, now the same correctly rounded `double` as `GetClaim<double>`. Previously the last digits could be off.
+  - Android parses such numbers as `double`, so there they keep only `double` precision, and the same claim can convert differently on the two platforms. On iOS, untyped reads of `NSDecimalNumber` return the same correctly rounded `double` as `GetClaim<double>`. In 5.0.1, `GetClaim<object>` returned `null` for numeric claims on iOS.
 
-A JSON `null` inside a list or object claim is kept as `null` when the requested element or value type can hold it, such as `List<long?>`, `List<string>` or `Dictionary<string, object>`. Read into a non-nullable value type, such as `List<long>` or `Dictionary<string, bool>`, it throws `ArgumentNullException`. Previously, on iOS, a `null` inside a list claim threw `NullReferenceException` for every element type, also when the list was read through `Claims` (#777).
+A JSON `null` inside a list or object claim is kept as `null` when the requested element or value type can hold it, such as `List<long?>`, `List<string>` or `Dictionary<string, object>`. Read into a non-nullable value type, such as `List<long>` or `Dictionary<string, bool>`, it throws `ArgumentNullException`. In 5.0.1 on iOS, `GetClaim<List<T>>` threw `NullReferenceException` for a `null` element regardless of the element type (#777).
 
 On iOS, read each claim as its JSON type and convert it in your own code if you relied on the old coercions.
 
@@ -239,9 +239,10 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
   - Add email/password user reauthentication and user-level reload APIs.
   - Mark `ReloadCurrentUserAsync()` obsolete; use `CurrentUser.ReloadAsync()` after checking `CurrentUser` is not `null`.
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within five minutes. A repeat call for the same number sends a new code. See the migration notes above.
+  - Fix `ArgumentException` when reading `IAuthTokenResult.Claims` or object-valued claims on Android and iOS. Nested objects and arrays now convert recursively to .NET dictionaries and lists (#607).
   - `GetClaim<T>` converts numeric claims to any requested numeric or enum type on both platforms, truncates fractional values toward zero, throws `OverflowException` for out-of-range values, and throws `InvalidCastException` instead of coercing claims between JSON types (issues #709, #710).
   - iOS: `GetClaim<T>` throws `KeyNotFoundException` for a missing claim, as on Android, instead of `NullReferenceException` (#778).
-  - iOS: a JSON `null` inside a list claim is kept, or throws `ArgumentNullException` for a non-nullable element type, instead of always throwing `NullReferenceException` (#777).
+  - iOS: `GetClaim<List<T>>` now preserves JSON `null` elements when `T` can hold them and throws `ArgumentNullException` otherwise. Previously a `null` element threw `NullReferenceException` (#777).
   - Set `CrossPlatformFirebaseAuthException.NativeErrorCode` on Android in trimmed (Release) builds, where it was always `null`.
   - Add `net11.0`, `net11.0-android` and `net11.0-ios` target frameworks alongside `net10.0`. .NET MAUI 11 Android apps need an explicit `Xamarin.AndroidX.Credentials.PlayServicesAuth` reference; see [Android specifics](#android-specifics).
 - Version 5.0.1

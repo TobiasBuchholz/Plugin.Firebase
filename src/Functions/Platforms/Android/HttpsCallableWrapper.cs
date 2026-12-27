@@ -69,29 +69,13 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
         }
 
         if(typeof(TResponse) == typeof(string)) {
-            // Earlier releases decoded JSON string literals returned by the callable.
-            // Plain native strings still pass through as-is.
-            return (TResponse) (object) DecodeStringLiteral(value);
+            return (TResponse) (object) value;
         }
 
         var json = IsJson(value)
             ? value
             : JsonSerializer.Serialize(value);
         return JsonSerializer.Deserialize<TResponse>(json);
-    }
-
-    private static string DecodeStringLiteral(string value)
-    {
-        if(!value.AsSpan().TrimStart().StartsWith("\"".AsSpan(), StringComparison.Ordinal)) {
-            return value;
-        }
-
-        try {
-            using var json = JsonDocument.Parse(value);
-            return json.RootElement.GetString();
-        } catch(JsonException) {
-            return value;
-        }
     }
 
     private static bool IsJson(string value)

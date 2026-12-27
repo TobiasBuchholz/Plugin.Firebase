@@ -47,6 +47,14 @@ Android and iOS still handle a few inputs differently:
 - On Android, an empty or whitespace-only `dataJson`, or `null` followed by other text, is still sent as `null`. iOS throws.
 - Android reads every number as a double, so integers beyond 2^53 (9007199254740992) can be rounded before they are sent. iOS keeps integers that fit in 64 bits exact, but a Node.js function still receives them as a double. Send exact identifiers as strings.
 
+`CallAsync<string>` returns a string response exactly as the function sent it, as the native SDKs do. A string that holds JSON text is no longer decoded: a function that returns `JSON.stringify("hi")` gives `"hi"` with the quotes, and `JSON.stringify(null)` gives the text `null`. Previously the quoted text was decoded to `hi` and the text `null` to `null`. Nothing fails at compile time, so check each `CallAsync<string>` call whose function returns JSON text. Return the value itself from the function, or decode the text in the app:
+
+```c#
+var text = JsonSerializer.Deserialize<string>(await callable.CallAsync<string>());
+```
+
+Other response types still parse a string that holds JSON text, so `CallAsync<MyType>` keeps working for a function that returns `JSON.stringify(value)`.
+
 An explicit `null` property in a callable's object response is now passed to the response type on Android, as on iOS. Use a nullable type such as `int?` for any property the function can return as `null`; a non-nullable value type throws `JsonException`.
 
 ## Release notes

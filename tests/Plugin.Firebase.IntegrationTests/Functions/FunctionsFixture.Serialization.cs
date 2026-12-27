@@ -143,12 +143,19 @@ public sealed partial class FunctionsFixture
 
 
     [EmulatorBackendFact]
-    public async Task decodes_a_callable_response_containing_a_json_string_literal()
+    public async Task returns_a_string_response_containing_json_text_unchanged()
     {
         var sut = CrossFirebaseFunctions.Current;
         var response = await sut.GetHttpsCallable("returnJsonStringLiteralPayload").CallAsync<string>();
 
-        Assert.Equal("escaped \"quote\" and backslash \\ path", response);
+        Assert.Equal("\"escaped \\\"quote\\\" and backslash \\\\ path\"", response);
+        Assert.Equal("escaped \"quote\" and backslash \\ path", JsonSerializer.Deserialize<string>(response));
+
+        // each request is a JSON string, so the callable returns its content as a native string
+        var echo = sut.GetHttpsCallable("echoRequestData");
+        Assert.Equal("null", await echo.CallAsync<string>("\"null\""));
+        Assert.Equal("42", await echo.CallAsync<string>("\"42\""));
+        Assert.Equal(" padded ", await echo.CallAsync<string>("\" padded \""));
     }
 
 

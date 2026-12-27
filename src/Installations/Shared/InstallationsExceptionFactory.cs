@@ -15,6 +15,10 @@ internal static partial class InstallationsExceptionFactory
             await operation();
         } catch(NativeException exception) {
             throw Create(exception);
+#if ANDROID
+        } catch(Java.IO.IOException exception) {
+            throw Create(exception);
+#endif
         }
     }
 
@@ -24,6 +28,10 @@ internal static partial class InstallationsExceptionFactory
             return await operation();
         } catch(NativeException exception) {
             throw Create(exception);
+#if ANDROID
+        } catch(Java.IO.IOException exception) {
+            throw Create(exception);
+#endif
         }
     }
 }

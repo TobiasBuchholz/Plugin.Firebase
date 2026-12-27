@@ -32,7 +32,7 @@ Deleting an installation can affect Firebase services that identify app instance
 
 ## Handling errors
 
-`GetIdAsync()`, `GetTokenAsync()`, and `DeleteAsync()` wrap native Firebase exceptions on Android and `NSErrorException` failures on iOS in `CrossPlatformFirebaseInstallationsException`. The original exception is available as `InnerException`. Other exceptions, including cancellation and Android `Java.IO.IOException`, propagate unchanged.
+`GetIdAsync()`, `GetTokenAsync()`, and `DeleteAsync()` wrap native Firebase exceptions and `Java.IO.IOException` on Android and `NSErrorException` on iOS in `CrossPlatformFirebaseInstallationsException`. The original exception is available as `InnerException`. Other exceptions, including cancellation, propagate unchanged.
 
 ```csharp
 using Plugin.Firebase.Core.Exceptions;
@@ -48,7 +48,7 @@ try {
 
 Shared error handlers can catch the base `CrossPlatformFirebaseException`. Use `NativeErrorCode` for diagnostics. The two SDKs define different codes.
 
-- **Android** reports the Java class name and the Installations status name (for example, `UNAVAILABLE`). The domain is `null`, and the code is `null` for a Firebase exception without a status.
+- **Android** reports the Java class name and the Installations status name (for example, `UNAVAILABLE`). The domain is `null`, and the code is `null` when the SDK supplies no status. For example, if the server rejects an installation ID during token refresh, the Android SDK reports a `Java.IO.IOException` without a status.
 - **iOS** reports `NSError` and the original domain. Known codes in `com.firebase.installations` use the binding's `InstallationsErrorCode` name (for example, `ServerUnreachable`). Unknown codes and codes from other domains use the invariant numeric value.
 
 ## Further reading

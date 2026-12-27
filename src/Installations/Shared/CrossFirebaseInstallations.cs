@@ -43,7 +43,7 @@ public sealed class CrossFirebaseInstallations
     /// </summary>
     /// <returns>The Firebase installation ID.</returns>
     /// <exception cref="CrossPlatformFirebaseInstallationsException">
-    /// The SDK reported a native Firebase exception on Android or an NSError on iOS.
+    /// The SDK reported a Firebase exception or <c>java.io.IOException</c> on Android, or an <c>NSError</c> on iOS.
     /// </exception>
     public static Task<string> GetIdAsync()
     {
@@ -56,7 +56,7 @@ public sealed class CrossFirebaseInstallations
     /// <param name="forceRefresh">If true, bypasses cached tokens when possible.</param>
     /// <returns>The Firebase Installations auth token string.</returns>
     /// <exception cref="CrossPlatformFirebaseInstallationsException">
-    /// The SDK reported a native Firebase exception on Android or an NSError on iOS.
+    /// The SDK reported a Firebase exception or <c>java.io.IOException</c> on Android, or an <c>NSError</c> on iOS.
     /// </exception>
     public static Task<string> GetTokenAsync(bool forceRefresh = false)
     {
@@ -67,7 +67,7 @@ public sealed class CrossFirebaseInstallations
     /// Deletes the current Firebase installation data from the client and Firebase backend.
     /// </summary>
     /// <exception cref="CrossPlatformFirebaseInstallationsException">
-    /// The SDK reported a native Firebase exception on Android or an NSError on iOS.
+    /// The SDK reported a Firebase exception or <c>java.io.IOException</c> on Android, or an <c>NSError</c> on iOS.
     /// </exception>
     public static Task DeleteAsync()
     {

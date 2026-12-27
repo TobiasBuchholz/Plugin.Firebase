@@ -1,6 +1,7 @@
 using Plugin.Firebase.Core.Exceptions;
 using Plugin.Firebase.Installations;
 #if ANDROID
+using Android.Gms.Extensions;
 using Firebase.Installations;
 #elif IOS
 using Foundation;
@@ -55,10 +56,37 @@ public partial class InstallationsFixture
     }
 
     [AndroidFact]
-    public async Task preserves_non_firebase_java_failure()
+    public async Task wraps_android_token_validation_io_failure_without_status()
+    {
+        var native = new Java.IO.IOException("Installation ID could not be validated");
+        var source = new Android.Gms.Tasks.TaskCompletionSource();
+        var token = InstallationsExceptionFactory.Wrap(() => source.Task.AsAsync<InstallationTokenResult>());
+        source.SetException(native);
+
+        var error = await Assert.ThrowsAsync<CrossPlatformFirebaseInstallationsException>(() => token);
+        Assert.Same(native, error.InnerException);
+        Assert.Equal("java.io.IOException", error.NativeExceptionTypeName);
+        Assert.Equal(native.Message, error.NativeErrorMessage);
+        Assert.Null(error.NativeErrorDomain);
+        Assert.Null(error.NativeErrorCode);
+    }
+
+    [AndroidFact]
+    public async Task wraps_android_io_failure_from_operation_without_result()
     {
         var native = new Java.IO.IOException("failure");
-        var actual = await Assert.ThrowsAsync<Java.IO.IOException>(
+        var error = await Assert.ThrowsAsync<CrossPlatformFirebaseInstallationsException>(
+            () => InstallationsExceptionFactory.Wrap(() => Task.FromException(native))
+        );
+        Assert.Same(native, error.InnerException);
+        Assert.Null(error.NativeErrorCode);
+    }
+
+    [AndroidFact]
+    public async Task preserves_unrelated_java_failure()
+    {
+        var native = new Java.Lang.IllegalStateException("failure");
+        var actual = await Assert.ThrowsAsync<Java.Lang.IllegalStateException>(
             () => InstallationsExceptionFactory.Wrap(() => Task.FromException(native))
         );
         Assert.Same(native, actual);

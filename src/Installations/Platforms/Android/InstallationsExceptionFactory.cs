@@ -5,7 +5,8 @@ namespace Plugin.Firebase.Installations;
 
 internal static partial class InstallationsExceptionFactory
 {
-    private static CrossPlatformFirebaseInstallationsException Create(global::Firebase.FirebaseException exception)
+    // The SDK reports an invalidated installation ID as java.io.IOException without a Firebase status.
+    private static CrossPlatformFirebaseInstallationsException Create(Java.Lang.Exception exception)
     {
         var canonicalName = exception.Class?.CanonicalName;
         return new CrossPlatformFirebaseInstallationsException(

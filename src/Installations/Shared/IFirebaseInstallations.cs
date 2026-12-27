@@ -12,7 +12,7 @@ public interface IFirebaseInstallations : IDisposable
     /// </summary>
     /// <returns>The Firebase installation ID.</returns>
     /// <exception cref="CrossPlatformFirebaseInstallationsException">
-    /// The SDK reported a native Firebase exception on Android or an NSError on iOS.
+    /// The SDK reported a Firebase exception or <c>java.io.IOException</c> on Android, or an <c>NSError</c> on iOS.
     /// </exception>
     Task<string> GetIdAsync();
 
@@ -22,7 +22,7 @@ public interface IFirebaseInstallations : IDisposable
     /// <param name="forceRefresh">If true, bypasses cached tokens when possible.</param>
     /// <returns>The Firebase Installations auth token string.</returns>
     /// <exception cref="CrossPlatformFirebaseInstallationsException">
-    /// The SDK reported a native Firebase exception on Android or an NSError on iOS.
+    /// The SDK reported a Firebase exception or <c>java.io.IOException</c> on Android, or an <c>NSError</c> on iOS.
     /// </exception>
     Task<string> GetTokenAsync(bool forceRefresh = false);
 
@@ -30,7 +30,7 @@ public interface IFirebaseInstallations : IDisposable
     /// Deletes the current Firebase installation data from the client and Firebase backend.
     /// </summary>
     /// <exception cref="CrossPlatformFirebaseInstallationsException">
-    /// The SDK reported a native Firebase exception on Android or an NSError on iOS.
+    /// The SDK reported a Firebase exception or <c>java.io.IOException</c> on Android, or an <c>NSError</c> on iOS.
     /// </exception>
     Task DeleteAsync();
 }

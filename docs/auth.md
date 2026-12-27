@@ -99,18 +99,20 @@ Use `LinkWithCredentialAsync(credential)` the same way when linking a provider c
 
 ### Updating profile data
 
-Auth 5.0.1 exposes `UpdateProfileAsync(displayName, photoUrl)`. The **next Auth release** adds `UserProfileChangeRequest.Builder` to select which fields to update. Fields omitted from the request remain unchanged, `null` clears a field, and `""` is passed through to Firebase as an explicit value.
+Auth 5.0.1 exposes `UpdateProfileAsync(displayName, photoUrl)`. The **next Auth release** adds `UserProfileChangeRequest.Builder` to select which fields to update. Fields omitted from the request remain unchanged, and `""` is passed through to Firebase as an explicit value.
 
 ```csharp
 await CrossFirebaseAuth.Current.CurrentUser.UpdateProfileAsync(
     new UserProfileChangeRequest.Builder()
         .SetDisplayName("Bruce Wayne")
-        .SetPhotoUrl(null)
+        .SetPhotoUrl("https://example.com/bruce.jpg")
         .Build()
 );
 ```
 
 The string overload treats `""` as omitted and becomes obsolete in the next release.
+
+With either method, including the string overload in Auth 5.0.1, `null` removes the display name or photo URL from the account on Android. On iOS it only clears the value on the local user. The native SDK [leaves it out of the request](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Backend/RPC/SetAccountInfoRequest.swift#L143-L157), so the previous value returns when the user is reloaded, for example by `ReloadCurrentUserAsync` in Auth 5.0.1 or `ReloadAsync` in the next release.
 
 ### Phone number verification
 

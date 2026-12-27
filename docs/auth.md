@@ -12,15 +12,7 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
 
 - Follow the instructions for the [basic setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/README.md#basic-setup)
 - Enable Authentication at your project in the [Firebase Console](https://console.firebase.google.com/).
-- When using [Plugin.Firebase.Auth.Google](https://www.nuget.org/packages/Plugin.Firebase.Auth.Google/), add the following lines of code after calling `CrossFirebase.Initialize()`:
-```c#
-#if IOS
-  FirebaseAuthGoogleImplementation.Initialize();
-#elif ANDROID
-  FirebaseAuthGoogleImplementation.Initialize("your-google-request-id-token");
-#endif
-```
-- The `googleRequestIdToken` can be accessed at the [Google API Console](https://console.developers.google.com/apis/credentials) (make sure to use the Client-ID of the Web client)
+- For Google or Facebook sign-in, follow the [native credential instructions for your Auth version](#native-provider-credentials). The discontinued v3 packages `Plugin.Firebase.Auth.Google` and `Plugin.Firebase.Auth.Facebook` are incompatible with `Plugin.Firebase.Auth` 5.0 and later.
 
 ### iOS specifics
 - Enable keychain entitlement in Entitlements.plist:
@@ -33,7 +25,7 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
     </array>
   </dict>
 ```
-- In case you are using Authentication via Google, add an url scheme to your apps `Info.plist`:
+- For [Google Sign-In](https://firebase.google.com/docs/auth/ios/google-signin), add a URL scheme to your app's `Info.plist`. Replace the example value with `REVERSED_CLIENT_ID` from `GoogleService-Info.plist`.
 ```xml
   <key>CFBundleURLTypes</key>
   <array>
@@ -52,10 +44,13 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
 - Make sure you have added the SHA-1 fingerprint matching the keystore you've used for signing the app bundle to the android project settings in the firebase console: 
 
 ![firestore_poco.png](../art/project_settings_sha1.png)
-- Call `FirebaseAuthImplementation.HandleActivityResultAsync(requestCode, resultCode, data);` from `MainActivity.OnActivityResult(...)`
-- If you are on version 2.0.5 or later, add the following package to your project's `.csproj` file to prevent build errors:
+
+- On Android, .NET MAUI 11 resolves `Xamarin.AndroidX.Credentials` 1.6.x, while `Xamarin.Firebase.Auth` 123.0.0 pulls in the 1.2.x Play Services provider. To avoid `NU1608`, reference a provider version that matches the Credentials version in your app. For example, with Credentials 1.6.0.1, add this to your `.csproj`:
+
 ```xml
-  <PackageReference Include="Xamarin.AndroidX.Browser" Version="1.6.0.2" />
+<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+  <PackageReference Include="Xamarin.AndroidX.Credentials.PlayServicesAuth" Version="1.6.0.1" />
+</ItemGroup>
 ```
 
 For more specific instructions take a look at the official [Firebase documentation](https://firebase.google.com/docs/auth/android/start?hl=en)
@@ -65,14 +60,18 @@ For more specific instructions take a look at the official [Firebase documentati
 Take a look at the [documentation](https://github.com/AdamEssenmacher/GoogleApisForiOSComponents/blob/master/docs/Firebase/Auth/GettingStarted.md) for the AdamE.Firebase.iOS.Auth packages, because Plugin.Firebase's code is abstracted but still very similar.
 
 Since code should be documenting itself you can also take a look at the following classes:
-- [src/.../IFirebaseAuth.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Shared/Auth/IFirebaseAuth.cs)
-- [src/.../IFirebaseUser.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Shared/Auth/IFirebaseUser.cs)
+- [src/.../IFirebaseAuth.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Auth/Shared/IFirebaseAuth.cs)
+- [src/.../IFirebaseUser.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Auth/Shared/IFirebaseUser.cs)
 - [tests/.../AuthFixture.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/Plugin.Firebase.IntegrationTests/Auth/AuthFixture.cs)
 - [sample/.../AuthService.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/sample/Playground/Common/Services/Auth/AuthService.cs)
 
 ### Native provider credentials
 
-Provider SDKs create native Firebase credentials in platform-specific code. After you create a native `Firebase.Auth.AuthCredential`, pass it through the cross-platform Auth entry point to keep exception handling and user conversion consistent:
+Obtain a `Firebase.Auth.AuthCredential` in platform-specific code using the [provider SDK](https://firebase.google.com/docs/auth).
+
+**Plugin.Firebase.Auth 5.0.1 and earlier** — Use the native default Auth instance (`Firebase.Auth.FirebaseAuth.Instance` on Android or `Firebase.Auth.Auth.DefaultInstance` on iOS) to sign in. To link a credential, use that instance’s current user. The plugin reads the same auth state through `CrossFirebaseAuth.Current.CurrentUser`.
+
+**Next Auth release** — The Android and iOS versions of `IFirebaseAuth` add `SignInWithCredentialAsync` and `LinkWithCredentialAsync`. Use these methods in platform-specific code for the plugin’s exception handling and user conversion.
 
 ```csharp
 using Plugin.Firebase.Auth;
@@ -234,9 +233,21 @@ On Android, `VerifyPhoneNumberAsync` now completes once the verification code ha
   - On iOS, a number in a list or dictionary requested with `string` elements used to become `null`, and with `bool` elements `true` or `false`. It now throws `InvalidCastException`. A number that doesn't fit a numeric element type throws `OverflowException` instead of wrapping.
   - On Android, numbers in a list or dictionary requested with a numeric element type now convert to it. Previously any element type other than the one the native SDK parsed the number into threw `ArgumentException`.
   - The exception was a dictionary inside a list, whose values went through `Convert.ChangeType`. That rounded fractions (2.7 read as `long` became 3) and coerced between types, for example `"123"` to 123 and `true` to 1.
-  - A number in a list requested with `string` or `bool` elements, or in a dictionary requested with `bool` values, now throws `InvalidCastException`. Dictionary values requested as `string` are still converted with `ToString()`.
+  - A number in a list requested with `string` or `bool` elements, or in a dictionary requested with `string` or `bool` values, now throws `InvalidCastException`. Previously Android converted dictionary values requested as `string` with `ToString()`, so `GetClaim<Dictionary<string, string>>` returned `"7"` for a numeric value.
+  - An object or array read as a type that isn't a dictionary or list, for example a nested object in a dictionary requested with `string` values, throws `InvalidCastException`. Previously it threw `ArgumentException`, or on Android became the object's `ToString()` text when it was a dictionary value requested as `string`.
+- A `double` claim value read as `decimal` is converted from its shortest round-trip text, which has up to 17 significant digits. Previously only 15 were kept, so 9007199254740994 read as `decimal` became 9007199254740990. A `decimal` has at most 28 decimal places, so a small value can lose significant digits or become zero: 1.2345678901234568e-22 becomes 1.234568e-22, and 1e-30 becomes 0.
+- On iOS, the native JSON parser stores some numbers that don't fit a 64-bit integer or a `double`, such as integers outside the 64-bit range, as `NSDecimalNumber`. A typed numeric read now converts and range checks these from the digits the parser stored, instead of from a rounded `double`:
+  - -9223372036854775809 read as `long` throws `OverflowException`. Previously it rounded to -2^63 and returned `long.MinValue`.
+  - 9223372036854775806.9 read as `long` returns 9223372036854775806. Previously it rounded to 2^63 and threw `OverflowException`.
+  - Read as `float` or `double`, the value is correctly rounded from its stored digits. Read as `decimal`, it is range checked and then rounded to the 28 or 29 significant digits and at most 28 decimal places a `decimal` holds. So 79228162514264337593543950335.1 throws `OverflowException`, and a small value can lose digits or become zero, as above.
+  - Digits the parser has already rounded away can't be recovered. For example, it parses 1.0000000000000001 as 1, and 255.00000000000000000000000000000000000000000001 as 255, which then fits a `byte`.
+  - Android parses such numbers as `double`, so there they keep only `double` precision, and the same claim can convert differently on the two platforms. Untyped reads (`Claims`, or `GetClaim<object>`) still return these numbers as `double` on iOS, now the same correctly rounded `double` as `GetClaim<double>`. Previously the last digits could be off.
+
+A JSON `null` inside a list or object claim is kept as `null` when the requested element or value type can hold it, such as `List<long?>`, `List<string>` or `Dictionary<string, object>`. Read into a non-nullable value type, such as `List<long>` or `Dictionary<string, bool>`, it throws `ArgumentNullException`. Previously, on iOS, a `null` inside a list claim threw `NullReferenceException` for every element type, also when the list was read through `Claims` (#777).
 
 On iOS, read each claim as its JSON type and convert it in your own code if you relied on the old coercions.
+
+`GetClaim<T>` throws `KeyNotFoundException` on both platforms when the token has no claim with the requested key. Previously iOS threw `NullReferenceException` (#778). Android already threw `KeyNotFoundException`. If you caught `NullReferenceException` for a missing claim on iOS, catch `KeyNotFoundException` instead, or check `Claims.ContainsKey(key)` first.
 
 ## Release notes
 - Next
@@ -246,7 +257,10 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within five minutes. See the migration notes above.
   - Android: add `GetForceResendingToken(phoneNumber)` and a `VerifyPhoneNumberAsync` overload that takes the token, to request a new SMS.
   - `GetClaim<T>` converts numeric claims to any requested numeric or enum type on both platforms, truncates fractional values toward zero, throws `OverflowException` for out-of-range values, and throws `InvalidCastException` instead of coercing claims between JSON types (issues #709, #710).
+  - iOS: `GetClaim<T>` throws `KeyNotFoundException` for a missing claim, as on Android, instead of `NullReferenceException` (#778).
+  - iOS: a JSON `null` inside a list claim is kept, or throws `ArgumentNullException` for a non-nullable element type, instead of always throwing `NullReferenceException` (#777).
   - Set `CrossPlatformFirebaseAuthException.NativeErrorCode` on Android in trimmed (Release) builds, where it was always `null`.
+  - Add `net11.0`, `net11.0-android` and `net11.0-ios` target frameworks alongside `net10.0`. .NET MAUI 11 Android apps need an explicit `Xamarin.AndroidX.Credentials.PlayServicesAuth` reference; see [Android specifics](#android-specifics).
 - Version 5.0.1
   - Fix for wrong Core project version dependency at nuget.org
 - Version 5.0.0

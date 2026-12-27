@@ -54,6 +54,13 @@ namespace Plugin.Firebase.IntegrationTests.AppCheck
         }
 
         [IosFact]
+        public void app_attest_factory_creates_a_native_provider_on_ios()
+        {
+            // The harness never launches with AppAttest, so this checks the factory the plugin would install for it.
+            AppCheckAssertions.IosAppAttestFactoryCreatesNativeProvider();
+        }
+
+        [IosFact]
         public void rejects_unsupported_providers_on_ios()
         {
             Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Configure(AppCheckOptions.PlayIntegrity));

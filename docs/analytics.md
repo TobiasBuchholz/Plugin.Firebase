@@ -18,6 +18,7 @@ Firebase Analytics collects usage and behavior data for your app. The SDK logs t
 
 ```c#
 using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.LifecycleEvents;
 using Plugin.Firebase.Analytics;
 
 #if IOS
@@ -44,6 +45,8 @@ builder.ConfigureLifecycleEvents(events => {
 The `FirebaseAnalyticsImplementation.Initialize(activity)` call is only required on Android; iOS needs no Analytics initialization. Use `CrossFirebaseAnalytics.Current.IsAnalyticsCollectionEnabled` to turn collection on or off at runtime.
 
 ## Usage
+
+> **Next Analytics release** — The consent and default event parameter examples below use `SetConsent` and `SetDefaultEventParameters`. Analytics 4.0.0 exposes neither method.
 
 Set Analytics consent state with the Firebase consent types exposed by the plugin:
 

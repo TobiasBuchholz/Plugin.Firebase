@@ -25,6 +25,7 @@ internal static class AuthTestPayloads
             ["flag"] = true,
             ["numeric_text"] = "123",
             ["levels"] = new[] { 7, 300 },
+            ["single_level"] = new[] { 1 },
             ["limits"] = new Dictionary<string, object?> {
                 ["daily"] = 7,
                 ["ratio"] = 2.7,
@@ -35,6 +36,21 @@ internal static class AuthTestPayloads
                     ["daily"] = 7,
                     ["ratio"] = 2.7,
                 },
+            },
+        };
+    }
+
+    public static Dictionary<string, object?> CreateNullElementCustomClaims()
+    {
+        return new Dictionary<string, object?> {
+            ["levels"] = new int?[] { 7, null },
+            ["names"] = new[] { "first", null },
+            ["limits"] = new Dictionary<string, object?> {
+                ["daily"] = 7,
+                ["weekly"] = null,
+            },
+            ["flags"] = new Dictionary<string, object?> {
+                ["enabled"] = null,
             },
         };
     }

@@ -55,7 +55,14 @@ internal static class FirestoreExceptionFactory
     {
         try {
             return await operation();
-        } catch(Exception exception) when(IsNativeFirestoreException(exception)) {
+        } catch(Exception exception) {
+            // When this project is built in Debug for .NET 11 iOS, the CoreCLR interpreter can skip
+            // a filter on this generic async state machine (https://github.com/dotnet/runtime/issues/137632).
+            // Optimized NuGet builds are unaffected. Restore filters once the .NET 11 servicing release
+            // with https://github.com/dotnet/runtime/pull/138007 is the minimum supported runtime.
+            if(!IsNativeFirestoreException(exception)) {
+                throw;
+            }
             throw Create(exception);
         }
     }

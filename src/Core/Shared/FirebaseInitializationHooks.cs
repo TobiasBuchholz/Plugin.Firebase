@@ -12,7 +12,8 @@ public static class FirebaseInitializationHooks
     private static bool AfterInitializeInvoked;
 
     /// <summary>
-    /// Registers a callback to be executed before Firebase configuration.
+    /// Registers a callback that runs before Firebase configuration in the iOS <c>CrossFirebase.Initialize()</c>.
+    /// Android accepts registrations but never invokes these callbacks.
     /// </summary>
     /// <param name="callback">The callback action to execute before configuration.</param>
     /// <returns>An <see cref="IDisposable"/> that unregisters the callback when disposed.</returns>

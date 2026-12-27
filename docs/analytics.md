@@ -73,9 +73,8 @@ For both `LogEvent` and `SetDefaultEventParameters`, use `string`, `long` or `do
 The plugin also converts `int`, `short`, `float` and `bool`, but the native SDK may ignore these values, particularly
 for default parameters on Android.
 
-**Breaking change in the next major release** — Both platforms throw `ArgumentException` for enum and `char` values,
-including values in nested dictionaries. Earlier versions converted enums to numbers on iOS and accepted `char`
-on Android. To preserve those representations, convert the values explicitly before passing them to Analytics.
+Both platforms throw `ArgumentException` for enum and `char` values, including values in nested dictionaries.
+Convert them explicitly before passing them to Analytics:
 
 ```c#
 analytics.LogEvent("open", ("source", (long) MyEnum.Push));
@@ -103,8 +102,6 @@ analytics.SetDefaultEventParameters((IDictionary<string, object>) null);
 Passing a typed null to the dictionary overload clears all default event parameters.
 
 ## Release notes
-- Next major release
-  - [Convert enum and `char` event parameters explicitly](#event-parameter-types) on Android and iOS (#957).
 - Version 3.1.2
   - Add collections support for Analytics (PR #432)
 - Version 3.1.1

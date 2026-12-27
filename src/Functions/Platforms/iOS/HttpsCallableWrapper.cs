@@ -54,7 +54,9 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
 
     private static TResponse DeserializeResponse<TResponse>(NSObject data)
     {
-        if(data == null || data == NSNull.Null) {
+        // compare the type, not NSNull.Null: the native null can come back as another managed NSNull, for example
+        // after new NSNull()
+        if(data is null or NSNull) {
             return default;
         }
 
@@ -123,7 +125,7 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
 
     private static string ConvertDataToJson(NSObject data)
     {
-        if(data == null || data == NSNull.Null) {
+        if(data is null or NSNull) {
             return null;
         }
 

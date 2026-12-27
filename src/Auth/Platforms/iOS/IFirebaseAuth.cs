@@ -9,12 +9,20 @@ public partial interface IFirebaseAuth
     /// </summary>
     /// <param name="credential">The native iOS Firebase Auth credential.</param>
     /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
-    Task<IFirebaseUser> SignInWithCredentialAsync(AuthCredential credential);
+    /// <exception cref="NotSupportedException">
+    /// Thrown by an implementation that does not provide this method. The plugin's own implementation does.
+    /// </exception>
+    Task<IFirebaseUser> SignInWithCredentialAsync(AuthCredential credential)
+        => throw new NotSupportedException("This IFirebaseAuth implementation does not implement SignInWithCredentialAsync.");
 
     /// <summary>
     /// Links the signed in user with a native Firebase Auth credential.
     /// </summary>
     /// <param name="credential">The native iOS Firebase Auth credential.</param>
     /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
-    Task<IFirebaseUser> LinkWithCredentialAsync(AuthCredential credential);
+    /// <exception cref="NotSupportedException">
+    /// Thrown by an implementation that does not provide this method. The plugin's own implementation does.
+    /// </exception>
+    Task<IFirebaseUser> LinkWithCredentialAsync(AuthCredential credential)
+        => throw new NotSupportedException("This IFirebaseAuth implementation does not implement LinkWithCredentialAsync.");
 }

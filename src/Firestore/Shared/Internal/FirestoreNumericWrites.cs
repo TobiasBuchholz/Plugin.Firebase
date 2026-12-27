@@ -64,7 +64,8 @@ internal static class FirestoreNumericWrites
             case nint or nuint or Half or Int128 or UInt128 or BigInteger:
                 throw new ArgumentException(
                     $"Firestore numbers are 64-bit integers or doubles, so {value!.GetType()} values can't be written. Convert the value to long or double explicitly.");
-            case byte[] or sbyte[]:
+            // a byte[] or sbyte[] pattern would also match arrays of byte- and sbyte-backed enums
+            case Array when number.GetType() == typeof(byte[]) || number.GetType() == typeof(sbyte[]):
                 throw new ArgumentException(
                     $"Firestore bytes (Blob) values aren't supported by this API, so {value!.GetType()} values can't be written. Convert the value explicitly, for example to a Base64 string.");
             default:

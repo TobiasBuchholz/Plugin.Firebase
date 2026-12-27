@@ -15,7 +15,8 @@ public interface IHttpsCallable
     /// Malformed JSON, such as an unquoted string, throws before the request is sent. The exception type differs by
     /// platform: Android surfaces Gson's <c>JsonSyntaxException</c>, iOS throws a <c>FirebaseException</c>. Android
     /// does not reject every malformed input: empty or whitespace-only input, and <c>null</c> followed by other text,
-    /// are sent as <c>null</c>.
+    /// are sent as <c>null</c>. Android reads numbers as doubles, so integers beyond 2^53 can be rounded before they
+    /// are sent; pass exact identifiers as strings.
     /// </param>
     Task CallAsync(string dataJson = null);
 

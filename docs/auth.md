@@ -12,15 +12,7 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
 
 - Follow the instructions for the [basic setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/README.md#basic-setup)
 - Enable Authentication at your project in the [Firebase Console](https://console.firebase.google.com/).
-- When using [Plugin.Firebase.Auth.Google](https://www.nuget.org/packages/Plugin.Firebase.Auth.Google/), add the following lines of code after calling `CrossFirebase.Initialize()`:
-```c#
-#if IOS
-  FirebaseAuthGoogleImplementation.Initialize();
-#elif ANDROID
-  FirebaseAuthGoogleImplementation.Initialize("your-google-request-id-token");
-#endif
-```
-- The `googleRequestIdToken` can be accessed at the [Google API Console](https://console.developers.google.com/apis/credentials) (make sure to use the Client-ID of the Web client)
+- For Google or Facebook sign-in, follow the [native credential instructions for your Auth version](#native-provider-credentials). The discontinued v3 packages `Plugin.Firebase.Auth.Google` and `Plugin.Firebase.Auth.Facebook` are incompatible with `Plugin.Firebase.Auth` 5.0 and later.
 
 ### iOS specifics
 - Enable keychain entitlement in Entitlements.plist:
@@ -33,7 +25,7 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
     </array>
   </dict>
 ```
-- In case you are using Authentication via Google, add an url scheme to your apps `Info.plist`:
+- For [Google Sign-In](https://firebase.google.com/docs/auth/ios/google-signin), add a URL scheme to your app's `Info.plist`. Replace the example value with `REVERSED_CLIENT_ID` from `GoogleService-Info.plist`.
 ```xml
   <key>CFBundleURLTypes</key>
   <array>
@@ -52,12 +44,9 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
 - Make sure you have added the SHA-1 fingerprint matching the keystore you've used for signing the app bundle to the android project settings in the firebase console: 
 
 ![firestore_poco.png](../art/project_settings_sha1.png)
-- Call `FirebaseAuthImplementation.HandleActivityResultAsync(requestCode, resultCode, data);` from `MainActivity.OnActivityResult(...)`
-- If you are on version 2.0.5 or later, add the following package to your project's `.csproj` file to prevent build errors:
-```xml
-  <PackageReference Include="Xamarin.AndroidX.Browser" Version="1.6.0.2" />
-```
-- With .NET MAUI 11, restore reports `NU1608` for `Xamarin.AndroidX.Credentials.PlayServicesAuth`, which fails the build when warnings are treated as errors. MAUI 11 resolves `Xamarin.AndroidX.Credentials` 1.6.x, while `Xamarin.Firebase.Auth` 123.0.0 asks for the 1.2.x Play Services provider. Until the package resolves this itself ([#807](https://github.com/TobiasBuchholz/Plugin.Firebase/issues/807)), reference the matching provider in your app:
+
+- On Android, .NET MAUI 11 resolves `Xamarin.AndroidX.Credentials` 1.6.x, while `Xamarin.Firebase.Auth` 123.0.0 pulls in the 1.2.x Play Services provider. To avoid `NU1608`, reference a provider version that matches the Credentials version in your app. For example, with Credentials 1.6.0.1, add this to your `.csproj`:
+
 ```xml
 <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
   <PackageReference Include="Xamarin.AndroidX.Credentials.PlayServicesAuth" Version="1.6.0.1" />
@@ -78,7 +67,11 @@ Since code should be documenting itself you can also take a look at the followin
 
 ### Native provider credentials
 
-Provider SDKs create native Firebase credentials in platform-specific code. After you create a native `Firebase.Auth.AuthCredential`, pass it through the cross-platform Auth entry point to keep exception handling and user conversion consistent:
+Obtain a `Firebase.Auth.AuthCredential` in platform-specific code using the [provider SDK](https://firebase.google.com/docs/auth).
+
+**Plugin.Firebase.Auth 5.0.1 and earlier** — Use the native default Auth instance (`Firebase.Auth.FirebaseAuth.Instance` on Android or `Firebase.Auth.Auth.DefaultInstance` on iOS) to sign in. To link a credential, use that instance’s current user. The plugin reads the same auth state through `CrossFirebaseAuth.Current.CurrentUser`.
+
+**Next Auth release** — The Android and iOS versions of `IFirebaseAuth` add `SignInWithCredentialAsync` and `LinkWithCredentialAsync`. Use these methods in platform-specific code for the plugin’s exception handling and user conversion.
 
 ```csharp
 using Plugin.Firebase.Auth;
@@ -93,6 +86,8 @@ var user = await CrossFirebaseAuth.Current.SignInWithCredentialAsync(credential)
 ```
 
 Use `LinkWithCredentialAsync(credential)` the same way when linking a provider credential to the current user.
+
+If you use your own `IFirebaseAuth` implementation, these two methods throw `NotSupportedException` unless it implements them. Implementing them needs a project that targets the platforms you support (Android, iOS or both), because `AuthCredential` does not exist for `net10.0`.
 
 ### Updating profile data
 
@@ -121,11 +116,11 @@ var user = await CrossFirebaseAuth.Current.SignInWithPhoneNumberVerificationCode
 
 Android differs from iOS in these ways:
 - A repeat call for a phone number that already received a code sends a new code: the plugin passes the native resend token (`ForceResendingToken`), so Firebase starts a new verification, as a "Resend" button expects. Until the new code is sent, sign-in keeps using the previous code, also if the new verification fails or times out.
-- A call for the same number while the previous call is still pending returns that call's task.
+- A call for the same number while the previous call is still pending shares that call's result. A double tap calls the native SDK only once. The plugin calls it again, and restarts the timeout for all pending callers, if the current activity is a different one, if the plugin saw an activity used for this pending verification stop since the last native call, or if that call is old enough that the native SDK no longer reuses its session. Such a repeat call doesn't pass the resend token, so it doesn't force a new code, and the native SDK may ignore it while it still has a session for the number.
 - A call for a different phone number cancels the task of an earlier call that is still pending. Sign-in then uses only the new number's verification.
-- Before it sends the code, the native SDK runs app verification, which can show a reCAPTCHA challenge in a browser tab. The native SDK can drop the callbacks if the activity stops before the code is sent, for example when the user switches to another app. If the native SDK reports no sent code, completion or failure within five minutes of the call, the task faults with `TimeoutException`; call `VerifyPhoneNumberAsync` again. Apply a shorter timeout of your own if your UI needs one.
-- The task also completes if Firebase verifies the number without sending a code. In firebase-auth 23.x that only happens for test numbers set up with the native `FirebaseAuthSettings.setAutoRetrievedSmsCodeForPhoneNumber` setting, which the plugin doesn't wrap; in production a code is always sent. Sign-in and link then use that credential and ignore their code argument until the next `VerifyPhoneNumberAsync` call. When Android retrieves the SMS automatically after sending a code, the code you pass is still used.
-- The native callbacks arrive on the main thread. Don't block on the task with `Wait()` or `Result` from the UI thread, which deadlocks; await it instead.
+- Before it sends the code, the native SDK runs app verification, which can show a reCAPTCHA challenge in a browser tab. The native SDK can drop the callbacks if an activity used for the verification stops before the code is sent, for example when the user switches to another app. If the native SDK reports no sent code, completion or failure within five minutes of the last native call, the task faults with `TimeoutException`; call `VerifyPhoneNumberAsync` again. A retry can therefore keep an earlier call waiting for more than five minutes in total. Apply a shorter timeout of your own if your UI needs one.
+- The task also completes if Firebase verifies the number without sending a code. In firebase-auth 23.x that only happens for test numbers set up with the native `FirebaseAuthSettings.setAutoRetrievedSmsCodeForPhoneNumber` setting, which the plugin doesn't wrap; in production a code is always sent. Sign-in and link then use that credential and ignore their code argument until a code is sent or the next `VerifyPhoneNumberAsync` call. A repeat call that attaches to the number's previous verification can also complete this way, if Android retrieves the previous SMS automatically before the new code is sent. When Android retrieves the SMS automatically after sending a code, the code you pass is still used.
+- The native callbacks arrive on the main thread, and the plugin starts the native verification there too. A call from another thread returns its task right away and the verification starts once the main thread is free, with the activity that is current then. If a later call for a different number starts first, the task of the waiting call is canceled. Don't block the UI thread on the task with `Wait()` or `Result`, which deadlocks; await it instead.
 
 ## Language
 
@@ -202,6 +197,8 @@ In the sign-up action, after the user chooses to create an account:
 await CrossFirebaseAuth.Current.CreateUserAsync(email, password);
 ```
 
+On Android and iOS, `IFirebaseAuth` gains `SignInWithCredentialAsync(AuthCredential)` and `LinkWithCredentialAsync(AuthCredential)`. Custom implementations don't have to add them. The default versions throw `NotSupportedException`.
+
 ### Android phone verification
 
 On Android, `VerifyPhoneNumberAsync` now completes once the verification code has been sent, as on iOS. Previously it completed right after starting native verification. This changes behavior in these ways:
@@ -209,8 +206,8 @@ On Android, `VerifyPhoneNumberAsync` now completes once the verification code ha
 - Verification failures, such as an invalid phone number or an exceeded SMS quota, fault the task with `CrossPlatformFirebaseAuthException`. Previously they were dropped, and the next sign-in or link call failed or used an old verification ID.
 - If the native SDK reports no sent code, completion or failure within five minutes, for example because it dropped the callbacks when the activity stopped, the task faults with `TimeoutException`.
 - Code that blocks on the task from the UI thread, with `Wait()` or `Result`, now deadlocks because Android delivers the callbacks on the main thread. Await the task instead.
-- A repeat call for a number that already received a code now sends a new code, using the native resend token. Previously the native SDK could reuse its session for that number and send nothing. A call for the same number while the previous call is still pending returns that call's task, and a call for a different number cancels a still-pending earlier task.
-- A verification completed without a code, which in firebase-auth 23.x only happens for natively configured test numbers, completes the task, and sign-in or link uses that credential. Previously that credential was ignored.
+- A repeat call for a number that already received a code now sends a new code, using the native resend token. Previously the native SDK could reuse its session for that number and send nothing. A call for the same number while the previous call is still pending shares that call's result, and a call for a different number cancels a still-pending earlier task.
+- A verification completed before a code is sent completes the task, and sign-in or link uses that credential until a code is sent or the next `VerifyPhoneNumberAsync` call. In firebase-auth 23.x that happens for natively configured test numbers, or if Android automatically retrieves the previous SMS during a repeat call. Previously that credential was ignored.
 
 ### Typed claim reads
 
@@ -234,6 +231,8 @@ On Android, `VerifyPhoneNumberAsync` now completes once the verification code ha
   - Digits the parser has already rounded away can't be recovered. For example, it parses 1.0000000000000001 as 1, and 255.00000000000000000000000000000000000000000001 as 255, which then fits a `byte`.
   - Android parses such numbers as `double`, so there they keep only `double` precision, and the same claim can convert differently on the two platforms. Untyped reads (`Claims`, or `GetClaim<object>`) still return these numbers as `double` on iOS, now the same correctly rounded `double` as `GetClaim<double>`. Previously the last digits could be off.
 
+A JSON `null` inside a list or object claim is kept as `null` when the requested element or value type can hold it, such as `List<long?>`, `List<string>` or `Dictionary<string, object>`. Read into a non-nullable value type, such as `List<long>` or `Dictionary<string, bool>`, it throws `ArgumentNullException`. Previously, on iOS, a `null` inside a list claim threw `NullReferenceException` for every element type, also when the list was read through `Claims` (#777).
+
 On iOS, read each claim as its JSON type and convert it in your own code if you relied on the old coercions.
 
 `GetClaim<T>` throws `KeyNotFoundException` on both platforms when the token has no claim with the requested key. Previously iOS threw `NullReferenceException` (#778). Android already threw `KeyNotFoundException`. If you caught `NullReferenceException` for a missing claim on iOS, catch `KeyNotFoundException` instead, or check `Claims.ContainsKey(key)` first.
@@ -246,6 +245,7 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within five minutes. A repeat call for the same number sends a new code. See the migration notes above.
   - `GetClaim<T>` converts numeric claims to any requested numeric or enum type on both platforms, truncates fractional values toward zero, throws `OverflowException` for out-of-range values, and throws `InvalidCastException` instead of coercing claims between JSON types (issues #709, #710).
   - iOS: `GetClaim<T>` throws `KeyNotFoundException` for a missing claim, as on Android, instead of `NullReferenceException` (#778).
+  - iOS: a JSON `null` inside a list claim is kept, or throws `ArgumentNullException` for a non-nullable element type, instead of always throwing `NullReferenceException` (#777).
   - Set `CrossPlatformFirebaseAuthException.NativeErrorCode` on Android in trimmed (Release) builds, where it was always `null`.
   - Add `net11.0`, `net11.0-android` and `net11.0-ios` target frameworks alongside `net10.0`. .NET MAUI 11 Android apps need an explicit `Xamarin.AndroidX.Credentials.PlayServicesAuth` reference; see [Android specifics](#android-specifics).
 - Version 5.0.1

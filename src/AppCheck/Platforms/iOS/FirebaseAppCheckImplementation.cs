@@ -1,8 +1,6 @@
-using System.Runtime.InteropServices;
 using Firebase.AppCheck;
 using Firebase.Core;
 using Foundation;
-using ObjCRuntime;
 
 namespace Plugin.Firebase.AppCheck;
 
@@ -16,14 +14,6 @@ public sealed class FirebaseAppCheckImplementation : IFirebaseAppCheck
     // the record of the provider set for the default app.
     private static readonly AppCheckStartupProviderInstaller Installer =
         new(IsDefaultAppConfigured, SetProviderFactory);
-
-    private static readonly IntPtr AppClassHandle = Class.GetHandle(typeof(App));
-    private static readonly IntPtr IsDefaultAppConfiguredSelector = Selector.GetHandle("isDefaultAppConfigured");
-
-    // Class methods live on the metaclass, so the selector is looked up there rather than on the class itself.
-    private static readonly bool HasIsDefaultAppConfigured =
-        AppClassHandle != IntPtr.Zero
-            && ClassRespondsToSelector(ObjectGetClass(AppClassHandle), IsDefaultAppConfiguredSelector) != 0;
 
     /// <summary>
     /// Configures the Firebase AppCheck service with the specified options.
@@ -80,24 +70,8 @@ public sealed class FirebaseAppCheckImplementation : IFirebaseAppCheck
             _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Configure() validates the provider.")
         };
 
-    // Uses +[FIRApp isDefaultAppConfigured], the FirebaseCore-internal check that Firebase's own SDKs use. The public
-    // +[FIRApp defaultApp] logs I-COR000003 when no default app exists, which is the normal state when Configure()
-    // runs before CrossFirebase.Initialize(). The internal method isn't bound, so it is called through the
-    // Objective-C runtime, with +defaultApp as the fallback for a FirebaseCore version that doesn't have it.
-    private static bool IsDefaultAppConfigured() =>
-        HasIsDefaultAppConfigured
-            ? SendByteMessage(AppClassHandle, IsDefaultAppConfiguredSelector) != 0
-            : App.DefaultInstance != null;
-
-    [DllImport(Constants.ObjectiveCLibrary, EntryPoint = "object_getClass")]
-    private static extern IntPtr ObjectGetClass(IntPtr obj);
-
-    // BOOL is one byte on every iOS ABI (bool on arm64, signed char on x86_64), so it is read as a byte.
-    [DllImport(Constants.ObjectiveCLibrary, EntryPoint = "class_respondsToSelector")]
-    private static extern byte ClassRespondsToSelector(IntPtr cls, IntPtr selector);
-
-    [DllImport(Constants.ObjectiveCLibrary, EntryPoint = "objc_msgSend")]
-    private static extern byte SendByteMessage(IntPtr receiver, IntPtr selector);
+    // Logs I-COR000003 when no default app exists, which is the normal state before CrossFirebase.Initialize().
+    private static bool IsDefaultAppConfigured() => App.DefaultInstance != null;
 
     /// <summary>
     /// Gets a Firebase AppCheck token, optionally forcing a refresh.

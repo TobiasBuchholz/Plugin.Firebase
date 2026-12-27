@@ -1,6 +1,13 @@
 # Plugin.Firebase
 
-This is a wrapper library around the native Android and iOS Firebase SDKs which includes cross-platform APIs for most of the Firebase features. Documentation and the included sample app are MAUI-centric, but the plugin should be usable in any cross-platform .NET 10+ project.
+This is a wrapper library around the native Android and iOS Firebase SDKs which includes cross-platform APIs for most of the Firebase features. Documentation and the included sample app are MAUI-centric, but the plugin is also usable in compatible non-MAUI .NET 10 and .NET 11 mobile projects.
+
+## Next release upgrade notes
+
+- The packages target .NET 10 and .NET 11, including Android and iOS. Use the matching .NET MAUI version for MAUI apps. Compatible non-MAUI apps are also supported.
+- The minimum Firebase iOS binding version is 12.19.3. The minimum OS versions are iOS 15 and Android API 23 (.NET 10) or API 24 (.NET 11).
+- The bundled `Plugin.Firebase` package ends at 4.2.1. Follow the [bundle migration guide](docs/bundled.md) to switch to Core and the feature packages your app uses.
+- Review the package-specific changes and migration guidance before upgrading: [Auth](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/auth.md), [Cloud Messaging](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/cloud_messaging.md), [Firestore](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/firestore.md), [Functions](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/functions.md), and [Storage](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/storage.md).
 
 ## v4.0 Upgrade Notes
 - The experience of building projects using this plugin has been improved on Windows / Visual Studio. Issues related to hanging builds caused by XamarinBuildDownload and long path issues affecting iOS NuGet packages have been mitigated, if not commpletely resolved.

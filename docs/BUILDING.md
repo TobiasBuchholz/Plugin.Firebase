@@ -188,7 +188,7 @@ Default emulator ports are Auth `9099`, Firestore `8080`, Functions `5001`, and 
 
 The Firestore emulator loads `tests/cloud-functions/firestore.rules`. The rules leave every path open, except that reads from a collection named `listener_denied` are rejected. Snapshot listener error tests rely on that, so keep the collection name out of other tests.
 
-Analytics, Remote Config, Performance Monitoring ingestion, and App Check token tests are skipped on the emulator backend because Firebase does not provide local emulators for those products. Use the real backend below when validating them.
+Analytics SDK tests, Remote Config, Performance Monitoring ingestion, and App Check token tests are skipped on the emulator backend because Firebase does not provide local emulators for those products. Use the real backend below when validating them. Analytics consent and event parameter converter tests run on both backends.
 
 Performance Monitoring still runs wrapper contract tests on the default emulator-backed app because custom traces and HTTP metrics can be created with dummy Firebase options. Those tests validate the local SDK calls and wrapper behavior only; automated tests do not wait for traces or metrics to appear in the Firebase Console.
 

@@ -87,10 +87,7 @@ public static class DictionaryExtensions
                 );
                 break;
             default:
-                if(pair.Value is Enum @enum) {
-                    nsDictionary.Add((NSString) pair.Key, new NSNumber(Convert.ToInt64(@enum)));
-                    break;
-                } else if(pair.Value == null) {
+                if(pair.Value == null) {
                     nsDictionary.Add((NSString) pair.Key, new NSNull());
                     break;
                 } else {

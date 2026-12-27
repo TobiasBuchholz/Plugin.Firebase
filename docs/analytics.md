@@ -67,6 +67,21 @@ Since code should be documenting itself you can also take a look at the followin
 - [src/.../IFirebaseAnalytics.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Analytics/Shared/IFirebaseAnalytics.cs)
 - [tests/.../AnalyticsFixture.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/Plugin.Firebase.IntegrationTests/Analytics/AnalyticsFixture.cs)
 
+### Event parameter types
+
+For both `LogEvent` and `SetDefaultEventParameters`, use `string`, `long` or `double` for portable scalar values.
+The plugin also converts `int`, `short`, `float` and `bool`, but the native SDK may ignore these values, particularly
+for default parameters on Android.
+
+**Breaking change in the next major release** — Both platforms throw `ArgumentException` for enum and `char` values,
+including values in nested dictionaries. Earlier versions converted enums to numbers on iOS and accepted `char`
+on Android. To preserve those representations, convert the values explicitly before passing them to Analytics.
+
+```c#
+analytics.LogEvent("open", ("source", (long) MyEnum.Push));
+analytics.LogEvent("result", ("grade", 'A'.ToString()));
+```
+
 ### Default event parameters
 
 Default event parameters are included with every subsequent event. Event-specific parameters take precedence when they use the
@@ -88,6 +103,8 @@ analytics.SetDefaultEventParameters((IDictionary<string, object>) null);
 Passing a typed null to the dictionary overload clears all default event parameters.
 
 ## Release notes
+- Next major release
+  - [Convert enum and `char` event parameters explicitly](#event-parameter-types) on Android and iOS (#957).
 - Version 3.1.2
   - Add collections support for Analytics (PR #432)
 - Version 3.1.1

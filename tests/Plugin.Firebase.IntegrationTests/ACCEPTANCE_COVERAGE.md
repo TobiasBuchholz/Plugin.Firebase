@@ -8,7 +8,7 @@ Run `scripts/check-integration-coverage.rb` after adding or renaming fixtures. T
 
 | Package | Default emulator gate | Real backend | Opt-in/manual | Notes |
 |---|---:|---:|---:|---|
-| Analytics | No | Yes | No | Verifies SDK acceptance and observable local state; Firebase Console ingestion is not asserted. |
+| Analytics | Partial | Yes | No | Consent mapping and event parameter conversion, including rejection of enums and `char`, run on both backends. Real Firebase tests verify SDK acceptance and observable local state without asserting Console ingestion. |
 | App Check | Partial | Optional | `PLUGIN_FIREBASE_RUN_APPCHECK_TOKEN_TESTS` | Disabled/debug/provider behavior is automatic. On Android, provider changes after initialization and the `Disabled`-after-install rejection are checked against the installed native factory. On iOS, the default app's native App Check instance is checked against the launch provider, configuring a different provider after initialization throws and names the provider the plugin recorded, that recorded provider is accepted as a no-op, and `PlayIntegrity` is rejected; the recording rules, including the case where the plugin set no provider, are unit tested. Token enforcement requires a real project. |
 | Auth | Yes | Partial | `PLUGIN_FIREBASE_RUN_PHONE_AUTH_TESTS` | Email/password, anonymous, custom tokens, email links, metadata, and claims are covered. Phone auth requires external credentials. |
 | Core initialization | Yes | Yes | No | Verifies that every package resolves after `CrossFirebase.Initialize`, plus singleton dispose/reacquire behavior, without reconfiguring initialized native SDKs. |

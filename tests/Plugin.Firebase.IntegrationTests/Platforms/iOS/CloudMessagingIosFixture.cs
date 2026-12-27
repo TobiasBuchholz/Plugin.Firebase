@@ -113,6 +113,34 @@ public sealed class CloudMessagingIosFixture
         Assert.Null(Messaging.SharedInstance.FcmToken);
     }
 
+    [EmulatorBackendIosFact]
+    public async Task raises_token_changed_on_refresh_only_when_a_token_is_cached()
+    {
+        const string cachedToken = "synthetic-cached-token";
+        const string deliveredToken = "synthetic-delivered-token";
+        var sut = Sut;
+        var tokens = new List<string?>();
+        EventHandler<FCMTokenChangedEventArgs> handler = (_, args) => tokens.Add(args.Token);
+        Assert.Null(Messaging.SharedInstance.FcmToken);
+
+        sut.TokenChanged += handler;
+        try {
+            await sut.OnTokenRefreshAsync();
+            Assert.Empty(tokens);
+
+            sut.DidReceiveRegistrationToken(Messaging.SharedInstance, deliveredToken);
+            Assert.Equal(deliveredToken, Assert.Single(tokens));
+
+            SetCachedNativeToken(new Foundation.NSString(cachedToken));
+            await sut.OnTokenRefreshAsync();
+            Assert.Equal([deliveredToken, cachedToken], tokens);
+        }
+        finally {
+            sut.TokenChanged -= handler;
+            SetCachedNativeToken(Foundation.NSNull.Null);
+        }
+    }
+
     // Only a real backend issues tokens, so this sets the token that the native SDK keeps in memory. NSNull clears it.
     private static void SetCachedNativeToken(Foundation.NSObject token)
     {
@@ -307,6 +335,30 @@ public sealed class CloudMessagingIosFixture
         Assert.Equal("orders/42", notification.Data["route"]);
         Assert.Equal(("", "Data title"), (notification.Body, notification.Title));
         Assert.Equal("https://example.com/image.png", notification.ImageUrl);
+    }
+
+    [IosFact]
+    public void converts_string_alert_payload_with_image_url()
+    {
+        var userInfo = new NSDictionary(
+            "aps", new NSDictionary("alert", "Hello"),
+            "fcm_options", new NSDictionary("image", "https://example.com/image.png"));
+
+        var notification = userInfo.ToFCMNotification();
+
+        Assert.Equal(("Hello", ""), (notification.Body, notification.Title));
+        Assert.Equal("https://example.com/image.png", notification.ImageUrl);
+    }
+
+    [IosFact]
+    public void converts_string_alert_payload_without_image_to_null_image_url()
+    {
+        var userInfo = new NSDictionary("aps", new NSDictionary("alert", "Hello"));
+
+        var notification = userInfo.ToFCMNotification();
+
+        Assert.Equal(("Hello", ""), (notification.Body, notification.Title));
+        Assert.Null(notification.ImageUrl);
     }
 
     [IosFact]

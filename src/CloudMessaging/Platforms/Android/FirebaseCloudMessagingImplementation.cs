@@ -15,6 +15,12 @@ namespace Plugin.Firebase.CloudMessaging;
 
 public sealed class FirebaseCloudMessagingImplementation : DisposableBase, IFirebaseCloudMessaging
 {
+    private const string IntentKeyMessageId = "google.message_id";
+
+    // The messages whose tap was already raised in this process. The Firebase SDK tracks message IDs the same way to
+    // log a notification open once. It is static because an activity's intent outlives a disposed instance.
+    private static readonly HashSet<string> _handledMessageIds = new();
+
     private static Context _context;
 
     public static string IntentKeyFCMNotification { get; set; } = "intent_key_fcm_notification";
@@ -125,16 +131,30 @@ public sealed class FirebaseCloudMessagingImplementation : DisposableBase, IFire
 
     public static void OnNewIntent(Intent intent)
     {
-        if(intent.IsNotificationTappedIntent(IntentKeyFCMNotification)) {
+        if(intent.IsNotificationTappedIntent(IntentKeyFCMNotification) && !IsHandledRemoteTap(intent)) {
             ((FirebaseCloudMessagingImplementation) CrossFirebaseCloudMessaging.Current).HandleNotificationFromIntent(intent);
         }
+    }
+
+    // An intent that still has the local notification extra is always a new tap, because handling it removes the extra.
+    private static bool IsHandledRemoteTap(Intent intent)
+    {
+        return !intent.HasExtra(IntentKeyFCMNotification)
+            && intent.GetStringExtra(IntentKeyMessageId) is { } messageId
+            && _handledMessageIds.Contains(messageId);
     }
 
     private void HandleNotificationFromIntent(Intent intent)
     {
         var notification = intent.GetNotificationFromExtras(IntentKeyFCMNotification);
-        OnNotificationTapped(notification);
+        // The intent is consumed before the tap is raised, so that handling it again doesn't raise the tap twice,
+        // even if a subscriber throws.
         intent.RemoveExtra(IntentKeyFCMNotification);
+        var messageId = intent.GetStringExtra(IntentKeyMessageId);
+        if(!string.IsNullOrEmpty(messageId)) {
+            _handledMessageIds.Add(messageId);
+        }
+        OnNotificationTapped(notification);
     }
 
     /// <summary>

@@ -9,13 +9,13 @@ Firebase App Check helps protect backend resources from abuse by ensuring reques
 ## Setup
 
 - Follow the instructions for the [basic setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/README.md#basic-setup).
-- Configure App Check **before** calling `CrossFirebase.Initialize()`. On iOS, `Configure()` sets the native provider factory right away, so it is in place when Firebase configures the default app. On Android, the plugin uses an initialization hook to install the provider factory after `InitializeApp()`.
+- Call `CrossFirebaseAppCheck.Configure(options)` **before** `CrossFirebase.Initialize()`. This order works with App Check 4.0.0 and the next release. On iOS, 4.0.0 installs the factory through the Core initialization hook. The next release sets it immediately. On Android, installation runs after the default app is initialized.
 
 ```c#
 using Plugin.Firebase.AppCheck;
 
 #if IOS
-CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);   // sets the native provider factory
+CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);   // select the provider before initialization
 CrossFirebase.Initialize();                                // the default app reads it here
 #elif ANDROID
 CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);   // registers an "after initialize" hook
@@ -23,12 +23,12 @@ CrossFirebase.Initialize(activity, activityProvider);      // hook fires here
 #endif
 ```
 
-> **Note:** On Android, calling `Configure()` _after_ `CrossFirebase.Initialize()` also works: the provider factory is installed immediately (see [Changing the provider after initialization (Android)](#changing-the-provider-after-initialization-android)). On iOS the provider factory has to be set before `CrossFirebase.Initialize()`; Firebase documents that a later change does not take effect (see [Configuring after initialization (iOS)](#configuring-after-initialization-ios)). Calling it before initialization is the recommended pattern because it behaves the same on both platforms and avoids a window where Firebase is alive without a provider.
+The sections on [changing providers on Android](#changing-the-provider-after-initialization-android) and [late configuration on iOS](#configuring-after-initialization-ios) describe the **next App Check release**. In 4.0.0, a later `Configure()` call can return without changing the installed provider. On iOS, this also applies to the next release. Select the provider before startup instead.
 
 ### Providers
 | Provider | Platforms | Typical usage |
 |---|---|---|
-| `Disabled` | All | No provider installed. The default on Android. On iOS, the native SDK uses `DeviceCheck` when no factory is set, so configure `Disabled` before initialization to turn App Check off. |
+| `Disabled` | All | No provider installed. The default on Android. On iOS, configure `Disabled` before initialization to override the [native default](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAppCheck/Sources/DefaultProviderFactory/FIRDefaultProviderFactory.m#L25-L43) (with Firebase iOS SDK 12.19.3, debug provider on simulators and DeviceCheck on devices). |
 | `Debug` | iOS, Android | Development / CI — prints a debug token to the console |
 | `DeviceCheck` | iOS | Production fallback on older devices |
 | `AppAttest` | iOS (14+) | Production (preferred on iOS) |
@@ -43,6 +43,7 @@ On Android, `Configure()` maps to the native `FirebaseAppCheck.installAppCheckPr
 - Configuring `Debug` or `PlayIntegrity` after `CrossFirebase.Initialize()` installs that provider factory right away, in place of any factory installed before. Configuring the provider that is already installed does nothing. The plugin only tracks factories it installed itself, so it doesn't see one installed directly through the native binding.
 - The native SDK has no API to remove an installed provider factory. While one is installed on the default Firebase app, `Configure(AppCheckOptions.Disabled)` throws an `InvalidOperationException`, and the provider stays active until the app process restarts. To run without App Check, don't configure a provider in that process.
 - Android can recreate the activity without restarting the process (for example after a language or font-size change), so code in `OnCreate` runs again. A `Configure(AppCheckOptions.Disabled)` there throws if an earlier activity in the same process installed a provider, even when it comes before `CrossFirebase.Initialize()`. Catch the exception there to keep the installed provider.
+- If you first call `Configure()` after Android initialization, the hook runs once immediately. If you later delete and recreate the default app, call `Configure()` again after the replacement exists. A call made while the app is missing can leave the replacement without a provider ([#877](https://github.com/TobiasBuchholz/Plugin.Firebase/issues/877)).
 - Configuring `Disabled` while no provider factory is installed does not throw. Before the first `CrossFirebase.Initialize()`, it replaces a provider that was configured earlier. A factory belongs to the Firebase app it was installed on, so after that app is deleted, `Disabled` is accepted again.
 
 ```c#
@@ -70,7 +71,7 @@ without a provider factory. Please register a provider factory using
 `AppCheck.setAppCheckProviderFactory(_ ,forAppName:)` method.
 ```
 
-**This is expected and harmless.** It confirms that App Check is properly disabled — no provider factory is installed, so no App Check tokens are generated or attached to requests. Without this explicit clearing, the native SDK may auto-register a default `DeviceCheckProviderFactory` when the `FirebaseAppCheck.framework` is linked, which would produce invalid placeholder tokens on simulators and cause `CrossPlatformFirebaseAuthException: The supplied auth credential is malformed or has expired` errors on Auth and Functions requests.
+**This is expected and harmless.** It confirms that App Check is properly disabled — no provider factory is installed, so no App Check tokens are generated or attached to requests.
 
 ### iOS enablement
 App Check for iOS uses `AdamE.Firebase.iOS.AppCheck`.

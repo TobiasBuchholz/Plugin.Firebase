@@ -33,10 +33,7 @@ public sealed class FirebaseAppCheckImplementation : IFirebaseAppCheck
         SetProviderFactory(options.Provider);
     }
 
-    // Disabled clears the factory. FirebaseAppCheck installs a DeviceCheck factory as the native default when it is
-    // linked, and DeviceCheck produces placeholder tokens where it fails (simulators), which Auth and Functions then
-    // attach to requests and the backend rejects ("The supplied auth credential is malformed or has expired"). With no
-    // factory, FIRAppCheck.initWithApp: returns nil, so no App Check tokens are attached.
+    // Disabled clears the native default factory so Firebase does not attach App Check tokens.
     private static void SetProviderFactory(AppCheckProviderType provider)
     {
         var factory = CreateProviderFactory(provider);

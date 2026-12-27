@@ -13,7 +13,7 @@ public interface IFirebaseAppCheck : IDisposable
     /// right away. On iOS, the native SDK reads the provider factory only when Firebase configures an app, so after
     /// the default app is configured, configuring the provider the plugin installed does nothing. Any other provider
     /// throws, and so does every provider when the plugin installed none, because the native default
-    /// (<c>DeviceCheck</c>) or a factory the app set natively may be in effect.
+    /// provider or a factory the app set natively may be in effect.
     /// </remarks>
     /// <param name="options">The AppCheck options to apply.</param>
     /// <exception cref="NotSupportedException">

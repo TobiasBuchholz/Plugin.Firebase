@@ -21,6 +21,8 @@ View the [v4.0 pull request](https://github.com/TobiasBuchholz/Plugin.Firebase/p
 
 ## Supported features
 
+The guides on `development` include changes for the next release, including the .NET 10 and 11 package targets. Check the README of the NuGet version you installed for its supported APIs.
+
 | Feature                                                                         | Plugin                                                                                                                       | Version                                                                                                                                                               |
 |---------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [Analytics](https://firebase.google.com/docs/analytics)                         | [Plugin.Firebase.Analytics](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/analytics.md)            | [![NuGet](https://img.shields.io/nuget/v/plugin.firebase.analytics.svg?maxAge=86400&style=flat)](https://www.nuget.org/packages/Plugin.Firebase.Analytics/)           |
@@ -112,6 +114,7 @@ Initialize the plugin in your `MauiProgram.cs` like this:
 
 ```c#
 using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.LifecycleEvents;
 using Plugin.Firebase.Auth;
 
 #if IOS
@@ -152,6 +155,19 @@ public static class MauiProgram
 }
 ```
 This is the core setup used with the feature packages. The bundled `Plugin.Firebase` package is deprecated and gets no further versions; [docs/bundled.md](docs/bundled.md) explains how to move off it.
+
+On both platforms, `CrossFirebase.Initialize` ignores `name` unless you also pass `firebaseOptions`. A named app alone does not create the default app.
+
+Android calls `OnCreate` again when it recreates an activity. The example above can run each time. If you supply explicit `FirebaseOptions`, the native SDK rejects a second initialization with the same app name. For the default app, use `TryGetDefaultApp` (Core 4.1.0 or later) to pass your `options` only when the app is missing.
+
+```csharp
+CrossFirebase.Initialize(
+    activity,
+    () => Platform.CurrentActivity,
+    CrossFirebase.TryGetDefaultApp(out var _) ? null : options);
+```
+
+Use `out var _` so the discard works even inside the `(activity, _)` callback above. This still updates the activity locator and runs the initialization hooks. An existing default app keeps its original options, including those loaded from resources. For a named app, check that specific name before initializing it.
 
 Ensure the `ApplicationId` in your `.csproj` file matches the `bundle_id` and `package_name` inside of the `[GoogleService-Info.plist|google-services.json]` files:
 ```xml

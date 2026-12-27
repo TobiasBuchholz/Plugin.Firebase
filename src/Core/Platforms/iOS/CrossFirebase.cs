@@ -10,7 +10,7 @@ public static class CrossFirebase
     /// <summary>
     /// Initializes Firebase on iOS.
     /// </summary>
-    /// <param name="name">Optional name for the Firebase app instance.</param>
+    /// <param name="name">Optional app name. Ignored when <paramref name="firebaseOptions"/> is null.</param>
     /// <param name="firebaseOptions">Optional Firebase configuration options.</param>
     public static void Initialize(string? name = null, Options? firebaseOptions = null)
     {

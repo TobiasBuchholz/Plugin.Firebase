@@ -72,7 +72,7 @@ public sealed class CrossFirebaseInstallations
     public static void Dispose()
     {
         if(_implementation is { IsValueCreated: true }) {
-            _implementation.Value.Dispose();
+            _implementation.Value?.Dispose();
             _implementation = new Lazy<IFirebaseInstallations>(CreateInstance, LazyThreadSafetyMode.PublicationOnly);
         }
     }

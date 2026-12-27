@@ -48,7 +48,7 @@ namespace Plugin.Firebase.CloudMessaging
         public static void Dispose()
         {
             if(_implementation != null && _implementation.IsValueCreated) {
-                _implementation.Value.Dispose();
+                _implementation.Value?.Dispose();
                 _implementation = new Lazy<IFirebaseCloudMessaging>(
                     CreateInstance,
                     LazyThreadSafetyMode.PublicationOnly

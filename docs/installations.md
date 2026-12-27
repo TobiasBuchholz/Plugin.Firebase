@@ -20,6 +20,23 @@ var token = await CrossFirebaseInstallations.Current.GetTokenAsync();
 var refreshedToken = await CrossFirebaseInstallations.Current.GetTokenAsync(forceRefresh: true);
 ```
 
+## Token timing
+
+Use `GetTokenResultAsync()` when you need timing information alongside the token. Like `GetTokenAsync()`, it accepts `forceRefresh: true` to request a fresh token.
+
+```c#
+var result = await CrossFirebaseInstallations.Current.GetTokenResultAsync();
+```
+
+| `IInstallationTokenResult` property | Android | iOS |
+| --- | --- | --- |
+| `Token` | Installation auth token | Installation auth token |
+| `ExpirationDate` | `null` | Expiration as a `DateTimeOffset` |
+| `TokenCreationTimestamp` | Creation time converted from Unix seconds to a `DateTimeOffset` | `null` |
+| `TokenLifetime` | Full lifetime converted from seconds to a `TimeSpan` | `null` |
+
+Android's `getTokenExpirationTimestamp()` reports the full lifetime starting at token creation. A cached token may have less time remaining. To calculate its expiration in your app, add `TokenLifetime` to `TokenCreationTimestamp`.
+
 ## Delete the current installation
 
 `DeleteAsync()` deletes the current Firebase installation data from the client and Firebase backend. Firebase may create a new installation ID later if another Firebase service needs one.

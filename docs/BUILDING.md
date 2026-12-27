@@ -452,7 +452,9 @@ Use a real Firebase project configured for the test app. On iOS, use a physical 
 
 Use the device test commands in the [integration harness README](../tests/Plugin.Firebase.IntegrationTests/README.md). Rebuild the test app when switching modes.
 
-### Installations (optional destructive)
+### Installations
+
+The installation ID and token tests use a real Firebase project. They check token strings and native timing information with and without forced refresh. No additional setup is required for these tests.
 
 The Firebase Installations delete test is skipped by default. To run it, set `PLUGIN_FIREBASE_RUN_INSTALLATIONS_DELETE_TESTS=1`. This deletes the current Firebase installation ID and may affect other Firebase services tied to that installation.
 

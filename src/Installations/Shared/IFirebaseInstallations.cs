@@ -19,6 +19,13 @@ public interface IFirebaseInstallations : IDisposable
     Task<string> GetTokenAsync(bool forceRefresh = false);
 
     /// <summary>
+    /// Gets an installation auth token and its platform-specific timing information.
+    /// </summary>
+    /// <param name="forceRefresh">If true, bypasses cached tokens when possible.</param>
+    /// <returns>The token and the timing information reported by the native SDK.</returns>
+    Task<IInstallationTokenResult> GetTokenResultAsync(bool forceRefresh = false);
+
+    /// <summary>
     /// Deletes the current Firebase installation data from the client and Firebase backend.
     /// </summary>
     Task DeleteAsync();

@@ -40,6 +40,27 @@ public class InstallationsFixture
         Assert.False(string.IsNullOrWhiteSpace(refreshedToken));
     }
 
+    [RealFirebaseFact]
+    public async Task gets_installation_token_results_with_native_timing()
+    {
+        var installations = CrossFirebaseInstallations.Current;
+        var initial = await installations.GetTokenResultAsync();
+        var refreshed = await installations.GetTokenResultAsync(forceRefresh: true);
+
+        foreach(var result in new[] { initial, refreshed }) {
+            Assert.False(string.IsNullOrWhiteSpace(result.Token));
+#if ANDROID
+            Assert.Null(result.ExpirationDate);
+            Assert.True(result.TokenCreationTimestamp > DateTimeOffset.UnixEpoch);
+            Assert.True(result.TokenLifetime > TimeSpan.Zero);
+#elif IOS
+            Assert.True(result.ExpirationDate > DateTimeOffset.UnixEpoch);
+            Assert.Null(result.TokenCreationTimestamp);
+            Assert.Null(result.TokenLifetime);
+#endif
+        }
+    }
+
     [RealFirebaseOptInFact(IntegrationTestOptions.RunInstallationsDeleteTestsEnvironmentVariableName)]
     public async Task deletes_installation_when_enabled_via_environment()
     {

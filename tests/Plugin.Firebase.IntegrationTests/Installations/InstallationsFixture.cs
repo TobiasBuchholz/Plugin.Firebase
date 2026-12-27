@@ -23,8 +23,8 @@ public class InstallationsFixture
     [RealFirebaseFact]
     public async Task gets_stable_installation_id()
     {
-        var firstInstallationId = await CrossFirebaseInstallations.GetIdAsync();
-        var secondInstallationId = await CrossFirebaseInstallations.GetIdAsync();
+        var firstInstallationId = await CrossFirebaseInstallations.Current.GetIdAsync();
+        var secondInstallationId = await CrossFirebaseInstallations.Current.GetIdAsync();
 
         Assert.False(string.IsNullOrWhiteSpace(firstInstallationId));
         Assert.Equal(firstInstallationId, secondInstallationId);
@@ -33,8 +33,8 @@ public class InstallationsFixture
     [RealFirebaseFact]
     public async Task gets_installation_tokens()
     {
-        var token = await CrossFirebaseInstallations.GetTokenAsync();
-        var refreshedToken = await CrossFirebaseInstallations.GetTokenAsync(forceRefresh: true);
+        var token = await CrossFirebaseInstallations.Current.GetTokenAsync();
+        var refreshedToken = await CrossFirebaseInstallations.Current.GetTokenAsync(forceRefresh: true);
 
         Assert.False(string.IsNullOrWhiteSpace(token));
         Assert.False(string.IsNullOrWhiteSpace(refreshedToken));
@@ -43,9 +43,9 @@ public class InstallationsFixture
     [RealFirebaseOptInFact(IntegrationTestOptions.RunInstallationsDeleteTestsEnvironmentVariableName)]
     public async Task deletes_installation_when_enabled_via_environment()
     {
-        var installationIdBeforeDelete = await CrossFirebaseInstallations.GetIdAsync();
-        await CrossFirebaseInstallations.DeleteAsync();
-        var installationIdAfterDelete = await CrossFirebaseInstallations.GetIdAsync();
+        var installationIdBeforeDelete = await CrossFirebaseInstallations.Current.GetIdAsync();
+        await CrossFirebaseInstallations.Current.DeleteAsync();
+        var installationIdAfterDelete = await CrossFirebaseInstallations.Current.GetIdAsync();
 
         Assert.False(string.IsNullOrWhiteSpace(installationIdAfterDelete));
         Assert.NotEqual(installationIdBeforeDelete, installationIdAfterDelete);

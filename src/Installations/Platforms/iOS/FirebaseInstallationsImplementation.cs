@@ -10,21 +10,22 @@ public sealed class FirebaseInstallationsImplementation : DisposableBase, IFireb
     private readonly global::Firebase.Installations.Installations _installations = global::Firebase.Installations.Installations.DefaultInstance;
 
     /// <inheritdoc/>
-    public async Task<string> GetIdAsync()
+    public Task<string> GetIdAsync()
     {
-        return await _installations.GetInstallationIdAsync();
+        return InstallationsExceptionFactory.Wrap(() => _installations.GetInstallationIdAsync());
     }
 
     /// <inheritdoc/>
-    public async Task<string> GetTokenAsync(bool forceRefresh = false)
+    public Task<string> GetTokenAsync(bool forceRefresh = false)
     {
-        var tokenResult = await _installations.GetAuthTokenAsync(forceRefresh);
-        return tokenResult.AuthToken;
+        return InstallationsExceptionFactory.Wrap(
+            async () => (await _installations.GetAuthTokenAsync(forceRefresh)).AuthToken
+        );
     }
 
     /// <inheritdoc/>
     public Task DeleteAsync()
     {
-        return _installations.DeleteAsync();
+        return InstallationsExceptionFactory.Wrap(() => _installations.DeleteAsync());
     }
 }

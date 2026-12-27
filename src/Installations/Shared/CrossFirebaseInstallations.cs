@@ -1,3 +1,5 @@
+using Plugin.Firebase.Core.Exceptions;
+
 namespace Plugin.Firebase.Installations;
 
 /// <summary>
@@ -40,6 +42,9 @@ public sealed class CrossFirebaseInstallations
     /// Gets the Firebase installation ID for the current app instance.
     /// </summary>
     /// <returns>The Firebase installation ID.</returns>
+    /// <exception cref="CrossPlatformFirebaseInstallationsException">
+    /// The SDK reported a native Firebase exception on Android or an NSError on iOS.
+    /// </exception>
     public static Task<string> GetIdAsync()
     {
         return Current.GetIdAsync();
@@ -50,6 +55,9 @@ public sealed class CrossFirebaseInstallations
     /// </summary>
     /// <param name="forceRefresh">If true, bypasses cached tokens when possible.</param>
     /// <returns>The Firebase Installations auth token string.</returns>
+    /// <exception cref="CrossPlatformFirebaseInstallationsException">
+    /// The SDK reported a native Firebase exception on Android or an NSError on iOS.
+    /// </exception>
     public static Task<string> GetTokenAsync(bool forceRefresh = false)
     {
         return Current.GetTokenAsync(forceRefresh);
@@ -58,6 +66,9 @@ public sealed class CrossFirebaseInstallations
     /// <summary>
     /// Deletes the current Firebase installation data from the client and Firebase backend.
     /// </summary>
+    /// <exception cref="CrossPlatformFirebaseInstallationsException">
+    /// The SDK reported a native Firebase exception on Android or an NSError on iOS.
+    /// </exception>
     public static Task DeleteAsync()
     {
         return Current.DeleteAsync();

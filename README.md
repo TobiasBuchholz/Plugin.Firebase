@@ -188,6 +188,8 @@ Take a look at the [sample project](https://github.com/TobiasBuchholz/Plugin.Fir
 
 In the [docs folder](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs) you can find for every feature a designated readme file that describes the setup and usage of this feature or where to find more information.
 
+For an example of handling native SDK failures in shared code, see [Installations error handling](docs/installations.md#handling-errors).
+
 In the [sample folder](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/sample) you can find a sample MAUI project. This project serves as a base to play around with the plugin and to test features that are hard to test automatically (like Authentication or Cloud Messages). [playground-functions](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/sample/playground-functions) is a Cloud Functions project and contains the code to enable sending Cloud Messages from the backend.
 
 In the [tests folder](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/tests) you can find a MAUI project that lets you run integration tests. The default integration backend uses the Firebase Local Emulator Suite for Auth, Firestore, Functions, and Storage so most tests can run without a real Firebase project. You should definitely check out the ```*Fixture.cs``` files to learn how the plugin is supposed to work.

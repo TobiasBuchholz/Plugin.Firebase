@@ -30,6 +30,27 @@ await CrossFirebaseInstallations.Current.DeleteAsync();
 
 Deleting an installation can affect Firebase services that identify app instances by Firebase installation ID, including Cloud Messaging, Remote Config, Analytics, A/B Testing, and In-App Messaging. Use it only for explicit user or test flows where resetting the installation is intended.
 
+## Handling errors
+
+`GetIdAsync()`, `GetTokenAsync()`, and `DeleteAsync()` wrap native Firebase exceptions on Android and `NSErrorException` failures on iOS in `CrossPlatformFirebaseInstallationsException`. The original exception is available as `InnerException`. Other exceptions, including cancellation and Android `Java.IO.IOException`, propagate unchanged.
+
+```csharp
+using Plugin.Firebase.Core.Exceptions;
+using Plugin.Firebase.Installations;
+
+try {
+    var token = await CrossFirebaseInstallations.GetTokenAsync(forceRefresh: true);
+} catch(CrossPlatformFirebaseInstallationsException ex) {
+    Console.WriteLine($"{ex.NativeExceptionTypeName} {ex.NativeErrorDomain} {ex.NativeErrorCode}");
+    throw;
+}
+```
+
+Shared error handlers can catch the base `CrossPlatformFirebaseException`. Use `NativeErrorCode` for diagnostics. The two SDKs define different codes.
+
+- **Android** reports the Java class name and the Installations status name (for example, `UNAVAILABLE`). The domain is `null`, and the code is `null` for a Firebase exception without a status.
+- **iOS** reports `NSError` and the original domain. Known codes in `com.firebase.installations` use the binding's `InstallationsErrorCode` name (for example, `ServerUnreachable`). Unknown codes and codes from other domains use the invariant numeric value.
+
 ## Further reading
 - [Manage Firebase installations](https://firebase.google.com/docs/projects/manage-installations)
 - [Android FirebaseInstallations reference](https://firebase.google.com/docs/reference/android/com/google/firebase/installations/FirebaseInstallations)

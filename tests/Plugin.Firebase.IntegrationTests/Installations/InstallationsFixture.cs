@@ -6,7 +6,7 @@ namespace Plugin.Firebase.IntegrationTests.Installations;
 [TestLogging]
 [IntegrationTestFixture(IntegrationTestPackage.Installations)]
 [Preserve(AllMembers = true)]
-public class InstallationsFixture
+public partial class InstallationsFixture
 {
     [Fact]
     public void disposes_and_reacquires_installations_singleton()

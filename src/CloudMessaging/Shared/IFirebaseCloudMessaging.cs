@@ -8,10 +8,13 @@ namespace Plugin.Firebase.CloudMessaging
     public interface IFirebaseCloudMessaging : IDisposable
     {
         /// <summary>
-        /// Checks Google Play services on Android and can refresh the token in token mode.
-        /// On iOS, starts the authorization request without waiting for the result.
-        /// Check notification permission separately on both platforms.
+        /// On Android, checks Google Play services and raises <see cref="TokenChanged"/> with the current token in token mode.
+        /// On iOS, requests notification authorization and returns before the user answers.
         /// </summary>
+        /// <remarks>
+        /// <see cref="Error"/> reports unavailable Google Play services or a denied iOS authorization.
+        /// The notification permission is not checked on Android.
+        /// </remarks>
         Task CheckIfValidAsync();
 
         /// <summary>
@@ -50,7 +53,7 @@ namespace Plugin.Firebase.CloudMessaging
         /// </summary>
         /// <remarks>
         /// Subscribe to <see cref="UnregistrationReceived"/> before calling this method to receive the unregistered ID.
-        /// Auto-initialization can register it again. Manage user associations on your backend separately.
+        /// Firebase can register it again when auto-initialization is enabled.
         /// </remarks>
         Task UnregisterAsync();
 
@@ -93,15 +96,12 @@ namespace Plugin.Firebase.CloudMessaging
         event EventHandler<FCMUnregistrationReceivedEventArgs> UnregistrationReceived;
 
         /// <summary>
-        /// Raised by the Android service for messages it receives, including data-only messages,
-        /// and automatically on iOS only for foreground presentation.
+        /// Raised when a notification was received. On Android this includes data-only messages.
+        /// On iOS it is raised only for notifications presented in the foreground.
         /// </summary>
         /// <remarks>
-        /// For silent iOS pushes, enable the <c>remote-notification</c> background mode and handle
-        /// <c>DidReceiveRemoteNotification</c> in the app delegate. Call the fetch completion handler
-        /// exactly once. To forward a silent push, call <c>OnNotificationReceived(userInfo.ToFCMNotification())</c>
-        /// only when <c>aps.alert</c> is absent to avoid duplicate foreground events. The converter
-        /// preserves silent payload data in this version. Cloud Messaging 4.0.1 returned an empty notification.
+        /// To raise it for a silent push on iOS, call <c>OnNotificationReceived(userInfo.ToFCMNotification())</c> from the app
+        /// delegate. Forward only payloads without <c>aps.alert</c>, or the event can be raised twice in the foreground.
         /// </remarks>
         event EventHandler<FCMNotificationReceivedEventArgs> NotificationReceived;
 

@@ -23,7 +23,7 @@ Take a look at the [documentation](https://firebase.google.com/docs/functions/ca
 
 If a function returns the text `null`, for example from `JSON.stringify(null)`, `CallAsync<string>` returns `null`, as it does for a null result.
 
-`CallAsync<string>` passes plain text through. A string that is itself a complete JSON string literal is decoded: if a function returns `"42"`, including both quote characters, the result is `42` without them. That is also the result for the plain text `42`, so the two can't be told apart.
+`CallAsync<string>` decodes a string that is itself a complete JSON string literal: if a function returns `"42"`, including both quote characters, the result is `42` without them. In the **next Functions release**, other text passes through unchanged, so the plain text `42` gives the same result and the two can't be told apart. Functions 4.0.0 throws `JsonException` for text that isn't a JSON string literal or `null`.
 
 Since code should be documenting itself you can also take a look at the following classes:
 - [src/.../IFirebaseFunctions.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Functions/Shared/IFirebaseFunctions.cs)

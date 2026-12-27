@@ -57,7 +57,7 @@ public sealed class FirebasePerformanceHttpMetricWrapper : IFirebasePerformanceH
     }
 
     /// <inheritdoc/>
-    public void SetResponseContentType(string contentType)
+    public void SetResponseContentType(string? contentType)
     {
         _httpMetric?.ResponseContentType = contentType;
     }

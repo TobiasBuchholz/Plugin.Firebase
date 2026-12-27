@@ -46,6 +46,22 @@ public sealed partial class StorageFixture
     }
 
     [Fact]
+    public async Task unset_metadata_string_is_null_on_ios_and_empty_on_android()
+    {
+        await using var scope = StorageTestPathScope.FromPath("texts");
+        var reference = scope.Child("metadata_unset_field.txt");
+        await reference.PutBytes("metadata unset field"u8.ToArray()).AwaitAsync();
+
+        var metadata = await reference.GetMetadataAsync();
+
+        if(OperatingSystem.IsAndroid()) {
+            Assert.Equal("", metadata.ContentLanguage);
+        } else {
+            Assert.Null(metadata.ContentLanguage);
+        }
+    }
+
+    [Fact]
     public async Task updating_metadata_keeps_omitted_fields()
     {
         await using var scope = StorageTestPathScope.FromPath("texts");

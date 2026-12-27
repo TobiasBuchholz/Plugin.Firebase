@@ -80,9 +80,10 @@ public interface IStorageReference
     /// Updates the metadata associated with an object at the current path.
     /// </summary>
     /// <remarks>
-    /// Only fields that have a value are sent. A standard field (<c>CacheControl</c>, <c>ContentDisposition</c>, <c>ContentEncoding</c>,
-    /// <c>ContentLanguage</c> or <c>ContentType</c>) that is <see langword="null"/> is omitted and keeps its stored value, so passing
-    /// <see langword="null"/> cannot delete it.
+    /// A standard field (<c>CacheControl</c>, <c>ContentDisposition</c>, <c>ContentEncoding</c>, <c>ContentLanguage</c> or
+    /// <c>ContentType</c>) that is <see langword="null"/> is not sent and keeps its stored value, so passing <see langword="null"/>
+    /// cannot delete it. When <c>CustomMetadata</c> is <see langword="null"/>, Android doesn't send it, but the iOS SDK sends an
+    /// explicit null, which can clear the stored custom metadata.
     /// </remarks>
     /// <param name="metadata">An <c>IStorageMetaData</c> object with the metadata to update.</param>
     /// <returns></returns>

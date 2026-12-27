@@ -69,7 +69,7 @@ The .NET 10 release enables nullable-reference analysis for Storage and aligns t
 - `IStorageReference.Parent` is null for the root reference.
 - `IStorageListResult.PageToken` is null when there is no next page.
 - `IStorageTaskSnapshot.Metadata` and `Error` are nullable. Successful snapshots have no error; failure snapshots may have no metadata.
-- Optional metadata strings, custom metadata, and `StorageReference` are nullable. The current iOS Firebase SDK no longer exposes a storage reference from metadata, so `StorageReference` is null on iOS.
+- Optional metadata strings, custom metadata, and `StorageReference` are nullable. The current iOS Firebase SDK no longer exposes a storage reference from metadata, so `StorageReference` is null on iOS. As in 4.0.0, `CacheControl`, `ContentDisposition`, `ContentEncoding`, `ContentLanguage` and `ContentType` when unset, and `MD5Hash` when unavailable, are null on iOS and an empty string on Android. Check them with `string.IsNullOrEmpty`.
 - `Generation`, `MetaGeneration`, `CreationTime`, and `UpdatedTime` are nullable value types. Check `HasValue` before using them.
 - Omitted `StorageMetadata` constructor values now remain null instead of becoming `0` or `default(DateTimeOffset)`.
 

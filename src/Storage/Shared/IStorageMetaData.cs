@@ -4,6 +4,10 @@ namespace Plugin.Firebase.Storage;
 /// Class which represents the metadata on an object in Firebase Storage. This metadata is returned on successful operations, and can be
 /// used to retrieve download URLs, content types, and a storage reference to the object in question.
 /// </summary>
+/// <remarks>
+/// The values for unset strings are the ones the native SDKs return. Use <see cref="string.IsNullOrEmpty(string)"/> to check
+/// <c>CacheControl</c>, <c>ContentDisposition</c>, <c>ContentEncoding</c>, <c>ContentLanguage</c>, <c>ContentType</c> and <c>MD5Hash</c>.
+/// </remarks>
 public interface IStorageMetadata
 {
     /// <summary>
@@ -39,27 +43,27 @@ public interface IStorageMetadata
     long Size { get; }
 
     /// <summary>
-    /// Cache-Control directive for the object data, or <see langword="null"/> when unset.
+    /// Cache-Control directive for the object data. When unset, <see langword="null"/> on iOS and an empty string on Android.
     /// </summary>
     string? CacheControl { get; }
 
     /// <summary>
-    /// Content-Disposition of the object data, or <see langword="null"/> when unset.
+    /// Content-Disposition of the object data. When unset, <see langword="null"/> on iOS and an empty string on Android.
     /// </summary>
     string? ContentDisposition { get; }
 
     /// <summary>
-    /// Content-Encoding of the object data, or <see langword="null"/> when unset.
+    /// Content-Encoding of the object data. When unset, <see langword="null"/> on iOS and an empty string on Android.
     /// </summary>
     string? ContentEncoding { get; }
 
     /// <summary>
-    /// Content-Language of the object data, or <see langword="null"/> when unset.
+    /// Content-Language of the object data. When unset, <see langword="null"/> on iOS and an empty string on Android.
     /// </summary>
     string? ContentLanguage { get; }
 
     /// <summary>
-    /// Content-Type of the object data, or <see langword="null"/> when unset.
+    /// Content-Type of the object data. When unset, <see langword="null"/> on iOS and an empty string on Android.
     /// </summary>
     string? ContentType { get; }
 
@@ -69,7 +73,7 @@ public interface IStorageMetadata
     IDictionary<string, string>? CustomMetadata { get; }
 
     /// <summary>
-    /// MD5 hash of the data encoded using base64, or <see langword="null"/> when unavailable.
+    /// MD5 hash of the data encoded using base64. When unavailable, <see langword="null"/> on iOS and an empty string on Android.
     /// </summary>
     string? MD5Hash { get; }
 

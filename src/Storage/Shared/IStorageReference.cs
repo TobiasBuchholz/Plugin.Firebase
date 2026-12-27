@@ -82,8 +82,10 @@ public interface IStorageReference
     /// <remarks>
     /// A standard field (<c>CacheControl</c>, <c>ContentDisposition</c>, <c>ContentEncoding</c>, <c>ContentLanguage</c> or
     /// <c>ContentType</c>) that is <see langword="null"/> is not sent and keeps its stored value, so passing <see langword="null"/>
-    /// cannot delete it. When <c>CustomMetadata</c> is <see langword="null"/>, Android doesn't send it, but the iOS SDK sends an
-    /// explicit null, which can clear the stored custom metadata.
+    /// cannot delete it. An empty string counts as a value and is sent. On Android, <see cref="GetMetadataAsync"/> returns an empty string
+    /// for an unset field, so replace it with <see langword="null"/> before passing fetched metadata back.
+    /// When <c>CustomMetadata</c> is <see langword="null"/>, Android doesn't send it, but the iOS SDK sends an explicit null, which can
+    /// clear the stored custom metadata.
     /// </remarks>
     /// <param name="metadata">An <c>IStorageMetaData</c> object with the metadata to update.</param>
     /// <returns></returns>

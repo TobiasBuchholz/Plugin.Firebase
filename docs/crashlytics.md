@@ -39,9 +39,9 @@ Firebase [Firebase Crashlytics](https://firebase.google.com/docs/crashlytics) is
 </ItemGroup>
 ```
 - After adding or changing Android resources, clean `bin` and `obj` and rebuild the app if Crashlytics still reports a missing build ID.
-- Crashlytics 4.0.0 and the next release both reference `Xamarin.Firebase.Crashlytics` 119.0.0 (Firebase BoM 33.0) as their minimum. In the next release, Core moves to the BoM 34 line; see [Android Dependencies](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/README.md#android-dependencies). If you explicitly manage Android Firebase package versions, choose a coherent Firebase BoM and align all `Xamarin.Firebase.*` package versions to that BoM.
+- Crashlytics 4.0.0 and the next release both require `Xamarin.Firebase.Crashlytics` 119.0.0 or later. In the next release, Core requires a newer Firebase Common binding, so pinning all Firebase packages to BoM 33 can cause a package downgrade. Check direct `Xamarin.Firebase.*` references against the [Android dependency minimums](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/README.md#android-dependencies).
 - `Xamarin.Firebase.Crashlytics` 119.1.0 and later changed the .NET binding shape for `SetCrashlyticsCollectionEnabled` to prefer `Java.Lang.Boolean`. Plugin.Firebase versions containing the Android binding compatibility fix compile against tested Crashlytics 19.x packages up to 119.4.4.
-- Crashlytics 20.x maps to the Firebase BoM 34.x dependency line. Plugin.Firebase versions containing the Android binding compatibility fix are compile-compatible in targeted validation against tested Crashlytics 20.x packages up to 120.0.5, but the Crashlytics package doesn't reference Crashlytics 20.x by default. Treat BoM 34.x as an intentional upgrade of all `Xamarin.Firebase.*` packages in your app.
+- Crashlytics 20.x maps to the Firebase BoM 34.x dependency line. Plugin.Firebase versions containing the Android binding compatibility fix are compile-compatible in targeted validation against tested Crashlytics 20.x packages up to 120.0.5, but the Crashlytics package doesn't reference Crashlytics 20.x by default.
 - For more specific instructions take a look at the official [Firebase documentation](https://firebase.google.com/docs/crashlytics/get-started?platform=android)
 
 ## Usage

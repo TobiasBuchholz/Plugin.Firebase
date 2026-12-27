@@ -74,16 +74,14 @@ When selecting package versions for iOS, best practice is to make sure that the 
 
 #### Android Dependencies
 
-When selecting package versions for Android, best practice is to [choose a Firebase BoM](https://firebase.google.com/support/release-notes/android) and select matching package versions for each dependency. As examples, if you wish to use BoM version 33.0.0, then you would want to select Xamarin.Firebase.Auth v123.0.0 and Xamarin.Firebase.Perf v121.0.0. Microsoft does not publish a Xamarin.Firebase.Analytics binding for native firebase-analytics v22.0.0; the earliest available 22.0.x binding is Xamarin.Firebase.Analytics v122.0.2.
+Auth 5.0.1 and the published 4.x component packages use minimum Android binding versions from the [Firebase BoM 33 line](https://firebase.google.com/support/release-notes/android).
 
-The published packages (Auth 5.0.1 and the 4.x versions of the others) use the Firebase BoM 33 line as their Android minimum. If you move to a newer line, such as BoM 34, do it for all `Xamarin.Firebase.*` packages in your app rather than for one in isolation.
+**The next release cannot be aligned entirely to BoM 33.** Every feature package depends on Core, which requires a newer Firebase Common binding. The minimum binding versions span two BoM lines.
 
-In the next release, the Android minimums come from two BoM lines:
+- **BoM 34.15.0** — Core requires `Xamarin.Firebase.Common` 122.1.0, Cloud Messaging requires `Xamarin.Firebase.Messaging` 125.1.0 and Installations requires `Xamarin.Firebase.Installations` 119.1.1.
+- **BoM 33** — Analytics, App Check, Auth, Crashlytics, Firestore, Functions, Performance Monitoring, Remote Config and Storage use minimum binding versions from this line.
 
-- **BoM 34** (versions from BoM 34.15.0): Core (`Xamarin.Firebase.Common` 122.1.0), Cloud Messaging (`Xamarin.Firebase.Messaging` 125.1.0) and Installations (`Xamarin.Firebase.Installations` 119.1.1).
-- **BoM 33**: Analytics, App Check, Auth, Crashlytics, Firestore, Functions, Performance Monitoring, Remote Config and Storage.
-
-Every feature package depends on Core, so the next release raises the transitive AndroidX and Kotlin versions for apps that use any of them. If your app directly references an AndroidX package at a lower version than the one required, restore fails with [NU1605](https://learn.microsoft.com/en-us/nuget/reference/errors-and-warnings/nu1605). Raise that reference to at least the version named in the error, or remove it if your app doesn't need it.
+If your app pins `Xamarin.Firebase.*` packages directly, use at least the versions required by the plugins you reference. The next release also raises transitive AndroidX and Kotlin dependencies. If restore reports [NU1605](https://learn.microsoft.com/en-us/nuget/reference/errors-and-warnings/nu1605), raise the direct reference to at least the version named in the error or remove it if your app doesn't need it.
 
 In the next release, the packages include `net10.0` and `net11.0` assets. On `net10.0-android` the minimum Android version is API 23 for every package. On `net11.0-android` it is API 24, the lowest level .NET 11 for Android supports. A `net10.0-android` app with a lower `SupportedOSPlatformVersion` fails to build in the Android manifest merger. Earlier Core, Firestore and Analytics versions still built at API 21, although API 23 has been the documented minimum since 4.0. With .NET MAUI 11, `Plugin.Firebase.Auth` needs one explicit AndroidX package reference on Android; see the [Auth setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/auth.md#android-specifics).
 

@@ -102,6 +102,13 @@ var data = snapshot.Data;
 var name = data["name"] as string;
 ```
 
+On iOS with the `AdamE.Firebase.iOS.*` 13.x bindings, BSON values (min key, max key, regex, Int32, Decimal128, object
+ID, BSON timestamp and BSON binary) can't be read through the plugin. Reading `Data` throws `ArgumentException` when the
+target includes such a field, which a raw dictionary always does. A class model that doesn't map the field can still be
+read. To read the values themselves, use the native `Firebase.CloudFirestore` API in iOS-specific code. With the 12.x
+bindings, all of them except BSON binary are read as dictionaries. See
+[issue 1033](https://github.com/TobiasBuchholz/Plugin.Firebase/issues/1033).
+
 A snapshot converts its data the first time `Data` is read. For a class model, later reads of the same snapshot return that same instance, so changes you make to it stay visible through the snapshot, but they are not written to Firestore. A failed conversion isn't kept, so the next read of `Data` tries again. Query snapshots likewise return the same document snapshots each time you enumerate `Documents`, `DocumentChanges` or `GetDocumentChanges(...)`. Each of those lists has its own snapshots, so a change made through `Data` in one list isn't visible in another.
 
 ### Updating fields

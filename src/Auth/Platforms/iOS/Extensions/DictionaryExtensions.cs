@@ -62,7 +62,7 @@ public static class DictionaryExtensions
     /// </summary>
     /// <param name="this">The NSDictionary to convert.</param>
     /// <returns>A .NET dictionary containing the converted key-value pairs.</returns>
-    public static IDictionary<string, object> ToDictionary(this NSDictionary @this)
+    internal static IDictionary<string, object> ToDictionary(this NSDictionary @this)
     {
         var dict = new Dictionary<string, object>();
         foreach(NSString key in @this.Keys) {

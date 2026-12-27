@@ -56,7 +56,9 @@ public class FirestoreNumericWritesTests
         { new BigInteger(1), "64-bit integers or doubles" },
         // the platforms would otherwise store these element by element as an int64 array
         { new byte[] { 1, 255 }, "bytes (Blob)" },
-        { new sbyte[] { -1 }, "bytes (Blob)" }
+        { new sbyte[] { -1 }, "bytes (Blob)" },
+        { Array.Empty<byte>(), "bytes (Blob)" },
+        { Array.Empty<sbyte>(), "bytes (Blob)" }
     };
 
     public static IEnumerable<object?[]> NonNumericValues => [
@@ -64,7 +66,14 @@ public class FirestoreNumericWritesTests
         ["5"],
         [true],
         [new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)],
-        [new object()]
+        [new object()],
+        // arrays of byte- and sbyte-backed enums are lists of enums, not bytes
+        [Array.Empty<ByteEnum>()],
+        [new[] { ByteEnum.Max }],
+        [Array.Empty<SByteEnum>()],
+        [new[] { SByteEnum.Min }],
+        [new ByteEnum?[] { ByteEnum.Max, null }],
+        [new List<ByteEnum> { ByteEnum.Max }]
     ];
 
     [Theory]

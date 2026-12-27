@@ -50,7 +50,7 @@ public sealed class CrossFirebaseAnalytics
     public static void Dispose()
     {
         if(_implementation != null && _implementation.IsValueCreated) {
-            _implementation.Value.Dispose();
+            _implementation.Value?.Dispose();
             _implementation = new Lazy<IFirebaseAnalytics>(
                 CreateInstance,
                 LazyThreadSafetyMode.PublicationOnly

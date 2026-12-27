@@ -193,7 +193,8 @@ and `RunTransactionAsync` throws a `FirebaseException` whose `InnerException` is
 yourself, also aborts the transaction without a retry, and `RunTransactionAsync` throws it unchanged.
 
 The update function must be synchronous: the native SDKs commit the transaction as soon as it returns, so an `async`
-update function would commit only the writes made before its first `await`. `RunTransactionAsync` throws an
+update function would commit only the writes made before its first `await`. Firestore 4.0.0 doesn't check for this, and
+on iOS it commits those writes before it throws. In the next release, `RunTransactionAsync` throws an
 `ArgumentException` before the transaction starts when `TResult` is `Task`, `ValueTask` or `ValueTask<T>`, which the
 compiler infers for an `async` lambda. If the update function returns a task through another `TResult`, such as
 `object`, the transaction is aborted without committing and `RunTransactionAsync` throws that `ArgumentException`.

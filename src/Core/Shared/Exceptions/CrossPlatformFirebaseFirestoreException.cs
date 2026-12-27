@@ -6,9 +6,7 @@ namespace Plugin.Firebase.Core.Exceptions;
 /// <remarks>
 /// Plugin.Firebase.Firestore surfaces every failure the native SDK reports as a Firebase exception
 /// (Android) or an <c>NSError</c> (iOS) as this type, with the native exception as
-/// <see cref="Exception.InnerException"/>. The plugin preserves native error metadata.
-/// Shared code can match both spellings of a permission error with
-/// <c>when(e.NativeErrorCode is "PERMISSION_DENIED" or "PermissionDenied")</c>.
+/// <see cref="Exception.InnerException"/>. The native metadata is passed through:
 /// <list type="bullet">
 /// <item><description>
 /// Android: <see cref="CrossPlatformFirebaseException.NativeExceptionTypeName"/> is the Java canonical
@@ -25,6 +23,8 @@ namespace Plugin.Firebase.Core.Exceptions;
 /// the invariant culture when the domain is not the Firestore error domain or the code has no name.
 /// </description></item>
 /// </list>
+/// Shared code can match both spellings of a permission error with
+/// <c>when(e.NativeErrorCode is "PERMISSION_DENIED" or "PermissionDenied")</c>.
 /// </remarks>
 public sealed class CrossPlatformFirebaseFirestoreException : CrossPlatformFirebaseException
 {

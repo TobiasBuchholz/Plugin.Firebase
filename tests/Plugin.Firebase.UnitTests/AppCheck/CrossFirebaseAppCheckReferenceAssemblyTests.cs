@@ -16,18 +16,4 @@ public class CrossFirebaseAppCheckReferenceAssemblyTests
         var exception = Assert.Throws<NotImplementedException>(() => _ = CrossFirebaseAppCheck.Current);
         Assert.Contains("not implemented in the portable version", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
-
-    [Fact]
-    public void configure_throws_in_reference_assembly()
-    {
-        var exception = Assert.Throws<NotImplementedException>(() => CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug));
-        Assert.Contains("not implemented in the portable version", exception.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task get_token_throws_in_reference_assembly()
-    {
-        var exception = await Assert.ThrowsAsync<NotImplementedException>(() => CrossFirebaseAppCheck.GetTokenAsync(forceRefresh: true));
-        Assert.Contains("not implemented in the portable version", exception.Message, StringComparison.OrdinalIgnoreCase);
-    }
 }

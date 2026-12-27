@@ -33,16 +33,16 @@ public class MustPassFixture
         Assert.True(CrossFirebaseAppCheck.IsSupported);
 
         if(OperatingSystem.IsAndroid()) {
-            Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Configure(AppCheckOptions.DeviceCheck));
-            Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Configure(AppCheckOptions.AppAttest));
+            Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.DeviceCheck));
+            Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.AppAttest));
             // Android cannot remove a provider factory, so finish on Debug for the rest of the run.
-            CrossFirebaseAppCheck.Configure(AppCheckOptions.PlayIntegrity);
-            CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);
+            CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.PlayIntegrity);
+            CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.Debug);
         }
 
         if(OperatingSystem.IsIOS()) {
             // iOS can't change the provider after initialization, so only check the unsupported provider.
-            Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Configure(AppCheckOptions.PlayIntegrity));
+            Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.PlayIntegrity));
         }
     }
 
@@ -69,7 +69,7 @@ public class MustPassFixture
     public async Task fetches_app_check_token_when_enabled_via_environment()
     {
         // With token tests enabled, the harness configures the Debug provider before CrossFirebase.Initialize().
-        var token = await CrossFirebaseAppCheck.GetTokenAsync(forceRefresh: true);
+        var token = await CrossFirebaseAppCheck.Current.GetTokenAsync(forceRefresh: true);
 
         Assert.False(string.IsNullOrWhiteSpace(token));
     }

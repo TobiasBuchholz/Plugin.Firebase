@@ -71,7 +71,7 @@ public static class MauiProgram
                 iOS.WillFinishLaunching(
                     (app, launchOptions) =>
                     {
-                        CrossFirebaseAppCheck.Configure(GetConfiguredAppCheckOptions());
+                        CrossFirebaseAppCheck.Current.Configure(GetConfiguredAppCheckOptions());
                         CrossFirebase.Initialize();
                         FirebaseCloudMessagingImplementation.Initialize();
                         return false;
@@ -82,7 +82,7 @@ public static class MauiProgram
             events.AddAndroid(android =>
                 android.OnCreate(
                     (activity, _) => {
-                        CrossFirebaseAppCheck.Configure(GetConfiguredAppCheckOptions());
+                        CrossFirebaseAppCheck.Current.Configure(GetConfiguredAppCheckOptions());
                         CrossFirebase.Initialize(activity, () => Platform.CurrentActivity);
                     }
                 )

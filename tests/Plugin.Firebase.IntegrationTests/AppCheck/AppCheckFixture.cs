@@ -14,7 +14,7 @@ namespace Plugin.Firebase.IntegrationTests.AppCheck
         [Fact]
         public void rejects_null_options()
         {
-            Assert.Throws<ArgumentNullException>(() => CrossFirebaseAppCheck.Configure(null!));
+            Assert.Throws<ArgumentNullException>(() => CrossFirebaseAppCheck.Current.Configure(null!));
         }
 
         [IosFact]
@@ -23,8 +23,8 @@ namespace Plugin.Firebase.IntegrationTests.AppCheck
             // The native SDK reads the provider factory only when the default app is configured. The harness never
             // configures DeviceCheck or AppAttest before CrossFirebase.Initialize(), so both would change the provider.
             var exception = Assert.Throws<InvalidOperationException>(
-                () => CrossFirebaseAppCheck.Configure(AppCheckOptions.DeviceCheck));
-            Assert.Throws<InvalidOperationException>(() => CrossFirebaseAppCheck.Configure(AppCheckOptions.AppAttest));
+                () => CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.DeviceCheck));
+            Assert.Throws<InvalidOperationException>(() => CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.AppAttest));
 
             // Names the provider the plugin recorded when it configured the default app.
             Assert.Contains(
@@ -38,11 +38,11 @@ namespace Plugin.Firebase.IntegrationTests.AppCheck
             var provider = FirebaseTestHost.LaunchAppCheckOptions.Provider;
 
             // Only a provider the plugin recorded as installed is a no-op; an unrecorded one throws for every provider.
-            CrossFirebaseAppCheck.Configure(new AppCheckOptions(provider));
+            CrossFirebaseAppCheck.Current.Configure(new AppCheckOptions(provider));
 
             // A new instance still sees the provider installed before initialization.
             CrossFirebaseAppCheck.Dispose();
-            CrossFirebaseAppCheck.Configure(new AppCheckOptions(provider));
+            CrossFirebaseAppCheck.Current.Configure(new AppCheckOptions(provider));
         }
 
         [IosFact]
@@ -63,22 +63,22 @@ namespace Plugin.Firebase.IntegrationTests.AppCheck
         [IosFact]
         public void rejects_unsupported_providers_on_ios()
         {
-            Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Configure(AppCheckOptions.PlayIntegrity));
+            Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.PlayIntegrity));
         }
 
         [AndroidFact]
         public void installs_each_provider_change_after_initialization_on_android()
         {
             try {
-                CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);
+                CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.Debug);
                 AppCheckAssertions.InstalledAndroidProviderFactoryIs(AppCheckProviderType.Debug);
 
-                CrossFirebaseAppCheck.Configure(AppCheckOptions.PlayIntegrity);
+                CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.PlayIntegrity);
                 AppCheckAssertions.InstalledAndroidProviderFactoryIs(AppCheckProviderType.PlayIntegrity);
             }
             finally {
                 // Android cannot remove a provider factory, so leave Debug installed for the rest of the run.
-                CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);
+                CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.Debug);
             }
 
             AppCheckAssertions.InstalledAndroidProviderFactoryIs(AppCheckProviderType.Debug);
@@ -87,28 +87,28 @@ namespace Plugin.Firebase.IntegrationTests.AppCheck
         [AndroidFact]
         public void rejects_disabling_after_a_provider_factory_is_installed_on_android()
         {
-            CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);
+            CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.Debug);
 
-            Assert.Throws<InvalidOperationException>(() => CrossFirebaseAppCheck.Configure(AppCheckOptions.Disabled));
+            Assert.Throws<InvalidOperationException>(() => CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.Disabled));
             AppCheckAssertions.InstalledAndroidProviderFactoryIs(AppCheckProviderType.Debug);
         }
 
         [AndroidFact]
         public void keeps_the_installed_provider_after_dispose_on_android()
         {
-            CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);
+            CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.Debug);
 
             CrossFirebaseAppCheck.Dispose();
 
             AppCheckAssertions.InstalledAndroidProviderFactoryIs(AppCheckProviderType.Debug);
-            Assert.Throws<InvalidOperationException>(() => CrossFirebaseAppCheck.Configure(AppCheckOptions.Disabled));
+            Assert.Throws<InvalidOperationException>(() => CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.Disabled));
         }
 
         [AndroidFact]
         public void rejects_unsupported_providers_on_android()
         {
-            Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Configure(AppCheckOptions.DeviceCheck));
-            Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Configure(AppCheckOptions.AppAttest));
+            Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.DeviceCheck));
+            Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.AppAttest));
         }
 
         // The emulator harness configures Disabled before CrossFirebase.Initialize(), so iOS runs without a provider
@@ -133,8 +133,8 @@ namespace Plugin.Firebase.IntegrationTests.AppCheck
         public async Task fetches_cached_and_forced_debug_tokens_when_enabled()
         {
             // With token tests enabled, the harness configures the Debug provider before CrossFirebase.Initialize().
-            var cachedToken = await CrossFirebaseAppCheck.GetTokenAsync();
-            var forcedToken = await CrossFirebaseAppCheck.GetTokenAsync(forceRefresh: true);
+            var cachedToken = await CrossFirebaseAppCheck.Current.GetTokenAsync();
+            var forcedToken = await CrossFirebaseAppCheck.Current.GetTokenAsync(forceRefresh: true);
 
             Assert.False(string.IsNullOrWhiteSpace(cachedToken));
             Assert.False(string.IsNullOrWhiteSpace(forcedToken));

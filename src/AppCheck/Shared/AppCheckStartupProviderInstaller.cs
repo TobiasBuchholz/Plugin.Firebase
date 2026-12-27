@@ -55,7 +55,7 @@ internal sealed class AppCheckStartupProviderInstaller
                     + "configured, because the native Firebase iOS SDK reads the provider factory only when an app is "
                     + "configured, and the plugin didn't install the provider in effect. Unless the app set a factory "
                     + "through the native binding, the native default provider is in effect. Call "
-                    + "CrossFirebaseAppCheck.Configure() before Firebase is initialized."
+                    + "CrossFirebaseAppCheck.Current.Configure() before Firebase is initialized."
             );
         }
 
@@ -63,7 +63,7 @@ internal sealed class AppCheckStartupProviderInstaller
             throw new InvalidOperationException(
                 $"App Check cannot change from the '{installedProvider}' provider to '{requestedProvider}' after the default "
                     + "Firebase app is configured, because the native Firebase iOS SDK reads the provider factory only when "
-                    + "an app is configured. Call CrossFirebaseAppCheck.Configure() before Firebase is initialized."
+                    + "an app is configured. Call CrossFirebaseAppCheck.Current.Configure() before Firebase is initialized."
             );
         }
     }

@@ -238,7 +238,6 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
 - Next
   - Target .NET 10 and .NET 11 with Firebase iOS bindings 12.19.3 or later. Minimum OS versions are iOS 15 and Android API 23 (.NET 10) or API 24 (.NET 11).
   - **Breaking:** Remove the `createsUserAutomatically` parameter from `SignInWithEmailAndPasswordAsync`. It now only signs in; call `CreateUserAsync` to create accounts (#764).
-  - Preserve nested token claims as dictionaries and lists instead of platform-native container objects.
   - Add platform-native credential overloads for signing in and linking users.
   - Add email/password user reauthentication and user-level reload APIs.
   - **Breaking for implementers.** Custom implementations of `IFirebaseUser` must add `ReauthenticateWithEmailAndPasswordAsync` and `ReloadAsync`. On Android and iOS, custom implementations of `IFirebaseAuth` must add `SignInWithCredentialAsync` and `LinkWithCredentialAsync`.
@@ -246,9 +245,10 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
   - Add request-based profile updates that distinguish omitted fields, `null`, and empty strings; mark the legacy string overload obsolete.
   - Correct nullable contracts for the current user and native values returned by Firebase.
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within five minutes. A repeat call for the same number sends a new code. See the migration notes above.
+  - Fix `ArgumentException` when reading `IAuthTokenResult.Claims` or object-valued claims on Android and iOS. Nested objects and arrays now convert recursively to .NET dictionaries and lists (#607).
   - `GetClaim<T>` converts numeric claims to any requested numeric or enum type on both platforms, truncates fractional values toward zero, throws `OverflowException` for out-of-range values, and throws `InvalidCastException` instead of coercing claims between JSON types (issues #709, #710).
   - iOS: `GetClaim<T>` throws `KeyNotFoundException` for a missing claim, as on Android, instead of `NullReferenceException` (#778).
-  - iOS: a JSON `null` inside a list claim is kept, or throws `ArgumentNullException` for a non-nullable element type, instead of always throwing `NullReferenceException` (#777).
+  - iOS: `GetClaim<List<T>>` now preserves JSON `null` elements when `T` can hold them and throws `ArgumentNullException` otherwise. Previously a `null` element threw `NullReferenceException` (#777).
   - Set `CrossPlatformFirebaseAuthException.NativeErrorCode` on Android in trimmed (Release) builds, where it was always `null`.
   - Add `net11.0`, `net11.0-android` and `net11.0-ios` target frameworks alongside `net10.0`. .NET MAUI 11 Android apps need an explicit `Xamarin.AndroidX.Credentials.PlayServicesAuth` reference; see [Android specifics](#android-specifics).
 - Version 5.0.1

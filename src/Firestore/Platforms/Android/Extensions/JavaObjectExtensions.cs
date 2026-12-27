@@ -255,7 +255,8 @@ public static class JavaObjectExtensions
 
                 // values that aren't java peers arrive as CTS-mapped CLR types (e.g. long, double), so they still need
                 // to be narrowed to the declared property type; sharing the dictionary path's conversion keeps both identical
-                property.SetValue(instance, ConvertToObject(property.PropertyType, @this[attribute.PropertyName], attribute.PropertyName));
+                var value = ConvertToObject(property.PropertyType, @this[attribute.PropertyName], attribute.PropertyName);
+                property.SetValue(instance, FirestoreValueConversion.ToPropertyValue(value, property.PropertyType, attribute.PropertyName));
             }
 
             var timestampAttributes = property.GetCustomAttributes(typeof(FirestoreServerTimestampAttribute), true);

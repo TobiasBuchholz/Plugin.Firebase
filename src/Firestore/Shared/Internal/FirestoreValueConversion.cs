@@ -29,6 +29,11 @@ namespace Plugin.Firebase.Firestore.Internal;
 /// other type. A map only reads into <see cref="object"/>, a dictionary or a model, and an array
 /// only into <see cref="object"/> or a list; any other target throws as well.
 /// </item>
+/// <item>
+/// A null read into a model property of a non-nullable value type throws
+/// <see cref="InvalidCastException"/> too, except for <see cref="DateTime"/> and
+/// <see cref="DateTimeOffset"/>. See <see cref="ToPropertyValue"/>.
+/// </item>
 /// </list>
 /// </remarks>
 internal static class FirestoreValueConversion
@@ -71,6 +76,35 @@ internal static class FirestoreValueConversion
             string.Format(CultureInfo.InvariantCulture, "a value of type {0}", value.GetType()),
             conversionType,
             field);
+    }
+
+    /// <summary>
+    /// Checks that a converted value can be assigned to a model property of type
+    /// <paramref name="propertyType"/>.
+    /// </summary>
+    /// <param name="value">The value, already converted to <paramref name="propertyType"/>.</param>
+    /// <param name="propertyType">The type of the model property.</param>
+    /// <param name="field">The Firestore field the value was read from.</param>
+    /// <returns>
+    /// <paramref name="value"/> unchanged. A null sets a <see cref="DateTime"/> or
+    /// <see cref="DateTimeOffset"/> property to its default value.
+    /// </returns>
+    /// <exception cref="InvalidCastException">
+    /// Thrown if <paramref name="value"/> is <see langword="null"/> and
+    /// <paramref name="propertyType"/> is any other non-nullable value type.
+    /// </exception>
+    public static object? ToPropertyValue(object? value, Type propertyType, string field)
+    {
+        if(value != null || !propertyType.IsValueType || Nullable.GetUnderlyingType(propertyType) != null) {
+            return value;
+        }
+
+        // A server timestamp is null in local snapshots until the server confirms the write.
+        if(propertyType == typeof(DateTime) || propertyType == typeof(DateTimeOffset)) {
+            return null;
+        }
+
+        throw Mismatch("a null value", propertyType, field);
     }
 
     /// <summary>

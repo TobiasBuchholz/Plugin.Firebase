@@ -200,7 +200,7 @@ public sealed partial class FirestoreFixture
         Assert.Contains("a document", exception.Message);
     }
 
-    private async Task AssertTypeMismatchAsync<T>(string name, object stored)
+    private async Task AssertTypeMismatchAsync<T>(string name, object? stored)
     {
         var document = GetTestingDocument(CrossFirebaseFirestore.Current, $"type-mismatch-{name}");
         await document.SetDataAsync(new Dictionary<object, object?> {

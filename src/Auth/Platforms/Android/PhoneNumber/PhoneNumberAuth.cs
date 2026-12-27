@@ -75,6 +75,16 @@ public sealed class PhoneNumberAuth
         }, callOrder);
     }
 
+    /// <summary>
+    /// Call this before <paramref name="credential"/> is passed to the native SDK for sign-in or link.
+    /// </summary>
+    internal void OnCredentialUsed(AuthCredential credential)
+    {
+        if(credential is PhoneAuthCredential) {
+            _verifications.OnCredentialUsed();
+        }
+    }
+
     public Task<PhoneAuthCredential> GetCredentialAsync(string verificationCode)
     {
         return Task.FromResult(

@@ -244,6 +244,41 @@ public class PhoneNumberVerificationTrackerTests
     }
 
     [Fact]
+    public void call_after_credential_was_used_starts_new_verification_for_every_number()
+    {
+        // native forgets all its verifications when a phone credential is used
+        var (firstA, callbacksA) = Verify(PhoneNumberA);
+        callbacksA.OnCodeSent("vid-a1", "token-a1");
+        var (firstB, callbacksB) = Verify(PhoneNumberB);
+        callbacksB.OnCodeSent("vid-b1", "token-b1");
+
+        _sut.OnCredentialUsed();
+
+        var (secondB, _) = Verify(PhoneNumberB);
+        var (secondA, nextA) = Verify(PhoneNumberA);
+        Assert.NotSame(firstA, secondA);
+        Assert.NotSame(firstB, secondB);
+        Assert.False(secondA.IsCompleted);
+        Assert.False(secondB.IsCompleted);
+        nextA.OnVerificationFailed(new InvalidOperationException("quota exceeded"));
+        AssertFaultedWith<InvalidOperationException>(secondA);
+    }
+
+    [Fact]
+    public void pending_verification_keeps_its_callbacks_after_credential_was_used()
+    {
+        var (_, callbacksA) = Verify(PhoneNumberA);
+        callbacksA.OnCodeSent("vid-a", "token-a");
+        var (pending, callbacksB) = Verify(PhoneNumberB);
+
+        _sut.OnCredentialUsed();
+        callbacksB.OnCodeSent("vid-b", "token-b");
+
+        Assert.Equal("token-b", AssertResult(pending));
+        Assert.Equal("vid-b:123456", GetCredential("123456"));
+    }
+
+    [Fact]
     public void resend_starts_new_verification_and_previous_code_stays_usable_until_new_code()
     {
         var (first, callbacks) = Verify(PhoneNumberA);

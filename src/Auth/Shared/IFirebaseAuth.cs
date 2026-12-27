@@ -21,7 +21,8 @@ public partial interface IFirebaseAuth : IDisposable
     /// result: it shares the task of a call that is still pending, and completes right away if the code was already
     /// sent. Once Firebase has reported the end of that verification (the SMS was retrieved automatically, the
     /// 60-second wait for it timed out, or it failed), the next call starts a new verification and waits for its
-    /// result. To request a new SMS earlier, use the Android overload that takes the native resend token.
+    /// result. The same holds once a code was used for sign-in or link, except that Firebase reports the code of an
+    /// SMS it is still waiting for again instead of sending a new one. To request a new SMS earlier, use the Android overload that takes the native resend token.
     /// </para>
     /// <para>
     /// Android: if the activity stops after the code was sent, Firebase can drop its callbacks, and the plugin doesn't

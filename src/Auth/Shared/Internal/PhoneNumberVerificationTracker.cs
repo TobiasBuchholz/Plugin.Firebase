@@ -142,6 +142,21 @@ internal sealed class PhoneNumberVerificationTracker<TCredential, TResendToken>
     }
 
     /// <summary>
+    /// Call this when a phone credential is passed to the native SDK for sign-in or link. The native SDK then forgets
+    /// its verifications for all numbers, whether or not the credential is accepted, so the next call for any number
+    /// reaches the native SDK's own callbacks: it reports the code of an SMS it is still waiting for right away, and
+    /// otherwise starts a new verification. Verifications that are still pending keep their callbacks and tasks.
+    /// </summary>
+    public void OnCredentialUsed()
+    {
+        lock(_gate) {
+            foreach(var number in _numbers.Values) {
+                number.Current = null;
+            }
+        }
+    }
+
+    /// <summary>
     /// What the tracker knows about one phone number.
     /// </summary>
     internal sealed class Number

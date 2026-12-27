@@ -73,6 +73,7 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
     /// <inheritdoc/>
     public async Task<IFirebaseUser> SignInWithCredentialAsync(AuthCredential credential)
     {
+        _phoneNumberAuth.OnCredentialUsed(credential);
         var authResult = await FirebaseAuthExceptionFactory.Wrap(
             () => _firebaseAuth.SignInWithCredentialAsync(credential)
         );
@@ -129,6 +130,7 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
             throw new FirebaseException("CurrentUser is null. You need to be logged in to use this feature.");
         }
 
+        _phoneNumberAuth.OnCredentialUsed(credential);
         var authResult = await FirebaseAuthExceptionFactory.Wrap(
             () => currentUser.LinkWithCredentialAsync(credential)
         );

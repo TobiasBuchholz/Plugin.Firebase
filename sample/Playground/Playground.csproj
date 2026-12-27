@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFrameworks>net10.0-android;net10.0-ios</TargetFrameworks>
+        <TargetFrameworks>net11.0-android;net11.0-ios</TargetFrameworks>
         <RootNamespace>Playground</RootNamespace>
         <UseMaui>true</UseMaui>
-        <MauiVersion>10.0.20</MauiVersion>
+        <MauiVersion>11.0.20</MauiVersion>
         <SingleProject>true</SingleProject>
         <ImplicitUsings>enable</ImplicitUsings>
         <OutputType>Exe</OutputType>
@@ -21,7 +21,7 @@
         >
         <SupportedOSPlatformVersion
             Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'"
-            >23.0</SupportedOSPlatformVersion
+            >24.0</SupportedOSPlatformVersion
         >
     </PropertyGroup>
     <!-- IMPORTANT: These bundle IDs are temporary placeholders.
@@ -54,10 +54,6 @@
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
-        <PackageReference
-            Include="Microsoft.Maui.Controls.Compatibility"
-            Version="$(MauiVersion)"
-        />
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
     </ItemGroup>
     <!-- localization -->
@@ -93,8 +89,8 @@
     </ItemGroup>
     <!-- nuget packages -->
     <ItemGroup>
-        <PackageReference Include="CommunityToolkit.Maui" Version="1.2.0" />
-        <PackageReference Include="CommunityToolkit.Maui.Markup" Version="1.0.1" />
+        <PackageReference Include="CommunityToolkit.Maui" Version="13.0.0" />
+        <PackageReference Include="CommunityToolkit.Maui.Markup" Version="7.0.0" />
         <PackageReference Include="Genesis.Observables" Version="3.0.0" />
         <PackageReference Include="Genesis.Logging" Version="3.0.0" />
         <PackageReference Include="ReactiveUI" Version="18.3.1" />
@@ -106,7 +102,10 @@
     ></ItemGroup>
     <ItemGroup
         Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'"
-    ></ItemGroup>
+    >
+        <!-- MAUI 11 resolves Xamarin.AndroidX.Credentials 1.6.x; Xamarin.Firebase.Auth still asks for the 1.2.x Play Services provider. -->
+        <PackageReference Include="Xamarin.AndroidX.Credentials.PlayServicesAuth" Version="1.6.0.1" />
+    </ItemGroup>
     <!-- platform assets -->
     <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
         <GoogleServicesJson Include="google-services.json" Condition="Exists('google-services.json')" />
@@ -133,4 +132,37 @@
             >android-x64</RuntimeIdentifier
         >
     </PropertyGroup>
+    <!--
+        Xcode 26 / macOS 26 rejects the Microsoft-signed simulator runtime
+        dylibs with "Code Signature Invalid" before managed startup. Re-sign
+        every root runtime dylib ad hoc, then refresh and verify the app seal.
+    -->
+    <Target
+        Name="ResignSimulatorRuntimeLibraries"
+        AfterTargets="Build"
+        Condition="
+            $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'
+            and !$([System.String]::IsNullOrEmpty('$(RuntimeIdentifier)'))
+            and $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('iossimulator'))
+        "
+    >
+        <PropertyGroup>
+            <_SimulatorAppBundlePath>$(OutputPath)$(AssemblyName).app</_SimulatorAppBundlePath>
+        </PropertyGroup>
+        <ItemGroup>
+            <_SimulatorRuntimeLibrary Include="$(_SimulatorAppBundlePath)/*.dylib" />
+        </ItemGroup>
+        <Exec
+            Condition="'@(_SimulatorRuntimeLibrary)' != ''"
+            Command="codesign --force --sign - &quot;%(_SimulatorRuntimeLibrary.Identity)&quot;"
+        />
+        <Exec
+            Condition="Exists('$(_SimulatorAppBundlePath)')"
+            Command="codesign --force --sign - --deep &quot;$(_SimulatorAppBundlePath)&quot;"
+        />
+        <Exec
+            Condition="Exists('$(_SimulatorAppBundlePath)')"
+            Command="codesign --verify --deep --strict &quot;$(_SimulatorAppBundlePath)&quot;"
+        />
+    </Target>
 </Project>

@@ -14,11 +14,11 @@ Plugin.Firebase.Core provides the shared Firebase initialization layer used by t
 
 Follow the repository's [basic setup instructions](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/README.md#basic-setup). Core supplies the platform-specific `CrossFirebase.Initialize(...)` entry points and coordinates initialization hooks used by the feature packages.
 
-The package supports .NET 10 only: `net10.0`, `net10.0-android`, and `net10.0-ios`. MAUI consumers must use .NET MAUI 10; compatible non-MAUI .NET 10 mobile apps can also use the package. The minimum operating-system versions are iOS 15 and Android API level 23.
+Core supports .NET 10 and .NET 11, including Android and iOS. MAUI apps should use the matching .NET MAUI version. Compatible non-MAUI mobile apps can also use Core.
 
 ## Release notes
 
 - Next
-  - Target .NET 10 only and require .NET MAUI 10 for MAUI consumers.
-  - Raise the minimum Firebase iOS binding version to 12.19.3 while retaining iOS 15 and Android API level 23 as the minimum operating-system versions.
+  - Target .NET 10 and .NET 11.
+  - Require Firebase iOS bindings 12.19.3 or later. The minimum OS versions are iOS 15 and Android API 23 (.NET 10) or API 24 (.NET 11).
   - Make the `TryGetDefaultApp` out parameter nullable when no default Android Firebase app exists.

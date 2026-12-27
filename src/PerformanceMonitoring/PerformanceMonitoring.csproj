@@ -1,13 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFrameworks>net10.0;net10.0-android;net10.0-ios</TargetFrameworks>
+        <TargetFrameworks>net10.0;net10.0-android;net10.0-ios;net11.0;net11.0-android;net11.0-ios</TargetFrameworks>
         <SingleProject>true</SingleProject>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 
         <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">23.0</SupportedOSPlatformVersion>
+        <!-- .NET 11 for Android supports API 24 and later. -->
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and $([MSBuild]::VersionGreaterThanOrEquals($([MSBuild]::GetTargetFrameworkVersion('$(TargetFramework)')), '11.0'))">24.0</SupportedOSPlatformVersion>
 
         <!--Assembly and Namespace info -->
         <AssemblyName>Plugin.Firebase.PerformanceMonitoring</AssemblyName>
@@ -43,7 +46,7 @@
 
         <!--Version of C# to use -->
         <LangVersion>default</LangVersion>
-        <XamarinAndroidXLifecycleProcessVersion Condition="'$(XamarinAndroidXLifecycleProcessVersion)' == ''">2.8.7.4</XamarinAndroidXLifecycleProcessVersion>
+        <XamarinAndroidXLifecycleProcessVersion Condition="'$(XamarinAndroidXLifecycleProcessVersion)' == ''">2.10.0.2</XamarinAndroidXLifecycleProcessVersion>
     </PropertyGroup>
 
     <!-- Define what happens on build and release -->

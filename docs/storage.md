@@ -28,6 +28,16 @@ Since code should be documenting itself you can also take a look at the followin
 - [IStorageTaskSnapshot.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/src/Storage/Shared/IStorageTaskSnapshot.cs)
 - [Storage integration tests](https://github.com/TobiasBuchholz/Plugin.Firebase/tree/development/tests/Plugin.Firebase.IntegrationTests/Storage)
 
+## Uploading files
+
+`PutFile(filePath, metadata)` hands the path to the native file upload API on both platforms (`putFile(Uri, ...)` on Android, `putFile(_:metadata:completion:)` on iOS), which reads the file from disk instead of buffering it in memory. Read-only files can be uploaded. The platforms differ in these ways:
+
+- **File lifetime:** iOS reads the file after `PutFile` returns and uses the original file as the upload body. Keep the file in place and unchanged until `AwaitAsync()` completes: don't delete, move, or overwrite it, and keep any security-scoped access to it open. Android opens the file when `PutFile` is called. Keeping the file until the upload completes is safe on both platforms.
+- **Content type:** when `metadata` is null or has no `ContentType`, iOS infers the content type from the file extension (`photo.jpg` is stored as `image/jpeg`), while Android stores `application/octet-stream`. Set `ContentType` to get the same result on both platforms.
+- **Errors:** a missing file or a directory is not thrown from `PutFile`; `AwaitAsync()` fails with a `CrossPlatformFirebaseStorageException` that preserves the native error on both platforms. A null or empty `filePath` throws `ArgumentException` from `PutFile` on both platforms.
+- **Symbolic links:** iOS only uploads regular files, so a path that is a symbolic link fails with a native "not reachable" error when awaited. Pass the link's target path instead.
+- **Background session:** on physical iOS devices, the SDK uses a background URL session and the system may defer uploads started while the app is in the background. The iOS simulator uses a foreground session with the current binding.
+
 ## Error handling
 
 Every failure that the native Storage SDK reports as a `com.google.firebase.FirebaseException` (Android, which includes `StorageException`) or an `NSError` (iOS) surfaces as `CrossPlatformFirebaseStorageException` (`Plugin.Firebase.Core.Exceptions`). That covers the tasks returned by `IStorageReference`, `IStorageTransferTask.AwaitAsync()` for uploads and downloads, and `IStorageTaskSnapshot.Error` on failure snapshots. The type derives from `CrossPlatformFirebaseException`, the base that the Auth and Firestore exceptions share, and from `FirebaseException`. It keeps the native exception as `InnerException` and passes the native metadata through:
@@ -68,11 +78,27 @@ The current iOS Firebase SDK does not expose an object reference through native 
 Additional behavioral changes in this release are:
 
 - `ListAllAsync()` on iOS follows native page tokens until it has buffered every item and prefix; its composed result has a terminal `PageToken` of `null`.
-- `GetBytesAsync(maxDownloadSizeBytes)` and `GetStreamAsync(maxSize)` on iOS enforce the requested maximum even if the native callback returns a larger payload, and fail with a `FirebaseException` instead of returning the oversized data.
 - `IFirebaseStorage.UseEmulator(host, port)` connects the current native Storage instance to the Firebase Storage emulator. Call it before performing any Storage operation.
-- iOS task snapshots propagate native snapshot failures through the nullable `IStorageTaskSnapshot.Error` property as `NSErrorException`; inspect that exception when native error details are needed.
+
+On iOS, `PutFile` now uploads through the native file upload API instead of reading the whole file into memory and uploading it as data. Large files are no longer copied into memory, and read-only files, which previously failed to open, can now be uploaded. This changes iOS behavior in four ways: the file must stay in place and unchanged until `AwaitAsync()` completes; when no `ContentType` is set, it is inferred from the file extension instead of being stored as `application/octet-stream`; a missing file or a directory now fails the task returned by `PutFile` instead of throwing from `PutFile` (a null or empty path still throws `ArgumentException`); and symbolic links, which were previously followed, now fail. On physical devices, file uploads now run in a background URL session outside the app process, so the system may defer an upload that starts while the app is in the background; the previous data upload ran in the app's own session. See [Uploading files](#uploading-files) for the remaining platform differences, including background behavior.
+
+On Android, a null or empty `filePath` passed to `PutFile` now throws `ArgumentException`, matching iOS. Previously it was passed to the native SDK unchecked.
+
+On Android, `UpdateMetadataAsync` now leaves standard metadata fields that are null (`CacheControl`, `ContentDisposition`, `ContentEncoding`, `ContentLanguage`, `ContentType`) unchanged, matching iOS. Previously a null field cleared the stored value, so updating only the custom metadata deleted the others. Code that passes null to clear a field, for example `cacheControl: null`, no longer clears it: the update succeeds and the stored value stays in place. The plugin has no way to delete a standard field on either platform.
 
 On Android, `GetStreamAsync(maxSize)` now returns a readable stream and enforces `maxSize`. The object is downloaded into memory, as on iOS, and the task fails when it is larger than `maxSize`. Previously the returned stream was already closed and `maxSize` was ignored. The public Android-only `StreamProcessor` class that caused this is removed; it has no replacement.
+
+On Android, `DownloadFile(destinationPath)` now treats `destinationPath` as a file system path, as `PutFile` and iOS do, and writes to exactly that path. Previously it was parsed as a URI, so `%20` was decoded, the name was cut at `#` or `?`, and names with a `:` or a bare `%` could fail. If you percent-encoded the path to work around this, pass the raw path instead; an encoded path now creates a file with that literal name:
+
+```c#
+// Before: saved as "report 1.pdf" on Android. Now saved as "report%201.pdf".
+reference.DownloadFile(Path.Combine(directory, "report%201.pdf"));
+
+// After: saved as "report 1.pdf" on both platforms.
+reference.DownloadFile(Path.Combine(directory, "report 1.pdf"));
+```
+
+Android still parses strings that start with `file:/` as URIs and decodes their percent escapes. iOS doesn't, so pass a plain path in shared code.
 
 Failures that the native Storage SDKs report now surface as `CrossPlatformFirebaseStorageException` on both platforms (see [Error handling](#error-handling)). These are breaking changes; update `catch` blocks and failure observers before upgrading:
 
@@ -85,7 +111,7 @@ Failures that the native Storage SDKs report now surface as `CrossPlatformFireba
 ## Release notes
 
 - Next
-  - Target .NET 10 and raise the minimum Firebase iOS binding version to 12.19.3; the minimum platform versions remain iOS 15 and Android 23.
+  - Target .NET 10 and .NET 11 with Firebase iOS bindings 12.19.3 or later. Minimum OS versions are iOS 15 and Android API 23 (.NET 10) or API 24 (.NET 11).
   - Corrected nullable reference and value contracts, constructor defaults, timestamp mapping, iOS metadata forwarding, and native task-snapshot error propagation. See [Next-release migration notes](#next-release-migration-notes).
   - Added Storage emulator support, fixed iOS `ListAllAsync()` paging, and enforced iOS in-memory download size limits.
   - **Breaking for implementers.** Custom implementations of `IFirebaseStorage` must add `UseEmulator(string host, int port)`.

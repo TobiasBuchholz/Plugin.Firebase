@@ -2,6 +2,7 @@ using System.Collections;
 using System.Diagnostics;
 using Firebase.CloudFirestore;
 using Firebase.Core;
+using ObjCRuntime;
 using Plugin.Firebase.Firestore.Internal;
 
 namespace Plugin.Firebase.Firestore.Platforms.iOS.Extensions;
@@ -11,6 +12,12 @@ namespace Plugin.Firebase.Firestore.Platforms.iOS.Extensions;
 /// </summary>
 public static class NSObjectExtensions
 {
+    // NSNumber.FromBoolean returns the kCFBooleanTrue and kCFBooleanFalse singletons, which are the
+    // only CFBoolean instances and what Firestore returns for booleans. Only the handles are kept: app
+    // code can get the same managed NSNumber and dispose it, while the native objects are never released.
+    private static readonly NativeHandle BooleanTrue = NSNumber.FromBoolean(true).Handle;
+    private static readonly NativeHandle BooleanFalse = NSNumber.FromBoolean(false).Handle;
+
     /// <summary>
     /// Casts a native iOS NSDictionary to a typed .NET object.
     /// </summary>
@@ -20,6 +27,8 @@ public static class NSObjectExtensions
     /// <returns>The typed object.</returns>
     public static T? Cast<T>(this NSDictionary @this, string? documentId = null)
     {
+        // without this a target that isn't a model, such as int or List<string>, came back as its default or empty
+        FirestoreValueConversion.EnsureDocumentTarget(typeof(T));
         return (T?) @this.Cast(typeof(T), documentId);
     }
 
@@ -32,6 +41,12 @@ public static class NSObjectExtensions
     /// <returns>The converted object.</returns>
     public static object? Cast(this NSDictionary @this, Type targetType, string? documentId = null)
     {
+        // A nullable struct model is created as its underlying type: Activator.CreateInstance returns null for a
+        // Nullable<T>. Other nullable targets, such as int?, aren't models and stay as they are, so a document
+        // read into one doesn't come back as a default value.
+        if(Nullable.GetUnderlyingType(targetType) is { } underlyingType && typeof(IFirestoreObject).IsAssignableFrom(underlyingType)) {
+            targetType = underlyingType;
+        }
         if(targetType == typeof(object) || IsDictionaryType(targetType)) {
             return @this.ToDictionaryObject(targetType);
         }
@@ -56,7 +71,11 @@ public static class NSObjectExtensions
                         $"[Plugin.Firebase] Couldn't cast property '{attribute.PropertyName}' of '{targetType}' because it's not contained in the NSDictionary."
                     );
                 } else {
-                    property.SetValue(instance, value.ToObject(property.PropertyType));
+                    var converted = value.ToObject(property.PropertyType, attribute.PropertyName);
+                    property.SetValue(
+                        instance,
+                        FirestoreValueConversion.ToPropertyValue(converted, property.PropertyType, attribute.PropertyName)
+                    );
                 }
             }
 
@@ -91,6 +110,13 @@ public static class NSObjectExtensions
     /// </summary>
     /// <remarks>
     /// <para>
+    /// With a <paramref name="targetType"/>, the rules are the same as on Android: the stored value has
+    /// to match the target type, except that a number read into a numeric or enum target is range
+    /// checked and, if it is fractional and the target is integral or an enum, truncated toward
+    /// zero. Any other mismatch throws, for example a number read into a <see cref="string"/>, text
+    /// read into a number, a boolean read into a number or anything read into a <see cref="char"/>.
+    /// </para>
+    /// <para>
     /// A Firestore <see cref="Timestamp"/> becomes a UTC <see cref="DateTime"/> when <paramref name="targetType"/> is
     /// <see cref="DateTime"/> or <c>DateTime?</c>, and a <see cref="DateTimeOffset"/> otherwise. Either way it is the
     /// timestamp's exact instant, truncated to 100 ns ticks.
@@ -107,13 +133,37 @@ public static class NSObjectExtensions
     /// <param name="targetType">Optional target type for the conversion.</param>
     /// <returns>The converted .NET object.</returns>
     /// <exception cref="ArgumentException">Thrown if the NSObject type cannot be converted.</exception>
+    /// <exception cref="InvalidCastException">
+    /// Thrown if the stored value's type doesn't match <paramref name="targetType"/>.
+    /// </exception>
+    /// <exception cref="OverflowException">
+    /// Thrown if a stored number doesn't fit into <paramref name="targetType"/>, or if it is NaN or
+    /// infinity and <paramref name="targetType"/> is an integral, enum or <see cref="decimal"/> type.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown if the NSObject is an <see cref="NSDate"/> outside the
     /// range of <see cref="DateTimeOffset"/>.</exception>
     public static object? ToObject(this NSObject @this, Type? targetType = null)
     {
+        return @this.ToObject(targetType, field: null);
+    }
+
+    internal static object? ToObject(this NSObject @this, Type? targetType, string? field)
+    {
+        // the rules are shared with Android: the value has to match the target type, except that
+        // numbers convert between numeric and enum types, so a mismatch throws InvalidCastException
+        var value = @this.Unwrap(targetType, field);
+        return @this is NSDate
+            ? value
+            : FirestoreValueConversion.ToTargetType(value, targetType, field);
+    }
+
+    private static object? Unwrap(this NSObject @this, Type? targetType, string? field)
+    {
         switch(@this) {
             case NSNumber x:
-                return x.ToObject(targetType);
+                return targetType == null || targetType == typeof(object)
+                    ? x.ToUntypedObject()
+                    : x.ToConversionSource();
             case NSString x:
                 return x.ToString();
             case NSDate x:
@@ -123,9 +173,14 @@ public static class NSObjectExtensions
                 // the old conversion, this ignores targetType.
                 return DateTimeOffset.UnixEpoch.AddSeconds(x.SecondsSince1970);
             case NSDictionary x:
+                FirestoreValueConversion.EnsureMapTarget(targetType, field);
                 return x.ToDictionaryObject(targetType);
             case NSArray x:
-                return targetType is null ? x.ToList() : x.ToList(GetGenericListType(targetType));
+                if(targetType is null) {
+                    return x.ToList();
+                }
+                FirestoreValueConversion.EnsureArrayTarget(targetType, field);
+                return x.ToList(GetGenericListType(targetType), field);
             case global::Firebase.CloudFirestore.GeoPoint x:
                 return new GeoPoint(x.Latitude, x.Longitude);
             case Timestamp x:
@@ -146,49 +201,60 @@ public static class NSObjectExtensions
     }
 
     /// <summary>
-    /// Converts a native iOS NSNumber to a .NET object of the appropriate numeric type.
+    /// Converts a native iOS NSNumber, which holds a Firestore number or boolean, to a .NET object.
     /// </summary>
+    /// <remarks>
+    /// Without a <paramref name="targetType"/>, or with <see cref="object"/>, the value keeps the type
+    /// it is stored as. With a target type, the rules are the same as on Android: a boolean only reads
+    /// into a <see cref="bool"/>, and a number only reads into a numeric or enum type. A fractional
+    /// number read into an integral or enum target is range checked as stored and then truncated
+    /// toward zero, and an enum is range checked against its underlying type.
+    /// </remarks>
     /// <param name="this">The NSNumber to convert.</param>
     /// <param name="targetType">Optional target type for the conversion.</param>
-    /// <returns>The converted numeric value.</returns>
+    /// <returns>The stored boolean or number, converted to <paramref name="targetType"/> if one is given.</returns>
+    /// <exception cref="OverflowException">
+    /// Thrown if the stored number doesn't fit into <paramref name="targetType"/>, or if it is NaN or
+    /// infinity and <paramref name="targetType"/> is an integral, enum or <see cref="decimal"/> type.
+    /// </exception>
+    /// <exception cref="InvalidCastException">
+    /// Thrown if a number is read into a type that isn't numeric or an enum, such as
+    /// <see cref="string"/>, <see cref="bool"/>, <see cref="char"/> or <see cref="DateTime"/>, or if
+    /// a boolean is read into a type other than <see cref="bool"/>.
+    /// </exception>
     public static object? ToObject(this NSNumber @this, Type? targetType = null)
     {
-        if(targetType == null || targetType == typeof(object)) {
-            return @this.ToUntypedObject();
+        return @this.ToObject(targetType, field: null);
+    }
+
+    /// <summary>
+    /// Gets the stored value in its widest .NET representation, so that
+    /// <see cref="FirestoreNumericConversion"/> range checks the target conversion instead of the
+    /// NSNumber accessors silently truncating it.
+    /// </summary>
+    /// <remarks>
+    /// This deliberately widens where <see cref="ToUntypedObject"/> preserves the stored width:
+    /// an untyped read hands the caller the value's own type, while a typed read only needs a
+    /// source wide enough for the target's range check. Booleans are the two CFBoolean singletons,
+    /// which report the same "c" type encoding as a signed char, so they are told apart by identity
+    /// and are never read as numbers.
+    /// </remarks>
+    private static object ToConversionSource(this NSNumber @this)
+    {
+        if(@this.Handle == BooleanTrue || @this.Handle == BooleanFalse) {
+            return @this.BoolValue;
         }
 
-        var conversionType = Nullable.GetUnderlyingType(targetType) ?? targetType;
-        if(conversionType.IsEnum) {
-            return Enum.ToObject(conversionType, @this.Int64Value);
-        }
-
-        switch(Type.GetTypeCode(conversionType)) {
-            case TypeCode.Boolean:
-                return @this.BoolValue;
-            case TypeCode.Char:
-                return Convert.ToChar(@this.ByteValue);
-            case TypeCode.SByte:
-                return @this.SByteValue;
-            case TypeCode.Byte:
-                return @this.ByteValue;
-            case TypeCode.Int16:
-                return @this.Int16Value;
-            case TypeCode.UInt16:
-                return @this.UInt16Value;
-            case TypeCode.Int32:
-                return @this.Int32Value;
-            case TypeCode.UInt32:
-                return @this.UInt32Value;
-            case TypeCode.Int64:
-                return @this.Int64Value;
-            case TypeCode.UInt64:
-                return @this.UInt64Value;
-            case TypeCode.Single:
+        switch(@this.ObjCType) {
+            case "f":
                 return @this.FloatValue;
-            case TypeCode.Double:
+            case "d":
                 return @this.DoubleValue;
+            case "Q":
+            case "L":
+                return @this.UInt64Value;
             default:
-                return null;
+                return @this.Int64Value;
         }
     }
 
@@ -267,8 +333,8 @@ public static class NSObjectExtensions
     public static NSObject ToNSObject(this object? @this)
     {
         if(FirestoreNumericWrites.TryWiden(@this, out var number)) {
-            // the native SDK stores an NSNumber whose objCType is 'c' or 'C' (sbyte, byte) as a boolean, so every
-            // integral value goes through the int64 overload
+            // the native SDK stores an NSNumber created from an sbyte as a boolean, because its objCType is 'c' like
+            // that of a BOOL, so every integral value goes through the int64 overload
             return number is long int64 ? new NSNumber(int64) : new NSNumber((double) number);
         }
 

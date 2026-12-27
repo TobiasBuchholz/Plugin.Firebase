@@ -34,13 +34,13 @@ public sealed class FirebasePerformanceMonitoringImplementation : DisposableBase
     /// <inheritdoc/>
     public IFirebasePerformanceTrace NewTrace(string traceName)
     {
-        return new FirebasePerformanceTraceWrapper(_instance.GetTrace(traceName)!);
+        return new FirebasePerformanceTraceWrapper(_instance.GetTrace(traceName), traceName);
     }
 
     /// <inheritdoc/>
     public IFirebasePerformanceTrace StartTrace(string traceName)
     {
-        return new FirebasePerformanceTraceWrapper(NativePerformance.StartTrace(traceName)!);
+        return new FirebasePerformanceTraceWrapper(NativePerformance.StartTrace(traceName), traceName);
     }
 
     /// <inheritdoc/>
@@ -49,9 +49,17 @@ public sealed class FirebasePerformanceMonitoringImplementation : DisposableBase
         HttpMethod httpMethod
     )
     {
-        return new FirebasePerformanceHttpMetricWrapper(
-            new NativeHttpMetric(url, httpMethod.ToNative())
-        );
+        // Convert the arguments first, so that invalid ones still throw.
+        var nativeHttpMethod = httpMethod.ToNative();
+        var nativeUrl = new NSUrl(url);
+
+        try {
+            return new FirebasePerformanceHttpMetricWrapper(new NativeHttpMetric(nativeUrl, nativeHttpMethod));
+        } catch(Exception e) when(e.GetType() == typeof(Exception)) {
+            // The native initializer returns nil while Performance Monitoring is disabled, locally or remotely. The
+            // binding constructor reports that as a plain System.Exception.
+            return new FirebasePerformanceHttpMetricWrapper();
+        }
     }
 
     /// <inheritdoc/>

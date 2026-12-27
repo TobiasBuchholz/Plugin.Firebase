@@ -18,6 +18,7 @@ Firebase Analytics collects usage and behavior data for your app. The SDK logs t
 
 ```c#
 using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.LifecycleEvents;
 using Plugin.Firebase.Analytics;
 
 #if IOS
@@ -44,6 +45,8 @@ builder.ConfigureLifecycleEvents(events => {
 The `FirebaseAnalyticsImplementation.Initialize(activity)` call is only required on Android; iOS needs no Analytics initialization. Use `CrossFirebaseAnalytics.Current.IsAnalyticsCollectionEnabled` to turn collection on or off at runtime.
 
 ## Usage
+
+> **Next Analytics release** — The consent and default event parameter examples below use `SetConsent` and `SetDefaultEventParameters`. Analytics 4.0.0 exposes neither method.
 
 Set Analytics consent state with the Firebase consent types exposed by the plugin:
 
@@ -87,7 +90,7 @@ Passing a typed null to the dictionary overload clears all default event paramet
 ## Release notes
 
 - Next
-  - Target .NET 10 and raise the minimum Firebase iOS binding version to 12.19.3; the minimum platform versions remain iOS 15 and Android 23.
+  - Target .NET 10 and .NET 11 with Firebase iOS bindings 12.19.3 or later. Minimum OS versions are iOS 15 and Android API 23 (.NET 10) or API 24 (.NET 11).
   - Add `SetConsent(...)` with Firebase consent types and statuses.
   - Add `SetDefaultEventParameters(...)`, including clearing defaults by passing a typed `null`.
   - **Breaking for implementers.** Custom implementations of `IFirebaseAnalytics` must add `SetConsent` and both overloads of `SetDefaultEventParameters` (dictionary and tuple array).

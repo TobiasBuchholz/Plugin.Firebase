@@ -41,5 +41,5 @@ Deleting an installation can affect Firebase services that identify app instance
 ## Release notes
 
 - Next
-  - Initial public release targeting .NET 10 with Firebase iOS 12.19.3, iOS 15, and Android 23 as its initial baselines.
+  - Initial public release for .NET 10 and .NET 11 with Firebase iOS bindings 12.19.3 or later. Minimum OS versions are iOS 15 and Android API 23 (.NET 10) or API 24 (.NET 11).
   - Add installation ID retrieval, auth-token retrieval and forced refresh, and installation deletion.

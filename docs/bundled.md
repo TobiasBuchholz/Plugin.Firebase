@@ -41,7 +41,6 @@ CrossFirebase.Initialize(activity, () => Platform.CurrentActivity, settings);
 
 ```c#
 using Plugin.Firebase.Analytics;
-using Plugin.Firebase.AppCheck;
 using Plugin.Firebase.CloudMessaging;
 using Plugin.Firebase.Crashlytics;
 #if IOS
@@ -49,9 +48,6 @@ using Plugin.Firebase.Core.Platforms.iOS;
 #elif ANDROID
 using Plugin.Firebase.Core.Platforms.Android;
 #endif
-
-// App Check must be configured before Firebase is initialized.
-CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);
 
 #if IOS
 CrossFirebase.Initialize();
@@ -68,6 +64,25 @@ if(CrossFirebase.TryGetDefaultApp(out var _)) {
 #endif
 ```
 
+### App Check
+
+If the old initializer took `appCheckOptions`, pass the same options to
+`CrossFirebaseAppCheck.Configure(options)` before Core initialization. For production builds with App Check
+enabled, keep the provider registered for your app in Firebase, such as App Attest on iOS or Play Integrity on
+Android. If you do not use App Check, omit the package reference, or configure `AppCheckOptions.Disabled`
+before initialization when the package is required by your app.
+
+For local testing, apps that reference `Plugin.Firebase.AppCheck` can select the debug provider in a debug build.
+Use the namespace `Plugin.Firebase.AppCheck` and run this before Core initialization:
+
+```csharp
+#if DEBUG
+CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);
+#endif
+```
+
+See [App Check setup](app_check.md) for provider configuration.
+
 ## Settings and their replacements
 
 | `CrossFirebaseSettings` | Replacement |
@@ -76,7 +91,7 @@ if(CrossFirebase.TryGetDefaultApp(out var _)) {
 | `isAnalyticsEnabled` | Android: `FirebaseAnalyticsImplementation.Initialize(activity)` after initialization. Use `CrossFirebaseAnalytics.Current.IsAnalyticsCollectionEnabled` to control collection. iOS needs no initialization. See [analytics.md](analytics.md). |
 | `isCloudMessagingEnabled` | iOS: `FirebaseCloudMessagingImplementation.Initialize()` after initialization. Android needs the manifest and intent setup in [cloud_messaging.md](cloud_messaging.md), which the bundled package never did for you. |
 | `isCrashlyticsEnabled` | `CrossFirebaseCrashlytics.Current.SetCrashlyticsCollectionEnabled(value)` after initialization. **Read the note below.** |
-| `IsPerformanceMonitoringEnabled` | `CrossFirebasePerformanceMonitoring.Current.IsDataCollectionEnabled`. See [performance_monitoring.md](performance_monitoring.md). Never shipped in a bundled release. |
+| `IsPerformanceMonitoringEnabled` | Never shipped in a bundled release. The upcoming [Performance Monitoring package](performance_monitoring.md) exposes `CrossFirebasePerformanceMonitoring.Current.IsDataCollectionEnabled`. |
 | `isAuthEnabled`, `isFirestoreEnabled`, `isFunctionsEnabled`, `isRemoteConfigEnabled`, `isStorageEnabled`, `isDynamicLinksEnabled`, `IsInstallationsEnabled`, `googleRequestIdToken` | None. These flags were never read: referencing the package was what enabled the feature. |
 
 ## Things to check after migrating
@@ -89,8 +104,8 @@ if(CrossFirebase.TryGetDefaultApp(out var _)) {
 - **Crashlytics collection is remembered.** `isCrashlyticsEnabled` defaulted to `false`, and the bundled initializer
   applied it on every launch. Firebase persists that choice, so an app that never passed the flag has crash reporting
   switched off on existing installs. Call `SetCrashlyticsCollectionEnabled(true)` explicitly to turn it back on.
-- **App Check on iOS.** Referencing `Plugin.Firebase.AppCheck` links the native SDK, which defaults to the DeviceCheck
-  provider. If you don't want App Check, call `CrossFirebaseAppCheck.Configure(AppCheckOptions.Disabled)` before
+- **App Check on iOS.** Referencing `Plugin.Firebase.AppCheck` links the native SDK, which selects a [default provider](app_check.md#providers)
+  automatically. If you don't want App Check, call `CrossFirebaseAppCheck.Configure(AppCheckOptions.Disabled)` before
   initialization, or drop the package reference.
 - **Android without a default app.** The bundled initializer skipped Analytics and Crashlytics setup when no default
   Firebase app existed, usually because of a missing or mismatched `google-services.json`. If your app can start

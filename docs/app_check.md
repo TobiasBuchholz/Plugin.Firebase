@@ -11,13 +11,13 @@ Firebase App Check helps protect backend resources from abuse by ensuring reques
 ## Setup
 
 - Follow the instructions for the [basic setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/README.md#basic-setup).
-- Configure App Check **before** calling `CrossFirebase.Initialize()`. On iOS, `Configure()` sets the native provider factory right away, so it is in place when Firebase configures the default app. On Android, the plugin uses an initialization hook to install the provider factory after `InitializeApp()`.
+- Call `CrossFirebaseAppCheck.Configure(options)` **before** `CrossFirebase.Initialize()`. This order works with App Check 4.0.0 and the next release. On iOS, 4.0.0 installs the factory through the Core initialization hook. The next release sets it immediately. On Android, installation runs after the default app is initialized.
 
 ```c#
 using Plugin.Firebase.AppCheck;
 
 #if IOS
-CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);   // sets the native provider factory
+CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);   // select the provider before initialization
 CrossFirebase.Initialize();                                // the default app reads it here
 #elif ANDROID
 CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);   // registers an "after initialize" hook
@@ -25,12 +25,12 @@ CrossFirebase.Initialize(activity, activityProvider);      // hook fires here
 #endif
 ```
 
-> **Note:** On Android, calling `Configure()` _after_ `CrossFirebase.Initialize()` also works: the provider factory is installed immediately (see [Changing the provider after initialization (Android)](#changing-the-provider-after-initialization-android)). On iOS the provider factory has to be set before `CrossFirebase.Initialize()`; afterwards, `Configure()` with any other provider throws `InvalidOperationException` (see [Configuring after initialization (iOS)](#configuring-after-initialization-ios)). Calling it before initialization is the recommended pattern because it behaves the same on both platforms and avoids a window where Firebase is alive without a provider.
+The sections on [changing providers on Android](#changing-the-provider-after-initialization-android) and [late configuration on iOS](#configuring-after-initialization-ios) describe the **next App Check release**. In 4.0.0, a later `Configure()` call can return without changing the installed provider. Select the provider before startup instead.
 
 ### Providers
 | Provider | Platforms | Typical usage |
 |---|---|---|
-| `Disabled` | All | No provider installed. The default on Android. On iOS, the native SDK uses `DeviceCheck` when no factory is set, so configure `Disabled` before initialization to turn App Check off. |
+| `Disabled` | All | No provider installed. The default on Android. On iOS, configure `Disabled` before initialization to override the [native default](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAppCheck/Sources/DefaultProviderFactory/FIRDefaultProviderFactory.m#L25-L43) (with Firebase iOS SDK 12.19.3, debug provider on simulators and DeviceCheck on devices). |
 | `Debug` | iOS, Android | Development / CI — prints a debug token to the console |
 | `DeviceCheck` | iOS | Production fallback on older devices |
 | `AppAttest` | iOS (14+) | Production (preferred on iOS) |
@@ -45,6 +45,7 @@ On Android, `Configure()` maps to the native `FirebaseAppCheck.installAppCheckPr
 - Configuring `Debug` or `PlayIntegrity` after `CrossFirebase.Initialize()` installs that provider factory right away, in place of any factory installed before. Configuring the provider that is already installed does nothing. The plugin only tracks factories it installed itself, so it doesn't see one installed directly through the native binding.
 - The native SDK has no API to remove an installed provider factory. While one is installed on the default Firebase app, `Configure(AppCheckOptions.Disabled)` throws an `InvalidOperationException`, and the provider stays active until the app process restarts. To run without App Check, don't configure a provider in that process.
 - Android can recreate the activity without restarting the process (for example after a language or font-size change), so code in `OnCreate` runs again. A `Configure(AppCheckOptions.Disabled)` there throws if an earlier activity in the same process installed a provider, even when it comes before `CrossFirebase.Initialize()`. Catch the exception there to keep the installed provider.
+- If you first call `Configure()` after Android initialization, the hook runs once immediately. If you later delete and recreate the default app, call `Configure()` again after the replacement exists. A call made while the app is missing can leave the replacement without a provider ([#877](https://github.com/TobiasBuchholz/Plugin.Firebase/issues/877)).
 - Configuring `Disabled` while no provider factory is installed does not throw. Before the first `CrossFirebase.Initialize()`, it replaces a provider that was configured earlier. A factory belongs to the Firebase app it was installed on, so after that app is deleted, `Disabled` is accepted again.
 
 ```c#
@@ -60,7 +61,7 @@ On iOS, `Configure()` maps to the native `AppCheck.setAppCheckProviderFactory()`
 
 - Before the default Firebase app exists, `Configure()` sets the factory right away, so the default app gets it whether Firebase is configured by `CrossFirebase.Initialize()` or by the native `Firebase.Core.App.Configure()`.
 - Once the default Firebase app is configured, configuring the provider the plugin set for it does nothing, and any other provider throws an `InvalidOperationException`.
-- If the plugin installed no provider before the default app was configured, every `Configure()` call throws, because the plugin doesn't know which provider is in effect. When no factory is set, the native SDK uses `DeviceCheck`; the app may also have set a factory through the native binding. This happens, for example, when App Check wasn't configured before Firebase was initialized.
+- If the plugin installed no provider before the default app was configured, every `Configure()` call throws, because the plugin doesn't know which provider is in effect. The native default provider or a factory set through the native binding may be in effect. This happens, for example, when App Check wasn't configured before Firebase was initialized.
 - Like Android, the plugin manages the provider of the default app only. A secondary app configured later with `CrossFirebase.Initialize(name, options)` gets the same provider factory as the default app.
 - If initialization failed before the default app was configured, or the default app was deleted, `Configure()` can change the provider again, and the next app configuration reads it.
 - Call `Configure()` before initializing Firebase, not concurrently with it on another thread. A factory set while the native configure call is running on another thread may miss the default app.
@@ -83,7 +84,7 @@ without a provider factory. Please register a provider factory using
 `AppCheck.setAppCheckProviderFactory(_ ,forAppName:)` method.
 ```
 
-**This is expected and harmless.** It confirms that App Check is properly disabled — no provider factory is installed, so no App Check tokens are generated or attached to requests. Without this explicit clearing, the native SDK may auto-register a default `DeviceCheckProviderFactory` when the `FirebaseAppCheck.framework` is linked, which would produce invalid placeholder tokens on simulators and cause `CrossPlatformFirebaseAuthException: The supplied auth credential is malformed or has expired` errors on Auth and Functions requests.
+**This is expected and harmless.** It confirms that App Check is properly disabled — no provider factory is installed, so no App Check tokens are generated or attached to requests.
 
 ### iOS enablement
 App Check for iOS uses `AdamE.Firebase.iOS.AppCheck`.
@@ -118,7 +119,7 @@ F monodroid: ALL entries in APK named `lib/arm64-v8a/` MUST be STORED.
 This is **not** an App Check bug — it can happen whenever a new NuGet adds native interop libraries (like the Firebase AppCheck SDK). The fix is a single MSBuild property in your `.csproj`:
 
 ```xml
-<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
+<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
   <!-- Prevent compression of .so / .dll inside the APK/AAB -->
   <AndroidStoreUncompressedFileExtensions>so;dll</AndroidStoreUncompressedFileExtensions>
 </PropertyGroup>
@@ -142,7 +143,7 @@ On Android, `CrossFirebaseAppCheck.Configure` now reaches the native SDK after i
 
 On iOS, `CrossFirebaseAppCheck.Configure` now fails explicitly instead of being silently ignored when it can't take effect:
 
-- Once the default Firebase app is configured, configuring the provider the plugin installed does nothing. Any other provider throws `InvalidOperationException`, and so does every provider when the plugin installed none, since the native default `DeviceCheck` may be in effect. Previously every call succeeded, but the provider was never installed. Apps that configure App Check after `CrossFirebase.Initialize()` used to start and now throw; move the call before `CrossFirebase.Initialize()`.
+- Once the default Firebase app is configured, configuring the provider the plugin installed does nothing. Any other provider throws `InvalidOperationException`, and so does every provider when the plugin installed none, since the native default provider may be in effect. Previously every call succeeded, but the provider was never installed. Apps that configure App Check after `CrossFirebase.Initialize()` used to start and now throw; move the call before `CrossFirebase.Initialize()`.
 - The plugin now manages the provider of the default app only, as on Android. Previously, `Configure(X)` after the default app existed, followed by `CrossFirebase.Initialize(name, options)` for a secondary app, gave the secondary app provider `X`. Now that `Configure` call throws, so it no longer changes the provider of the secondary app.
 - `PlayIntegrity` throws `NotSupportedException` from `Configure` itself. Previously, when configured before initialization, the exception came from `CrossFirebase.Initialize()` before Firebase was configured; after initialization, the call was silently ignored.
 - `CrossFirebaseAppCheck.Dispose()` no longer cancels a provider configured before initialization, as on Android. Configure `Disabled` instead.
@@ -151,6 +152,6 @@ On iOS, `CrossFirebaseAppCheck.Configure` now fails explicitly instead of being 
 ## Release notes
 
 - Next
-  - Target .NET 10 and raise the minimum Firebase iOS binding version to 12.19.3; the minimum platform versions remain iOS 15 and Android 23.
+  - Target .NET 10 and .NET 11 with Firebase iOS bindings 12.19.3 or later. Minimum OS versions are iOS 15 and Android API 23 (.NET 10) or API 24 (.NET 11).
   - Enable nullable reference-type analysis and correct nullable provider-factory, registration, and cross-platform implementation contracts.
   - Fix Android provider changes after initialization. On iOS, call `Configure` before Firebase initialization. A late call now throws.

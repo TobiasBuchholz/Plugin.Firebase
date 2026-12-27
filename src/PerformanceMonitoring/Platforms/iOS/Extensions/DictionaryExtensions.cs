@@ -12,7 +12,7 @@ internal static class DictionaryExtensions
         }
 
         foreach(var (key, value) in @this) {
-            dict[key.ToString()] = value.ToString();
+            dict[key.ToString()!] = value.ToString()!;
         }
         return dict;
     }

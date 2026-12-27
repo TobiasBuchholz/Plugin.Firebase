@@ -44,9 +44,14 @@ public sealed partial class FirestoreFixture
             { "float", 2.5f },
             { "byte_enum", ByteRating.Max },
             { "int_enum", IntRating.Min },
-            { "list", new object?[] { (sbyte) -1, (ushort) 7, 0.5f, UintRating.Max, "x" } }
+            { "list", new object?[] { (sbyte) -1, (ushort) 7, 0.5f, UintRating.Max, "x" } },
+            { "byte_enum_array", new[] { ByteRating.Max } },
+            { "sbyte_enum_array", new[] { SbyteRating.Min } },
+            { "empty_byte_enum_array", Array.Empty<ByteRating>() },
+            { "nullable_byte_enum_array", new ByteRating?[] { ByteRating.Max, null } }
         });
         await document.UpdateDataAsync(("union", FieldValue.ArrayUnion((byte) 1, UshortRating.Max)));
+        await document.UpdateDataAsync(("updated_byte_enum_array", new[] { ByteRating.Max }));
 
         await FirestoreAssertions.StoredValuesAsync(document, new Dictionary<string, object?> {
             { "byte", 5L },
@@ -55,7 +60,12 @@ public sealed partial class FirestoreFixture
             { "byte_enum", 255L },
             { "int_enum", (long) int.MinValue },
             { "list", new object?[] { -1L, 7L, 0.5, 4294967295L, "x" } },
-            { "union", new object?[] { 1L, 65535L } }
+            { "byte_enum_array", new object?[] { 255L } },
+            { "sbyte_enum_array", new object?[] { -128L } },
+            { "empty_byte_enum_array", Array.Empty<object?>() },
+            { "nullable_byte_enum_array", new object?[] { 255L, null } },
+            { "union", new object?[] { 1L, 65535L } },
+            { "updated_byte_enum_array", new object?[] { 255L } }
         });
 
         // query operands take the same conversion, so they find the values stored above

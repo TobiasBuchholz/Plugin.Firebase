@@ -39,20 +39,27 @@ public sealed class StorageReferenceWrapper : IStorageReference
 
     private IStorageTransferTask PutData(NSData data, IStorageMetadata? metadata = null)
     {
-        var wrapper = new StorageTransferTaskWrapper<StorageUploadTask, NativeStorageMetadata>();
-        wrapper.TransferTask = _wrapped.PutData(
-            data,
-            metadata?.ToNative(),
-            (x, e) => wrapper.CompletionHandler(x, e)
-        );
-        return wrapper;
+        return StartUpload(completion => _wrapped.PutData(data, metadata?.ToNative(), completion));
     }
 
     /// <inheritdoc/>
     public IStorageTransferTask PutFile(string filePath, IStorageMetadata? metadata = null)
     {
-        using var fileStream = File.Open(filePath, FileMode.Open);
-        return PutData(CreateData(fileStream), metadata);
+        ArgumentException.ThrowIfNullOrEmpty(filePath);
+
+        return StartUpload(completion => _wrapped.PutFile(
+            NSUrl.FromFilename(filePath),
+            metadata?.ToNative(),
+            completion
+        ));
+    }
+
+    private static IStorageTransferTask StartUpload(
+        Func<StorageGetPutUpdateCompletionHandler, StorageUploadTask> startUpload)
+    {
+        var wrapper = new StorageTransferTaskWrapper<StorageUploadTask, NativeStorageMetadata>();
+        wrapper.TransferTask = startUpload((x, e) => wrapper.CompletionHandler(x, e));
+        return wrapper;
     }
 
     /// <inheritdoc/>
@@ -156,18 +163,24 @@ public sealed class StorageReferenceWrapper : IStorageReference
         _wrapped.GetData(
             maxSize,
             (data, error) => {
-                if(error == null && data != null) {
-                    if((long)data.Length > maxSize) {
-                        tcs.SetException(StorageExceptionFactory.CreateDownloadSizeExceeded((long) data.Length, maxSize));
+                // An exception escaping this native callback would never reach the caller's task.
+                try {
+                    if(error == null && data != null) {
+                        if((long)data.Length > maxSize) {
+                            tcs.SetException(StorageExceptionFactory.CreateDownloadSizeExceeded((long) data.Length, maxSize));
+                        } else {
+                            // Empty NSData has a null bytes pointer, which NSData.AsStream() rejects.
+                            tcs.SetResult(data.Length == 0 ? new MemoryStream([], writable: false) : data.AsStream());
+                        }
                     } else {
-                        tcs.SetResult(data.AsStream());
+                        tcs.SetException(
+                            error != null
+                                ? StorageExceptionFactory.Create(error)
+                                : new FirebaseException("Data is null")
+                        );
                     }
-                } else {
-                    tcs.SetException(
-                        error != null
-                            ? StorageExceptionFactory.Create(error)
-                            : new FirebaseException("Data is null")
-                    );
+                } catch(Exception e) {
+                    tcs.TrySetException(e);
                 }
             }
         );

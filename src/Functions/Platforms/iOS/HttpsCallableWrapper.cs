@@ -54,7 +54,9 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
 
     private static TResponse DeserializeResponse<TResponse>(NSObject data)
     {
-        if(data == null || data == NSNull.Null) {
+        // compare the type, not NSNull.Null: the native null can come back as another managed NSNull, for example
+        // after new NSNull()
+        if(data is null or NSNull) {
             return default;
         }
 
@@ -81,13 +83,29 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
         }
 
         if(typeof(TResponse) == typeof(string)) {
-            return (TResponse) (object) value;
+            // Earlier releases decoded JSON string literals returned by the callable.
+            // Plain native strings still pass through as-is.
+            return (TResponse) (object) DecodeStringLiteral(value);
         }
 
         var json = IsJson(value)
             ? value
             : JsonSerializer.Serialize(value);
         return JsonSerializer.Deserialize<TResponse>(json);
+    }
+
+    private static string DecodeStringLiteral(string value)
+    {
+        if(!value.AsSpan().TrimStart().StartsWith("\"".AsSpan(), StringComparison.Ordinal)) {
+            return value;
+        }
+
+        try {
+            using var json = JsonDocument.Parse(value);
+            return json.RootElement.GetString();
+        } catch(JsonException) {
+            return value;
+        }
     }
 
     private static bool IsJson(string value)
@@ -102,7 +120,7 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
 
     private static string ConvertDataToJson(NSObject data)
     {
-        if(data == null || data == NSNull.Null) {
+        if(data is null or NSNull) {
             return null;
         }
 

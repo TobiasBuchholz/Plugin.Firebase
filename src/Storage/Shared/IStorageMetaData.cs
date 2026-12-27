@@ -7,6 +7,8 @@ namespace Plugin.Firebase.Storage;
 /// <remarks>
 /// The values for unset strings are the ones the native SDKs return. Use <see cref="string.IsNullOrEmpty(string)"/> to check
 /// <c>CacheControl</c>, <c>ContentDisposition</c>, <c>ContentEncoding</c>, <c>ContentLanguage</c>, <c>ContentType</c> and <c>MD5Hash</c>.
+/// This applies to metadata returned by the backend. Values omitted from a <see cref="StorageMetadata"/> you create are
+/// <see langword="null"/> on both platforms.
 /// </remarks>
 public interface IStorageMetadata
 {

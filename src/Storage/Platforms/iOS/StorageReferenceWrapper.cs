@@ -103,39 +103,19 @@ public sealed class StorageReferenceWrapper : IStorageReference
     /// <inheritdoc/>
     public Task<IStorageListResult> ListAsync(long maxResults)
     {
-        return ListPageAsync(maxResults, pageToken: null);
+        return ListAsync(completion => _wrapped.List(maxResults, completion));
     }
 
     /// <inheritdoc/>
     public Task<IStorageListResult> ListAllAsync()
     {
-        return ListAllPagedAsync();
+        return ListAsync(completion => _wrapped.ListAll(completion));
     }
 
-    private async Task<IStorageListResult> ListAllPagedAsync()
-    {
-        const long maxResultsPerPage = 1000;
-
-        var items = new List<IStorageReference>();
-        var prefixes = new List<IStorageReference>();
-        string? pageToken = null;
-
-        do {
-            var page = await ListPageAsync(maxResultsPerPage, pageToken);
-            items.AddRange(page.Items);
-            prefixes.AddRange(page.Prefixes);
-            pageToken = page.PageToken;
-        } while(!string.IsNullOrEmpty(pageToken));
-
-        return new PagedStorageListResult(items, prefixes, pageToken: null);
-    }
-
-    private Task<IStorageListResult> ListPageAsync(long maxResults, string? pageToken)
+    private static Task<IStorageListResult> ListAsync(Action<Action<NativeStorageListResult?, NSError?>> list)
     {
         var tcs = new TaskCompletionSource<IStorageListResult>();
-
-        void CompletionHandler(NativeStorageListResult? listResult, NSError? error)
-        {
+        list((listResult, error) => {
             if(error == null && listResult != null) {
                 tcs.SetResult(listResult.ToAbstract());
             } else {
@@ -145,14 +125,7 @@ public sealed class StorageReferenceWrapper : IStorageReference
                         : new FirebaseException("Firebase Storage returned a null list result.")
                 );
             }
-        }
-
-        if(string.IsNullOrEmpty(pageToken)) {
-            _wrapped.List(maxResults, CompletionHandler);
-        } else {
-            _wrapped.List(maxResults, pageToken, CompletionHandler);
-        }
-
+        });
         return tcs.Task;
     }
 

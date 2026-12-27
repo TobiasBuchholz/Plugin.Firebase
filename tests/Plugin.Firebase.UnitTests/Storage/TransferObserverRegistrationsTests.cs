@@ -95,6 +95,19 @@ public class TransferObserverRegistrationsTests
     }
 
     [Fact]
+    public void add_rejects_null_observer_before_registering()
+    {
+        var registered = 0;
+
+        Assert.Throws<ArgumentNullException>(() => _sut.Add(null!, () => {
+            registered++;
+            return () => { };
+        }));
+
+        Assert.Equal(0, registered);
+    }
+
+    [Fact]
     public void failed_registration_is_not_recorded()
     {
         Action<IStorageTaskSnapshot> observer = _ => { };

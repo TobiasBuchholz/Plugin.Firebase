@@ -22,6 +22,9 @@ internal sealed class TransferObserverRegistrations
     /// </param>
     public void Add(Action<IStorageTaskSnapshot> observer, Func<Action> register)
     {
+        // The native SDKs never see a null observer, because the platform wrappers pass their own callback.
+        ArgumentNullException.ThrowIfNull(observer);
+
         lock(_gate) {
             var detach = register();
             if(!_detachActions.TryGetValue(observer, out var detachActions)) {

@@ -5,6 +5,13 @@ namespace Plugin.Firebase.RemoteConfig;
 /// <summary>
 /// Firebase Remote Config class. It can be created and used to fetch, activate and read config results and set default config results.
 /// </summary>
+/// <remarks>
+/// Every Java exception (Android) that the native Remote Config SDK throws or reports from these calls, and every
+/// <c>NSError</c> (iOS) that <see cref="EnsureInitializedAsync"/>, <see cref="FetchAsync"/>,
+/// <see cref="FetchAndActivateAsync"/> and the update listener report, surfaces as a
+/// <see cref="CrossPlatformFirebaseRemoteConfigException"/> that keeps the native exception as
+/// <see cref="Exception.InnerException"/> and passes the native error code through. Managed exceptions propagate unchanged.
+/// </remarks>
 public interface IFirebaseRemoteConfig : IDisposable
 {
     /// <summary>

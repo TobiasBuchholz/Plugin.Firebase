@@ -97,8 +97,8 @@ public sealed class RemoteConfigFixture
         try {
             await sut.FetchAsync(0);
             await sut.ActivateAsync();
-        } catch(Exception e) {
-            Assert.Equal(GetExpectedActivationErrorMessage(), e.Message);
+        } catch(CrossPlatformFirebaseRemoteConfigException e) {
+            Assert.Equal(GetExpectedActivationErrorMessage(), e.InnerException?.Message);
         }
 
         Assert.Equal("remote_value", sut.GetString("remote_string"));
@@ -166,6 +166,22 @@ public sealed class RemoteConfigFixture
         Assert.Null(exception.NativeErrorDomain);
         Assert.Same(nativeError, exception.InnerException);
     }
+
+    [Fact]
+    public async Task android_wraps_java_argument_exception_for_negative_fetch_timeout()
+    {
+        // the native settings builder rejects the value before it changes any state
+        var settings = new RemoteConfigSettings(fetchTimeout: TimeSpan.FromSeconds(-1));
+
+        var exception = await Assert.ThrowsAsync<CrossPlatformFirebaseRemoteConfigException>(
+            () => CrossFirebaseRemoteConfig.Current.SetRemoteConfigSettingsAsync(settings));
+
+        Assert.Equal("java.lang.IllegalArgumentException", exception.NativeExceptionTypeName);
+        Assert.IsType<Java.Lang.IllegalArgumentException>(exception.InnerException);
+        Assert.Equal(exception.InnerException?.Message, exception.NativeErrorMessage);
+        Assert.Null(exception.NativeErrorCode);
+        Assert.Null(exception.NativeErrorDomain);
+    }
 #elif IOS
     [Fact]
     public void ios_config_update_listener_maps_updated_keys()
@@ -204,12 +220,12 @@ public sealed class RemoteConfigFixture
     [InlineData("com.google.remoteconfig.ErrorDomain", 8002, "Throttled")]
     [InlineData("com.google.remoteconfig.update.ErrorDomain", 9999, "9999")]
     [InlineData("remote.config.test", 8002, "8002")]
-    public void ios_config_update_listener_reads_error_codes_by_domain(string domain, int code, string expected)
+    public void ios_reads_error_codes_by_domain(string domain, int code, string expected)
     {
         using var nativeDomain = new NSString(domain);
         using var nativeError = new NSError(nativeDomain, new IntPtr(code));
 
-        Assert.Equal(expected, ConfigUpdateListener.ToAbstract(nativeError).NativeErrorCode);
+        Assert.Equal(expected, RemoteConfigExceptionFactory.Create(nativeError).NativeErrorCode);
     }
 
     [Fact]
@@ -220,6 +236,20 @@ public sealed class RemoteConfigFixture
         ConfigUpdateListener.OnConfigUpdate(null, null, _ => callbackCount++, _ => callbackCount++);
 
         Assert.Equal(0, callbackCount);
+    }
+
+    [Fact]
+    public async Task ios_wraps_errors_from_native_tasks()
+    {
+        using var nativeError = new NSError(NativeRemoteConfig.ErrorDomain, new IntPtr(8002));
+        var nativeException = new NSErrorException(nativeError);
+
+        var exception = await Assert.ThrowsAsync<CrossPlatformFirebaseRemoteConfigException>(
+            () => RemoteConfigExceptionFactory.Wrap(() => Task.FromException(nativeException)));
+
+        Assert.Equal("com.google.remoteconfig.ErrorDomain", exception.NativeErrorDomain);
+        Assert.Equal("Throttled", exception.NativeErrorCode);
+        Assert.Same(nativeException, exception.InnerException);
     }
 #endif
 

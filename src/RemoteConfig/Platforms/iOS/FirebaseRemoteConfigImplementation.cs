@@ -23,7 +23,7 @@ public sealed class FirebaseRemoteConfigImplementation : DisposableBase, IFireba
     /// <inheritdoc/>
     public Task EnsureInitializedAsync()
     {
-        return _remoteConfig.EnsureInitializedAsync();
+        return RemoteConfigExceptionFactory.Wrap(() => _remoteConfig.EnsureInitializedAsync());
     }
 
     /// <inheritdoc/>
@@ -50,19 +50,19 @@ public sealed class FirebaseRemoteConfigImplementation : DisposableBase, IFireba
     /// <inheritdoc/>
     public Task FetchAndActivateAsync()
     {
-        return _remoteConfig.FetchAndActivateAsync();
+        return RemoteConfigExceptionFactory.Wrap(() => _remoteConfig.FetchAndActivateAsync());
     }
 
     /// <inheritdoc/>
     public Task FetchAsync(double expirationDuration = 3600)
     {
-        return _remoteConfig.FetchAsync(expirationDuration);
+        return RemoteConfigExceptionFactory.Wrap(() => _remoteConfig.FetchAsync(expirationDuration));
     }
 
     /// <inheritdoc/>
     public Task ActivateAsync()
     {
-        return _remoteConfig.ActivateAsync();
+        return RemoteConfigExceptionFactory.Wrap(() => _remoteConfig.ActivateAsync());
     }
 
     /// <inheritdoc/>

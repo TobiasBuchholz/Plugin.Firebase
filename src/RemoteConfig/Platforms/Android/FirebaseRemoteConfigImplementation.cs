@@ -17,55 +17,59 @@ public sealed class FirebaseRemoteConfigImplementation : DisposableBase, IFireba
 
     public Task EnsureInitializedAsync()
     {
-        return _remoteConfig.EnsureInitialized().AsAsync();
+        return RemoteConfigExceptionFactory.Wrap(() => _remoteConfig.EnsureInitialized().AsAsync());
     }
 
     public Task SetRemoteConfigSettingsAsync(RemoteConfigSettings configSettings)
     {
-        return _remoteConfig.SetConfigSettingsAsync(configSettings.ToNative()).AsAsync();
+        return RemoteConfigExceptionFactory.Wrap(
+            () => _remoteConfig.SetConfigSettingsAsync(configSettings.ToNative()).AsAsync()
+        );
     }
 
     public Task SetDefaultsAsync(IDictionary<string, object> defaults)
     {
-        return _remoteConfig.SetDefaultsAsync(defaults.ToJavaObjectDictionary()).AsAsync();
+        var nativeDefaults = defaults.ToJavaObjectDictionary();
+        return RemoteConfigExceptionFactory.Wrap(() => _remoteConfig.SetDefaultsAsync(nativeDefaults).AsAsync());
     }
 
     public Task SetDefaultsAsync(params (string, object)[] defaults)
     {
-        return _remoteConfig.SetDefaultsAsync(defaults.ToJavaObjectDictionary()).AsAsync();
+        var nativeDefaults = defaults.ToJavaObjectDictionary();
+        return RemoteConfigExceptionFactory.Wrap(() => _remoteConfig.SetDefaultsAsync(nativeDefaults).AsAsync());
     }
 
-    public async Task FetchAndActivateAsync()
+    public Task FetchAndActivateAsync()
     {
-        await _remoteConfig.FetchAndActivate();
+        return RemoteConfigExceptionFactory.Wrap(() => _remoteConfig.FetchAndActivate().AsAsync());
     }
 
     public Task FetchAsync(double expirationDuration = 3600)
     {
-        return _remoteConfig.FetchAsync((long) expirationDuration);
+        return RemoteConfigExceptionFactory.Wrap(() => _remoteConfig.FetchAsync((long) expirationDuration));
     }
 
     public Task ActivateAsync()
     {
-        return _remoteConfig.Activate().AsAsync();
+        return RemoteConfigExceptionFactory.Wrap(() => _remoteConfig.Activate().AsAsync());
     }
 
     public IDisposable AddOnConfigUpdateListener(Action<RemoteConfigUpdate> onUpdate, Action<Exception> onError)
     {
         var listener = new ConfigUpdateListener(onUpdate, onError);
-        var registration = _remoteConfig.AddOnConfigUpdateListener(listener);
+        var registration = RemoteConfigExceptionFactory.WrapCall(() => _remoteConfig.AddOnConfigUpdateListener(listener));
         return new DisposableWithAction(registration.Remove);
     }
 
     public IEnumerable<string> GetKeysByPrefix(string prefix)
     {
-        return _remoteConfig.GetKeysByPrefix(prefix);
+        return RemoteConfigExceptionFactory.WrapCall(() => _remoteConfig.GetKeysByPrefix(prefix));
     }
 
-    public bool GetBoolean(string key) => _remoteConfig.GetBoolean(key);
-    public string GetString(string key) => _remoteConfig.GetString(key);
-    public long GetLong(string key) => _remoteConfig.GetLong(key);
-    public double GetDouble(string key) => _remoteConfig.GetDouble(key);
+    public bool GetBoolean(string key) => RemoteConfigExceptionFactory.WrapCall(() => _remoteConfig.GetBoolean(key));
+    public string GetString(string key) => RemoteConfigExceptionFactory.WrapCall(() => _remoteConfig.GetString(key));
+    public long GetLong(string key) => RemoteConfigExceptionFactory.WrapCall(() => _remoteConfig.GetLong(key));
+    public double GetDouble(string key) => RemoteConfigExceptionFactory.WrapCall(() => _remoteConfig.GetDouble(key));
 
-    public RemoteConfigInfo Info => _remoteConfig.Info.ToAbstract();
+    public RemoteConfigInfo Info => RemoteConfigExceptionFactory.WrapCall(() => _remoteConfig.Info.ToAbstract());
 }

@@ -40,6 +40,7 @@ For every change, start from what the native SDKs do, and check it in the native
 
 **Don't invent behavior**
 - **Keep no state, timing rules or guards of the plugin's own.** If the app would hold a value natively (an ID, a token, a credential), return it to the app. The one exception is what a task needs in order to complete, described in the task rule below.
+- **Supply a required native argument only where the shared signature can't.** When a native call requires an argument, has no default for it, and the other platform has no such argument, the shared member may pass a fixed value. State the value in the XML docs and add an overload that takes the app's own. The value is only passed to the native call; the plugin builds no behavior on it.
 - **Return what native returns.** Pass a null through or throw as the native SDK does. Don't substitute a default, an empty collection or a made-up value.
 - **Report native errors as they are.** Don't construct an error that looks like a native one. Wrapping a native error in a `CrossPlatformFirebaseException` type that keeps the native details is fine, so that shared code can catch it.
 - **Don't work around native SDK defects.** Report them upstream. Don't reimplement a native call, and don't add a check the SDK doesn't make. One kind of check is fine: rejecting a type or value in the plugin's own conversion, because it has no native counterpart. That one SDK rejects an input is not a reason to add a check on the other platform.

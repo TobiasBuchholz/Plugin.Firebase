@@ -45,7 +45,7 @@ public sealed class CrossFirebaseAppCheck
     /// <remarks>
     /// The configured provider is kept, because it belongs to the default Firebase app rather than to the current
     /// instance. On Android, an installed provider factory cannot be removed. On iOS, a provider configured before
-    /// initialization is still installed by the next <c>CrossFirebase.Initialize()</c>. To drop a provider before the
+    /// initialization is still read by the next <c>CrossFirebase.Initialize()</c>. To drop a provider before the
     /// first <c>CrossFirebase.Initialize()</c>, configure <see cref="AppCheckOptions.Disabled"/> instead.
     /// </remarks>
     public static void Dispose()

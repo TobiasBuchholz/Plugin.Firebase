@@ -7,11 +7,11 @@ namespace Plugin.Firebase.RemoteConfig.Platforms.Android;
 internal sealed class ConfigUpdateListener : Object, IConfigUpdateListener
 {
     private readonly Action<RemoteConfigUpdate> _onUpdate;
-    private readonly Action<Exception>? _onError;
+    private readonly Action<Exception> _onError;
 
     public ConfigUpdateListener(
         Action<RemoteConfigUpdate> onUpdate,
-        Action<Exception>? onError
+        Action<Exception> onError
     )
     {
         _onUpdate = onUpdate;
@@ -25,7 +25,8 @@ internal sealed class ConfigUpdateListener : Object, IConfigUpdateListener
 
     public void OnError(FirebaseRemoteConfigException? error)
     {
-        _onError?.Invoke(ToAbstract(error));
+        // The native parameter is @NonNull; only the binding declares it nullable.
+        _onError(ToAbstract(error!));
     }
 
     internal static RemoteConfigUpdate ToAbstract(ConfigUpdate configUpdate)
@@ -33,10 +34,20 @@ internal sealed class ConfigUpdateListener : Object, IConfigUpdateListener
         return new RemoteConfigUpdate(configUpdate.UpdatedKeys.ToArray());
     }
 
-    internal static FirebaseException ToAbstract(FirebaseRemoteConfigException? error)
+    internal static CrossPlatformFirebaseRemoteConfigException ToAbstract(FirebaseRemoteConfigException error)
     {
-        return new FirebaseException(
-            error?.LocalizedMessage ?? "Unknown Remote Config update error",
-            error);
+        return new CrossPlatformFirebaseRemoteConfigException(
+            GetNativeExceptionTypeName(error),
+            error.Message,
+            error,
+            nativeErrorCode: error.GetCode().Name());
+    }
+
+    private static string GetNativeExceptionTypeName(FirebaseRemoteConfigException error)
+    {
+        var canonicalName = error.Class?.CanonicalName;
+        return string.IsNullOrEmpty(canonicalName)
+            ? error.GetType().FullName ?? error.GetType().Name
+            : canonicalName;
     }
 }

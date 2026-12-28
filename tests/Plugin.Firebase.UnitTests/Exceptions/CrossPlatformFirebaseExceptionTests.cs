@@ -81,6 +81,9 @@ public class CrossPlatformFirebaseExceptionTests
         Assert.Throws<ArgumentNullException>(
             () => new CrossPlatformFirebaseStorageException("type", nativeErrorMessage: null, null!)
         );
+        Assert.Throws<ArgumentNullException>(
+            () => new CrossPlatformFirebaseRemoteConfigException("type", nativeErrorMessage: null, null!)
+        );
     }
 
     [Fact]
@@ -152,6 +155,27 @@ public class CrossPlatformFirebaseExceptionTests
     }
 
     [Fact]
+    public void RemoteConfigCtor_PassesNativeMetadataThrough()
+    {
+        var inner = new InvalidOperationException("inner");
+
+        var ex = new CrossPlatformFirebaseRemoteConfigException(
+            "NSError",
+            "native message",
+            inner,
+            nativeErrorDomain: "com.google.remoteconfig.update.ErrorDomain",
+            nativeErrorCode: "NotFetched"
+        );
+
+        Assert.Equal("NSError", ex.NativeExceptionTypeName);
+        Assert.Equal("com.google.remoteconfig.update.ErrorDomain", ex.NativeErrorDomain);
+        Assert.Equal("NotFetched", ex.NativeErrorCode);
+        Assert.Equal("native message", ex.NativeErrorMessage);
+        Assert.Equal("native message", ex.Message);
+        Assert.Same(inner, ex.InnerException);
+    }
+
+    [Fact]
     public void ServiceExceptions_AreCrossPlatformFirebaseExceptions()
     {
         var inner = new Exception("inner");
@@ -159,10 +183,12 @@ public class CrossPlatformFirebaseExceptionTests
         var auth = new CrossPlatformFirebaseAuthException("type", "message", inner);
         var firestore = new CrossPlatformFirebaseFirestoreException("type", "message", inner);
         var storage = new CrossPlatformFirebaseStorageException("type", "message", inner);
+        var remoteConfig = new CrossPlatformFirebaseRemoteConfigException("type", "message", inner);
 
         Assert.IsAssignableFrom<CrossPlatformFirebaseException>(auth);
         Assert.IsAssignableFrom<CrossPlatformFirebaseException>(firestore);
         Assert.IsAssignableFrom<CrossPlatformFirebaseException>(storage);
+        Assert.IsAssignableFrom<CrossPlatformFirebaseException>(remoteConfig);
         Assert.IsAssignableFrom<FirebaseException>(firestore);
         Assert.IsAssignableFrom<FirebaseException>(storage);
     }

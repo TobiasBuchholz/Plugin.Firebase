@@ -26,12 +26,25 @@ var registration = CrossFirebaseRemoteConfig.Current.AddOnConfigUpdateListener(
             _ = CrossFirebaseRemoteConfig.Current.ActivateAsync();
         }
     },
-    error => Console.WriteLine(error));
+    error => {
+        if(error is CrossPlatformFirebaseRemoteConfigException e) {
+            Console.WriteLine($"{e.NativeErrorCode}: {e.NativeErrorMessage}");
+        }
+    });
 
 registration.Dispose();
 ```
 
-When Firebase supplies a native error, the exception passed to `onError` carries it as its `InnerException`: a `FirebaseRemoteConfigException` on Android and an `NSErrorException` on iOS.
+`onError` receives a `CrossPlatformFirebaseRemoteConfigException` (`Plugin.Firebase.Core.Exceptions`) for every error that the native SDK reports to the listener. It keeps the native exception as `InnerException` and passes the native metadata through. The codes are each SDK's own and differ between the platforms:
+
+| Property | Android | iOS |
+| --- | --- | --- |
+| `NativeExceptionTypeName` | Java canonical class name, e.g. `com.google.firebase.remoteconfig.FirebaseRemoteConfigServerException` | `NSError` |
+| `NativeErrorCode` | [`FirebaseRemoteConfigException.Code`](https://firebase.google.com/docs/reference/android/com/google/firebase/remoteconfig/FirebaseRemoteConfigException.Code) name, e.g. `CONFIG_UPDATE_NOT_FETCHED` | [`RemoteConfigUpdateError`](https://firebase.google.com/docs/reference/ios/firebaseremoteconfig/api/reference/Enums/FIRRemoteConfigUpdateError) name, e.g. `NotFetched`, or [`RemoteConfigError`](https://firebase.google.com/docs/reference/ios/firebaseremoteconfig/api/reference/Enums/FIRRemoteConfigError) name, e.g. `Throttled`, depending on the domain; otherwise the numeric code |
+| `NativeErrorDomain` | `null` | `NSError` domain, e.g. `com.google.remoteconfig.update.ErrorDomain` or `com.google.remoteconfig.ErrorDomain` |
+| `NativeErrorMessage` | The exception message | The `NSError` localized description |
+
+After the backend announces an update, the native SDK fetches it. When that fetch fails, iOS passes the fetch error to `onError`, and Android doesn't call the listener.
 
 Since code should be documenting itself you can also take a look at the following classes:
 - [src/.../IFirebaseRemoteConfig.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/RemoteConfig/Shared/RemoteConfig/IFirebaseRemoteConfig.cs)

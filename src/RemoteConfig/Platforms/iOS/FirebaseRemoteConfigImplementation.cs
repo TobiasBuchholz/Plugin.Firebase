@@ -66,7 +66,7 @@ public sealed class FirebaseRemoteConfigImplementation : DisposableBase, IFireba
     }
 
     /// <inheritdoc/>
-    public IDisposable AddOnConfigUpdateListener(Action<RemoteConfigUpdate> onUpdate, Action<Exception>? onError = null)
+    public IDisposable AddOnConfigUpdateListener(Action<RemoteConfigUpdate> onUpdate, Action<Exception> onError)
     {
         var registration = _remoteConfig.AddOnConfigUpdateListener((configUpdate, error) =>
             ConfigUpdateListener.OnConfigUpdate(configUpdate, error, onUpdate, onError));

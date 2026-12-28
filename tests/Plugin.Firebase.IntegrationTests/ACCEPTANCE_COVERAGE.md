@@ -18,7 +18,7 @@ Run `scripts/check-integration-coverage.rb` after adding or renaming fixtures. T
 | Functions | Yes | Yes | No | Real backend requires deploying `tests/cloud-functions/functions`. |
 | Installations | Partial | Yes | `PLUGIN_FIREBASE_RUN_INSTALLATIONS_DELETE_TESTS` | Delete is opt-in because it resets the shared installation identity. |
 | Performance Monitoring | Partial | Yes | No | Verifies SDK acceptance and local state; Firebase Console ingestion is not asserted. |
-| Remote Config | No | Yes | No | Requires published real-project parameters. |
+| Remote Config | No | Yes | No | Requires published real-project parameters. The update listener mapping, including `CrossPlatformFirebaseRemoteConfigException` metadata, runs without a backend. |
 | Storage | Yes | Yes | No | Covers root/parent references, pagination tokens, metadata and timestamps, transfers (including read-only file uploads, per-platform content types, and missing-file failures), and success/failure snapshot nullability, plus `CrossPlatformFirebaseStorageException` metadata for missing objects, size-limited downloads, and failed transfers, and Android `ListAsync` overflow protection. Real backend requires bucket seed files and permissive test rules. |
 
 ## Expected Fixture Metadata

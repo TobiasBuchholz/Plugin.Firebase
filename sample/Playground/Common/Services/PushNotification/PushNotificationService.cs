@@ -54,14 +54,14 @@ public sealed class PushNotificationService : IPushNotificationService
     {
         return _firebaseFunctions
             .GetHttpsCallable(FirebaseFunctionNames.TriggerNotification)
-            .CallAsync(PushNotification.FromTokens(tokens, title, body).ToJson());
+            .CallAsync(PushNotification.FromTokens(tokens, title, body));
     }
 
     public Task TriggerNotificationViaTopicAsync(string topic, string title, string body)
     {
         return _firebaseFunctions
             .GetHttpsCallable(FirebaseFunctionNames.TriggerNotification)
-            .CallAsync(PushNotification.FromTopic(topic, title, body).ToJson());
+            .CallAsync(PushNotification.FromTopic(topic, title, body));
     }
 
     public IObservable<FCMNotification> NotificationTapped { get; }

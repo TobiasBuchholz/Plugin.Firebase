@@ -1,8 +1,6 @@
-using System.Text.Json;
 using Plugin.Firebase.Auth;
 using Plugin.Firebase.Core.Exceptions;
 using Plugin.Firebase.Functions;
-using Plugin.Firebase.IntegrationTests.Functions;
 #if IOS
 using Foundation;
 using Plugin.Firebase.Auth.Platforms.iOS.Extensions;
@@ -12,26 +10,33 @@ namespace Plugin.Firebase.IntegrationTests.Auth
 {
     public sealed partial class AuthFixture
     {
+        private static async Task<string> CreateCustomTokenAsync(string uid, Dictionary<string, object?> claims)
+        {
+            var result = await CrossFirebaseFunctions.Current
+                .GetHttpsCallable("createCustomToken")
+                .CallAsync(new Dictionary<string, object?> {
+                    ["uid"] = uid,
+                    ["claims"] = claims
+                });
+
+            var response = Assert.IsAssignableFrom<IDictionary<string, object?>>(result);
+            Assert.Equal(uid, response["uid"]);
+            return Assert.IsType<string>(response["token"]);
+        }
+
         [EmulatorBackendFact]
         public async Task signs_in_user_via_custom_token()
         {
             var auth = CrossFirebaseAuth.Current;
             var uid = IntegrationTestData.UniqueId("custom-token");
             var claims = AuthTestPayloads.CreateNestedCustomClaims();
-            var requestJson = JsonSerializer.Serialize(new {
-                uid,
-                claims,
-            });
-            var response = await CrossFirebaseFunctions.Current
-                .GetHttpsCallable("createCustomToken")
-                .CallAsync<CustomTokenResponseData>(requestJson);
+            var token = await CreateCustomTokenAsync(uid, claims);
 
             await auth.SignOutAsync();
-            var user = await auth.SignInWithCustomTokenAsync(response.Token);
+            var user = await auth.SignInWithCustomTokenAsync(token);
             await using var testUser = AuthTestUserScope.TrackCurrentUser(auth);
             var idTokenResult = await user.GetIdTokenResultAsync(forceRefresh: true);
 
-            Assert.Equal(uid, response.Uid);
             Assert.Equal(uid, user.Uid);
             Assert.Equal(uid, auth.CurrentUser!.Uid);
             AuthAssertions.NestedCustomClaims(idTokenResult);
@@ -44,16 +49,10 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             var auth = CrossFirebaseAuth.Current;
             var uid = IntegrationTestData.UniqueId("numeric-claims");
             var claims = AuthTestPayloads.CreateNumericCustomClaims();
-            var requestJson = JsonSerializer.Serialize(new {
-                uid,
-                claims,
-            });
-            var response = await CrossFirebaseFunctions.Current
-                .GetHttpsCallable("createCustomToken")
-                .CallAsync<CustomTokenResponseData>(requestJson);
+            var token = await CreateCustomTokenAsync(uid, claims);
 
             await auth.SignOutAsync();
-            var user = await auth.SignInWithCustomTokenAsync(response.Token);
+            var user = await auth.SignInWithCustomTokenAsync(token);
             await using var testUser = AuthTestUserScope.TrackCurrentUser(auth);
             var result = await user.GetIdTokenResultAsync(forceRefresh: true);
 
@@ -126,16 +125,10 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             var auth = CrossFirebaseAuth.Current;
             var uid = IntegrationTestData.UniqueId("null-element-claims");
             var claims = AuthTestPayloads.CreateNullElementCustomClaims();
-            var requestJson = JsonSerializer.Serialize(new {
-                uid,
-                claims,
-            });
-            var response = await CrossFirebaseFunctions.Current
-                .GetHttpsCallable("createCustomToken")
-                .CallAsync<CustomTokenResponseData>(requestJson);
+            var token = await CreateCustomTokenAsync(uid, claims);
 
             await auth.SignOutAsync();
-            var user = await auth.SignInWithCustomTokenAsync(response.Token);
+            var user = await auth.SignInWithCustomTokenAsync(token);
             await using var testUser = AuthTestUserScope.TrackCurrentUser(auth);
             var result = await user.GetIdTokenResultAsync(forceRefresh: true);
 

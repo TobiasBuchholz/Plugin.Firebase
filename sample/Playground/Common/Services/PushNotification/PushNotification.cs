@@ -1,54 +1,26 @@
-using Microsoft.Maui.Controls.Internals;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace Playground.Common.Services.PushNotification;
 
-[Preserve(AllMembers = true)]
-public sealed class PushNotification
+internal static class PushNotification
 {
-    public static PushNotification FromTokens(IEnumerable<string> fcmTokens, string title, string body)
+    public static Dictionary<string, object> FromTokens(IEnumerable<string> fcmTokens, string title, string body)
     {
-        return new PushNotification(PushNotificationType.TOKENS, fcmTokens: fcmTokens, title: title, body: body);
+        return new Dictionary<string, object> {
+            ["type"] = nameof(PushNotificationType.TOKENS),
+            ["title"] = title,
+            ["body"] = body,
+            ["fcm_tokens"] = fcmTokens.ToArray(),
+            ["topic"] = null
+        };
     }
 
-    public static PushNotification FromTopic(string topic, string title, string body)
+    public static Dictionary<string, object> FromTopic(string topic, string title, string body)
     {
-        return new PushNotification(PushNotificationType.TOPIC, topic: topic, title: title, body: body);
+        return new Dictionary<string, object> {
+            ["type"] = nameof(PushNotificationType.TOPIC),
+            ["title"] = title,
+            ["body"] = body,
+            ["fcm_tokens"] = null,
+            ["topic"] = topic
+        };
     }
-
-    private PushNotification(
-        PushNotificationType type,
-        IEnumerable<string> fcmTokens = null,
-        string topic = null,
-        string title = null,
-        string body = null)
-    {
-        Type = type;
-        FcmTokens = fcmTokens;
-        Topic = topic;
-        Title = title;
-        Body = body;
-    }
-
-    public string ToJson()
-    {
-        return JsonSerializer.Serialize(this);
-    }
-
-    [JsonPropertyName("type")]
-    [JsonConverter(typeof(JsonStringEnumConverter))]
-    public PushNotificationType Type { get; private set; }
-
-    [JsonPropertyName("title")]
-    public string Title { get; private set; }
-
-    [JsonPropertyName("body")]
-    public string Body { get; private set; }
-
-    [JsonPropertyName("fcm_tokens")]
-    public IEnumerable<string> FcmTokens { get; private set; }
-
-    [JsonPropertyName("topic")]
-    public string Topic { get; private set; }
 }

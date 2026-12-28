@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Plugin.Firebase.Auth;
 using Plugin.Firebase.Functions;
 
 namespace Plugin.Firebase.IntegrationTests.Functions;
@@ -17,9 +16,10 @@ public sealed partial class FunctionsFixture
 
             var response = await CrossFirebaseFunctions.Current
                 .GetHttpsCallable(RegionalPingFunctionName)
-                .CallAsync<SimpleResponseData>("{}");
+                .CallAsync();
 
-            Assert.Equal(RegionalPingOutputValue, response.OutputValue);
+            using var json = JsonDocument.Parse(Assert.IsType<string>(response));
+            Assert.Equal(RegionalPingOutputValue, json.RootElement.GetProperty("output_value").GetInt64());
         }
         finally {
             RestoreDefaultFunctionsConfiguration();
@@ -39,9 +39,10 @@ public sealed partial class FunctionsFixture
 
             var response = await CrossFirebaseFunctions.Current
                 .GetHttpsCallable(RegionalPingFunctionName)
-                .CallAsync<SimpleResponseData>("{}");
+                .CallAsync();
 
-            Assert.Equal(RegionalPingOutputValue, response.OutputValue);
+            using var json = JsonDocument.Parse(Assert.IsType<string>(response));
+            Assert.Equal(RegionalPingOutputValue, json.RootElement.GetProperty("output_value").GetInt64());
         }
         finally {
             RestoreDefaultFunctionsConfiguration();

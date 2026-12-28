@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Plugin.Firebase.Auth;
 using Plugin.Firebase.Functions;
 
@@ -11,14 +10,16 @@ public sealed partial class FunctionsFixture
     {
         await CrossFirebaseAuth.Current.SignOutAsync();
 
-        var response = await CrossFirebaseFunctions.Current
+        var result = await CrossFirebaseFunctions.Current
             .GetHttpsCallable("echoAuthContext")
-            .CallAsync<AuthContextResponseData>(new SimpleRequestData(321).ToJson());
+            .CallAsync(new Dictionary<string, object?> { ["input_value"] = 321 });
 
-        Assert.False(response.HasAuth);
-        Assert.Null(response.Uid);
-        Assert.Null(response.TokenEmail);
-        Assert.Equal(321, response.InputValue);
+        var response = Assert.IsAssignableFrom<IDictionary<string, object?>>(result);
+
+        Assert.False(Assert.IsType<bool>(response["has_auth"]));
+        Assert.Null(response["uid"]);
+        Assert.Null(response["token_email"]);
+        Assert.Equal(321L, response["input_value"]);
     }
 
 
@@ -29,14 +30,16 @@ public sealed partial class FunctionsFixture
         var email = IntegrationTestData.UniqueEmail("functions-auth-context");
 
         await using var user = await AuthTestUserScope.CreateWithEmailAndPasswordAsync(auth, email);
-        var response = await CrossFirebaseFunctions.Current
+        var result = await CrossFirebaseFunctions.Current
             .GetHttpsCallable("echoAuthContext")
-            .CallAsync<AuthContextResponseData>(new SimpleRequestData(654).ToJson());
+            .CallAsync(new Dictionary<string, object?> { ["input_value"] = 654 });
 
-        Assert.True(response.HasAuth);
-        Assert.Equal(user.User.Uid, response.Uid);
-        Assert.Equal(email, response.TokenEmail);
-        Assert.Equal(654, response.InputValue);
+        var response = Assert.IsAssignableFrom<IDictionary<string, object?>>(result);
+
+        Assert.True(Assert.IsType<bool>(response["has_auth"]));
+        Assert.Equal(user.User.Uid, response["uid"]);
+        Assert.Equal(email, response["token_email"]);
+        Assert.Equal(654L, response["input_value"]);
     }
 
 }

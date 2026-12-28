@@ -331,14 +331,14 @@ Required functions:
 
 | Function | Type | Purpose |
 |---|---|---|
-| `convertToLeet` | `https.onCall` | Called by `FunctionsFixture` |
-| `returnObjectPayload` | `https.onCall` | Verifies callable object response deserialization |
-| `returnArrayPayload` | `https.onCall` | Verifies callable array response deserialization |
-| `returnStringPayload` | `https.onCall` | Verifies callable string response deserialization |
-| `returnEscapedStringPayload` | `https.onCall` | Verifies callable escaped string response deserialization |
-| `returnNumberPayload` | `https.onCall` | Verifies callable number response deserialization |
-| `returnBooleanPayload` | `https.onCall` | Verifies callable boolean response deserialization |
-| `returnNullPayload` | `https.onCall` | Verifies callable null response deserialization |
+| `convertToLeet` | `https.onCall` | Returns JSON text for the caller to parse |
+| `returnObjectPayload` | `https.onCall` | Verifies callable object results |
+| `returnArrayPayload` | `https.onCall` | Verifies callable array results |
+| `returnStringPayload` | `https.onCall` | Verifies callable string results |
+| `returnEscapedStringPayload` | `https.onCall` | Verifies callable escaped string results |
+| `returnNumberPayload` | `https.onCall` | Verifies callable number results |
+| `returnBooleanPayload` | `https.onCall` | Verifies callable boolean results |
+| `returnNullPayload` | `https.onCall` | Verifies callable null results |
 | `createCustomToken` | `https.onCall` | Emulator-only helper that mints custom tokens for Auth acceptance tests; it rejects non-emulator calls and must not be deployed as a real token-minting endpoint |
 | `echoAuthContext` | `https.onCall` | Verifies callable auth context propagation |
 | `throwStructuredError` | `https.onCall` | Verifies callable error propagation |
@@ -347,6 +347,8 @@ Required functions:
 | `addMessage` | `https.onRequest` | Writes to Firestore `messages` collection |
 | `makeUppercase` | `firestore.onCreate` | Triggered on `/messages/{documentId}` |
 | `echo` | `https.onRequest` | Echoes request body |
+
+The wrapped integer tests use `returnWrappedUInt64` only on the Functions emulator. They require no additional real-backend deployment.
 
 ### Firestore
 

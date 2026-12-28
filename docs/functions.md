@@ -19,39 +19,65 @@ Call `CrossFirebaseFunctions.Initialize(string region)` before accessing `CrossF
 
 ## Usage
 
-Take a look at the [documentation](https://firebase.google.com/docs/functions/callable?hl=en#call_the_function) for the official Firebase Cloud Function SKDs, because Plugin.Firebase's code is abstracted but still very similar.
+Pass a .NET value to `IHttpsCallable.CallAsync`. For example, a function that reads `input_value` and returns an object with an integer `output_value` can be called like this.
 
-Since code should be documenting itself you can also take a look at the following classes:
-- [src/.../IFirebaseFunctions.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Functions/Shared/IFirebaseFunctions.cs)
-- [src/.../IHttpsCallable.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Functions/Shared/IHttpsCallable.cs)
-- [tests/.../FunctionsFixture.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/Plugin.Firebase.IntegrationTests/Functions/FunctionsFixture.cs)
-- [tests/cloud-functions/.../index.ts](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/cloud-functions/functions/src/index.ts)
+```csharp
+var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("returnObjectPayload");
+var request = new Dictionary<string, object?> { ["input_value"] = 123 };
+var result = await callable.CallAsync(request);
+
+if (result is IDictionary<string, object?> fields && fields["output_value"] is long output)
+{
+    Console.WriteLine(output);
+}
+```
+
+### Supported values
+
+The same rules apply inside maps and lists. `CallAsync()` and `CallAsync(null)` both send null. A null map entry keeps its key.
+
+| Request | Result for the corresponding native type |
+|---|---|
+| `IDictionary<string, object?>` or `System.Collections.IDictionary` with string keys | `IDictionary<string, object?>` |
+| `IList<object?>` or `System.Collections.IList`, including one-dimensional arrays | `IList<object?>` |
+| `sbyte`, `byte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong` up to `long.MaxValue` | `long` |
+| Finite `float` or `double` | `double` |
+| `string`, `bool`, `null` | The same value |
+
+Unsupported request values such as arbitrary models, `decimal`, non-string keys and circular references throw `ArgumentException` before the call is sent.
+
+The result type follows the number the native SDK receives. The [callable protocol](https://firebase.google.com/docs/functions/callable-reference#serialization) and backend can change numeric types. For example, a JavaScript function can return an integer for `1.0` and lose precision for integers above 2⁵³. Send exact identifiers as strings.
+
+If a function returns a protocol-wrapped `UInt64Value` above `long.MaxValue`, iOS throws `OverflowException` when converting the result. The Android SDK rejects that value during decoding. This applies to nested values too.
+
+### Reading a model
+
+Choose the serializer and options in your app. For example, with `System.Text.Json`, a function returning an object can be mapped to an app-defined `Reply` record with an `OutputValue` property.
+
+```csharp
+var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+var reply = JsonSerializer.SerializeToElement(result, options).Deserialize<Reply>(options);
+```
+
+If the function returns JSON **text** using `JSON.stringify`, parse that string directly. For example, with a [source-generated context](https://learn.microsoft.com/dotnet/standard/serialization/system-text-json/source-generation) configured for `Reply` and the function's property names, use `JsonSerializer.Deserialize(text, AppJsonContext.Default.Reply)`. In trimmed or Native AOT apps, use source-generated metadata for all types you serialize or deserialize, including runtime types inside collections, or read the fields directly.
+
+See the [Firebase callable guide](https://firebase.google.com/docs/functions/callable#call_the_function), the [integration tests](https://github.com/TobiasBuchholz/Plugin.Firebase/tree/development/tests/Plugin.Firebase.IntegrationTests/Functions) and their [test functions](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/tests/cloud-functions/functions/src/index.ts).
 
 ## Next-release migration notes
 
-`IHttpsCallable.CallAsync(dataJson)` now sends any JSON value as the request data, as the callable protocol allows: an object, array, string, number, boolean or `null`. Previously Android rejected top-level strings, numbers, booleans and most arrays; it sent an empty array as `{}` and an array of pairs, such as `[["id",1]]`, as an object. iOS rejected top-level strings, numbers, booleans and `null`.
+**Review every existing `CallAsync` call, even if it still compiles.** The two Functions 4.0.0 methods are replaced by `Task<object?> CallAsync(object? data = null)`. A positional string argument now reaches the function as literal text. For example, these calls send different values.
 
-On Android, a top-level number beyond 2^53, or a flat array containing one, such as `[9007199254740993]`, used to be rejected and is now sent, possibly rounded. Send exact identifiers as strings.
+```csharp
+await callable.CallAsync("{\"input_value\":123}"); // A string containing JSON
+await callable.CallAsync(new Dictionary<string, object?> { ["input_value"] = 123 }); // An object
+```
 
-On Android, `dataJson` is now parsed as strict JSON, as iOS already did. Input that Gson's lenient mode used to accept now throws Gson's `JsonSyntaxException` before the request is sent. iOS already threw a `FirebaseException` for the same input. Affected input includes:
-
-- Raw control characters inside a string, such as a literal line break or tab in a hand-built `{"note":"..."}` payload. This is the most likely breakage. Gson reports `Unescaped control characters`; write them as `\n` or `\t` instead.
-- Unquoted or single-quoted names and strings, such as `{key:'value'}`.
-- Comments, and `NaN` used as a value.
-
-Pass standard JSON, for example by building it with `System.Text.Json`, which escapes control characters.
-
-Android and iOS still handle a few inputs differently:
-
-- When an object repeats a name, Android keeps the last value and iOS keeps the first. Previously Android threw for a repeated top-level name.
-- On Android, an empty or whitespace-only `dataJson`, or `null` followed by other text, is still sent as `null`. iOS throws.
-- Android reads every number as a double, so integers beyond 2^53 (9007199254740992) can be rounded before they are sent. iOS keeps integers that fit in 64 bits exact, but a Node.js function still receives them as a double. Send exact identifiers as strings.
-
-An explicit `null` property in a callable's object response is now passed to the response type on Android, as on iOS. Use a nullable type such as `int?` for any property the function can return as `null`; a non-nullable value type throws `JsonException`.
+- Replace serialized arguments, including calls to `ToJson()`, with the actual values. Replace the named argument `dataJson:` with `data:`.
+- Replace `CallAsync<TResponse>` with `CallAsync` and read or convert the result in the app. A native null always returns C# `null`.
+- Strings retain their quotes, escapes and whitespace. A function returning `JSON.stringify("hi")` returns the four characters `"hi"` including the quotes. `JSON.stringify(null)` returns the text `null`. Parse these strings in the app if you need the encoded values.
+- Update custom implementations of `IHttpsCallable` and rebuild dependents against the new interface.
 
 ## Release notes
-- Version 4.0.0
-  - Fixed typed callable responses for native object, array, scalar, and null payloads
 - Version 3.1.1
   - Using AdamE.Firebase.iOS.* minimum version 11
 - Version 3.1.0

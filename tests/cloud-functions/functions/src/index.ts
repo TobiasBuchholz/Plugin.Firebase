@@ -116,6 +116,11 @@ exports.returnNumberPayload = functions.https.onCall(async (data, context) =>  {
   return 42;
 });
 
+// Keep the digits as text until the client SDK decodes the callable's wrapped integer.
+exports.returnWrappedUInt64 = functions.https.onCall(async (digits: string) => {
+  return { count: { '@type': 'type.googleapis.com/google.protobuf.UInt64Value', value: digits } };
+});
+
 exports.returnBooleanPayload = functions.https.onCall(async (data, context) =>  {
   functions.logger.log('[+] returnBooleanPayload:', data);
   return true;

@@ -58,12 +58,12 @@ Deleting an installation can affect Firebase services that identify app instance
 
 `GetIdAsync()`, `GetTokenAsync()`, and `DeleteAsync()` wrap native Firebase exceptions and `Java.IO.IOException` on Android and `NSErrorException` on iOS in `CrossPlatformFirebaseInstallationsException`. The original exception is available as `InnerException`. Other exceptions, including cancellation, propagate unchanged.
 
-```csharp
+```c#
 using Plugin.Firebase.Core.Exceptions;
 using Plugin.Firebase.Installations;
 
 try {
-    var token = await CrossFirebaseInstallations.GetTokenAsync(forceRefresh: true);
+    var result = await CrossFirebaseInstallations.Current.GetTokenAsync(forceRefresh: true);
 } catch(CrossPlatformFirebaseInstallationsException ex) {
     Console.WriteLine($"{ex.NativeExceptionTypeName} {ex.NativeErrorDomain} {ex.NativeErrorCode}");
     throw;

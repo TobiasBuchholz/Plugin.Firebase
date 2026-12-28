@@ -5,9 +5,22 @@ namespace Plugin.Firebase.Core.Exceptions;
 /// </summary>
 /// <remarks>
 /// The original exception is available as <see cref="Exception.InnerException"/>.
-/// <see cref="CrossPlatformFirebaseException.NativeErrorCode"/> is platform-specific diagnostic data.
-/// Android supplies the Installations status name when available. iOS supplies the Installations
-/// error name for known codes in the Installations domain and the invariant numeric code otherwise.
+/// <see cref="CrossPlatformFirebaseException.NativeErrorCode"/> is diagnostic data, because the two SDKs define
+/// different codes. The native metadata differs by platform:
+/// <list type="bullet">
+/// <item><description>
+/// Android: <see cref="CrossPlatformFirebaseException.NativeExceptionTypeName"/> is the Java class name,
+/// <see cref="CrossPlatformFirebaseException.NativeErrorDomain"/> is <see langword="null"/>, and
+/// <see cref="CrossPlatformFirebaseException.NativeErrorCode"/> is the Installations status name, for example
+/// <c>UNAVAILABLE</c>, or <see langword="null"/> when the SDK supplies no status.
+/// </description></item>
+/// <item><description>
+/// iOS: <see cref="CrossPlatformFirebaseException.NativeExceptionTypeName"/> is <c>NSError</c>,
+/// <see cref="CrossPlatformFirebaseException.NativeErrorDomain"/> is the <c>NSError</c> domain, and
+/// <see cref="CrossPlatformFirebaseException.NativeErrorCode"/> is the <c>InstallationsErrorCode</c> name, for example
+/// <c>ServerUnreachable</c>, for a known code in the Installations domain and the numeric code otherwise.
+/// </description></item>
+/// </list>
 /// </remarks>
 public sealed class CrossPlatformFirebaseInstallationsException : CrossPlatformFirebaseException
 {

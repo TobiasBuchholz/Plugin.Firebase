@@ -12,7 +12,7 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
 
 - Follow the instructions for the [basic setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/README.md#basic-setup)
 - Enable Authentication at your project in the [Firebase Console](https://console.firebase.google.com/).
-- For Google or Facebook sign-in, follow the [native credential instructions for your Auth version](#native-provider-credentials). The discontinued v3 packages `Plugin.Firebase.Auth.Google` and `Plugin.Firebase.Auth.Facebook` are incompatible with `Plugin.Firebase.Auth` 5.0 and later.
+- For Google or Facebook sign-in, follow the [native credential instructions](#native-provider-credentials). The discontinued v3 packages `Plugin.Firebase.Auth.Google` and `Plugin.Firebase.Auth.Facebook` are incompatible with `Plugin.Firebase.Auth` 5.0 and later.
 
 ### iOS specifics
 - Enable keychain entitlement in Entitlements.plist:
@@ -69,19 +69,13 @@ Since code should be documenting itself you can also take a look at the followin
 
 Set `ActionCodeSettings.HandleCodeInApp` to `true` before calling `SendSignInLink`. Call `SignInWithEmailLinkAsync` only if `IsSignInWithEmailLink(link)` returns true. On iOS, violating either precondition terminates the app during [sending](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Auth/Auth.swift#L1224-L1227) or [sign-in](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Auth/Auth.swift#L2195-L2205). On Android the task faults with `Java.Lang.IllegalArgumentException`, which the plugin does not wrap.
 
-### Reading integer claims
-
-For token expiry, use `result.ExpirationDate` on both platforms. In Auth 5.0.1, `GetClaim<long>` can throw `InvalidCastException` for a small integer on Android. Reading `Claims` can also throw `ArgumentException` for nested objects.
-
-In the **next Auth release**, use `GetClaim<long>` for signed integer claims instead of casting a boxed value. Android boxes small integers as `int` and larger ones within the signed 64-bit range as `long`. iOS typically boxes both as `long`. The same difference applies to `object` elements and values in collections returned by `GetClaim<T>`. For an existing boxed integer in range, use `Convert.ToInt64`.
-
 ### Native provider credentials
 
 Obtain a `Firebase.Auth.AuthCredential` in platform-specific code using the [provider SDK](https://firebase.google.com/docs/auth).
 
-**Plugin.Firebase.Auth 5.0.1 and earlier** — Use the native default Auth instance (`Firebase.Auth.FirebaseAuth.Instance` on Android or `Firebase.Auth.Auth.DefaultInstance` on iOS) to sign in. To link a credential, use that instance’s current user. The plugin reads the same auth state through `CrossFirebaseAuth.Current.CurrentUser`.
+You can use the native default Auth instance (`Firebase.Auth.FirebaseAuth.Instance` on Android or `Firebase.Auth.Auth.DefaultInstance` on iOS) to sign in, and that instance’s current user to link a credential. The plugin reads the same auth state through `CrossFirebaseAuth.Current.CurrentUser`.
 
-**Next Auth release** — The Android and iOS versions of `IFirebaseAuth` add `SignInWithCredentialAsync` and `LinkWithCredentialAsync`. Use these methods in platform-specific code for the plugin’s exception handling and user conversion.
+The Android and iOS versions of `IFirebaseAuth` also have `SignInWithCredentialAsync` and `LinkWithCredentialAsync`. Use these methods in platform-specific code for the plugin’s exception handling and user conversion.
 
 ```csharp
 using Plugin.Firebase.Auth;
@@ -99,7 +93,7 @@ Use `LinkWithCredentialAsync(credential)` the same way when linking a provider c
 
 ### Updating profile data
 
-Auth 5.0.1 exposes `UpdateProfileAsync(displayName, photoUrl)`. The **next Auth release** adds `UserProfileChangeRequest.Builder` to select which fields to update. Fields omitted from the request remain unchanged, and `""` is passed through to Firebase as an explicit value.
+Use `UserProfileChangeRequest.Builder` to select which profile fields to update. Fields omitted from the request remain unchanged, and `""` is passed through to Firebase as an explicit value.
 
 ```csharp
 await CrossFirebaseAuth.Current.CurrentUser.UpdateProfileAsync(
@@ -110,15 +104,13 @@ await CrossFirebaseAuth.Current.CurrentUser.UpdateProfileAsync(
 );
 ```
 
-The string overload treats `""` as omitted and becomes obsolete in the next release.
+The legacy `UpdateProfileAsync(string? displayName = "", string? photoUrl = "")` overload treats `""` as omitted and is obsolete.
 
-With either method, including the string overload in Auth 5.0.1, `null` removes the display name or photo URL from the account on Android. On iOS it only clears the value on the local user. The native SDK [leaves it out of the request](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Backend/RPC/SetAccountInfoRequest.swift#L143-L157), so the previous value returns when the user is reloaded, for example by `ReloadCurrentUserAsync` in Auth 5.0.1 or `ReloadAsync` in the next release.
+`null` removes the display name or photo URL from the account on Android. On iOS it only clears the value on the local user. The native SDK [leaves it out of the request](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Backend/RPC/SetAccountInfoRequest.swift#L143-L157), so the previous value returns when the user is reloaded with `ReloadAsync()`.
 
 ### Phone number verification
 
-On iOS, sign-in and linking use the last verification ID stored after a successful call. A failed call keeps the previous ID. Overlapping calls update the ID in completion order, even for different numbers. Await each verification before starting another.
-
-Await `VerifyPhoneNumberAsync(phoneNumber)` before calling `SignInWithPhoneNumberVerificationCodeAsync(code)` or `LinkWithPhoneNumberVerificationCodeAsync(code)`. In Auth 5.0.1 on Android the task returns before the SMS callback. The example and Android behavior below describe the **next Auth release**, where the task waits for verification and faults with `CrossPlatformFirebaseAuthException` when verification fails, for example for an invalid phone number or when the SMS quota is exceeded.
+Await `VerifyPhoneNumberAsync(phoneNumber)` before calling `SignInWithPhoneNumberVerificationCodeAsync(code)` or `LinkWithPhoneNumberVerificationCodeAsync(code)`. The task completes when the verification code has been sent and faults with `CrossPlatformFirebaseAuthException` when verification fails, for example for an invalid phone number or when the SMS quota is exceeded.
 
 ```csharp
 await CrossFirebaseAuth.Current.VerifyPhoneNumberAsync("+15555550100");
@@ -141,9 +133,7 @@ Call `UseAppLanguage()` to reset to the app language.
 
 ## User reauthentication and reload
 
-In Auth 5.0.1, use `CrossFirebaseAuth.Current.ReloadCurrentUserAsync()` to refresh the current user. Reauthenticate through the native SDK.
-
-The **next Auth release** adds two methods to `IFirebaseUser`. Call `CurrentUser.ReauthenticateWithEmailAndPasswordAsync(email, password)` before sensitive email/password user operations that require recent authentication.
+Call `CurrentUser.ReauthenticateWithEmailAndPasswordAsync(email, password)` before sensitive email/password user operations that require recent authentication.
 Call `CurrentUser.ReloadAsync()` to refresh that user from the backend. This is the preferred thin-wrapper API because Firebase exposes reload on the user object.
 
 For example, after sending an email-verification message, reload the user before reading `IsEmailVerified` again:
@@ -156,17 +146,15 @@ if(user is not null) {
 }
 ```
 
-`ReloadCurrentUserAsync()` becomes obsolete in that release.
+`ReloadCurrentUserAsync()` remains available for existing code, but is obsolete. New code should prefer `CurrentUser.ReloadAsync()` after checking `CurrentUser` is not `null`.
 
 ## Error handling
 
-Check for empty email and password inputs before calling Auth. Android rejects them before making a request with `Java.Lang.IllegalArgumentException`, which bypasses the plugin's exception handler. In the next release, `ReauthenticateWithEmailAndPasswordAsync` can throw during the call itself, before returning a task.
+Check for empty email and password inputs before calling Auth. On Android the native SDK rejects them with `Java.Lang.IllegalArgumentException` before it makes a request, and the plugin does not wrap that exception. On iOS an empty input ends in a native Auth error, which the plugin wraps like any other.
 
 Native Firebase Auth failures are wrapped in `CrossPlatformFirebaseAuthException`. The wrapper preserves the original native exception in `InnerException` and exposes stable inspection fields for the native exception type, domain, code, and message.
 
 `FirebaseAuthErrorClassifier.TryClassify(...)` is an optional, best-effort helper for common failures such as invalid credentials, missing users, user collisions, weak passwords, recent-login requirements, and throttling. Call it explicitly in your app code when you want a simple cross-platform branch. When classification returns `null`, fall back to `NativeExceptionTypeName`, `NativeErrorDomain`, `NativeErrorCode`, `NativeErrorMessage`, or `InnerException`.
-
-The example uses the **next release** sign-in method. On Auth 5.0.1, pass `createsUserAutomatically: false` as the third argument to avoid creating an account after a failed sign-in.
 
 ```csharp
 public async Task<string?> SignInAsync(string email, string password)
@@ -231,22 +219,27 @@ On Android, `VerifyPhoneNumberAsync` now completes once the verification code ha
 
 ### Typed claim reads
 
-In Auth 5.0.1, reading an object-valued claim threw `ArgumentException` on both platforms. This also affected `Claims` because ID tokens include a nested `firebase` object. After upgrading, `Claims` and `GetClaim<T>` can return nested objects as dictionaries and arrays as lists. See [Reading integer claims](#reading-integer-claims) for the types of boxed numbers.
-
 `IAuthTokenResult.GetClaim<T>` now converts numeric claims to the requested type, with the same rules on both platforms:
 
 - A numeric claim can be read as any numeric type (including `decimal`), an enum, or a nullable form of either. Previously Android threw `InvalidCastException` unless `T` was exactly the type the native SDK parsed the claim into, so `GetClaim<long>` failed for a small value. iOS returned `null` for `decimal`, so the call threw `NullReferenceException`.
 - A value outside the range of `T` throws `OverflowException`. Previously iOS wrapped it: a claim of 300 read as `byte`, or as a `byte`-backed enum, became 44. Enums are range checked against their underlying type, not against their defined members.
 - A fractional value read as an integral type or an enum truncates toward zero, so 2.7 becomes 2 and -2.7 becomes -2. The range check uses the value before truncation, so 2147483647.9 read as `int` or -0.5 read as `uint` throws `OverflowException`. NaN and infinity throw `OverflowException` when read as an integral type, an enum, or `decimal`. A value that would round to infinity when read as `float` throws `OverflowException`.
 - Claims are not coerced between JSON types. A string or boolean claim read as a number, a numeric or boolean claim read as `string`, a numeric claim read as `bool`, and any claim read as `char` throw `InvalidCastException`. Android already threw in these cases. iOS used to return 1 or 0 for a boolean read as a number, whether a number was non-zero for a number read as `bool`, `null` for a number or boolean read as `string`, and a character made from the low byte of a number read as `char`.
-- The same conversion rules apply to list elements and dictionary values. For example, a number in a `List<long>` converts to `long`. Reading it as a `string` or `bool` throws `InvalidCastException`. An object or array read into an incompatible type, such as a nested object in a `Dictionary<string, string>`, also throws `InvalidCastException`.
-- A `double` claim value read as `decimal` is converted from its shortest round-trip text, which has up to 17 significant digits. A `decimal` has at most 28 decimal places, so a small value can lose significant digits or become zero. For example, 1.2345678901234568e-22 becomes 1.234568e-22, and 1e-30 becomes 0.
-- On iOS, a typed numeric read of an `NSDecimalNumber` uses the digits the native JSON parser stored. For example, -9223372036854775809 read as `long` throws `OverflowException`, and 9223372036854775806.9 read as `long` returns 9223372036854775806.
+- The elements of a requested list type, such as `GetClaim<List<long>>`, and the values of a requested dictionary type follow the same rules:
+  - On iOS, a number in a list or dictionary requested with `string` elements used to become `null`, and with `bool` elements `true` or `false`. It now throws `InvalidCastException`. A number that doesn't fit a numeric element type throws `OverflowException` instead of wrapping.
+  - On Android, numbers in a list or dictionary requested with a numeric element type now convert to it. Previously any element type other than the one the native SDK parsed the number into threw `ArgumentException`.
+  - The exception was a dictionary inside a list, whose values went through `Convert.ChangeType`. That rounded fractions (2.7 read as `long` became 3) and coerced between types, for example `"123"` to 123 and `true` to 1.
+  - A number in a list requested with `string` or `bool` elements, or in a dictionary requested with `string` or `bool` values, now throws `InvalidCastException`. Previously Android converted dictionary values requested as `string` with `ToString()`, so `GetClaim<Dictionary<string, string>>` returned `"7"` for a numeric value.
+  - An object or array read as a type that isn't a dictionary or list, for example a nested object in a dictionary requested with `string` values, throws `InvalidCastException`. Previously it threw `ArgumentException`, or on Android became the object's `ToString()` text when it was a dictionary value requested as `string`.
+- A `double` claim value read as `decimal` is converted from its shortest round-trip text, which has up to 17 significant digits. Previously only 15 were kept, so 9007199254740994 read as `decimal` became 9007199254740990. A `decimal` has at most 28 decimal places, so a small value can lose significant digits or become zero: 1.2345678901234568e-22 becomes 1.234568e-22, and 1e-30 becomes 0.
+- On iOS, the native JSON parser stores some numbers that don't fit a 64-bit integer or a `double`, such as integers outside the 64-bit range, as `NSDecimalNumber`. A typed numeric read now converts and range checks these from the digits the parser stored, instead of from a rounded `double`:
+  - -9223372036854775809 read as `long` throws `OverflowException`. Previously it rounded to -2^63 and returned `long.MinValue`.
+  - 9223372036854775806.9 read as `long` returns 9223372036854775806. Previously it rounded to 2^63 and threw `OverflowException`.
   - Read as `float` or `double`, the value is correctly rounded from its stored digits. Read as `decimal`, it is range checked and then rounded to the 28 or 29 significant digits and at most 28 decimal places a `decimal` holds. So 79228162514264337593543950335.1 throws `OverflowException`, and a small value can lose digits or become zero, as above.
   - Digits the parser has already rounded away can't be recovered. For example, it parses 1.0000000000000001 as 1, and 255.00000000000000000000000000000000000000000001 as 255, which then fits a `byte`.
-  - Android parses such numbers as `double`, so there they keep only `double` precision, and the same claim can convert differently on the two platforms. On iOS, `Claims` and `GetClaim<object>` return these decimal numbers as `double`, with the same rounding as `GetClaim<double>`.
+  - Android parses such numbers as `double`, so there they keep only `double` precision, and the same claim can convert differently on the two platforms. Untyped reads (`Claims`, or `GetClaim<object>`) still return these numbers as `double` on iOS, now the same correctly rounded `double` as `GetClaim<double>`. Previously the last digits could be off.
 
-A JSON `null` inside a list or object claim is kept as `null` when the requested element or value type can hold it, such as `List<long?>`, `List<string>` or `Dictionary<string, object>`. Read into a non-nullable value type, such as `List<long>` or `Dictionary<string, bool>`, it throws `ArgumentNullException`. Previously, on iOS, a `null` inside a list claim threw `NullReferenceException` for every element type (#777).
+A JSON `null` inside a list or object claim is kept as `null` when the requested element or value type can hold it, such as `List<long?>`, `List<string>` or `Dictionary<string, object>`. Read into a non-nullable value type, such as `List<long>` or `Dictionary<string, bool>`, it throws `ArgumentNullException`. Previously, on iOS, a `null` inside a list claim threw `NullReferenceException` for every element type, also when the list was read through `Claims` (#777).
 
 On iOS, read each claim as its JSON type and convert it in your own code if you relied on the old coercions.
 
@@ -259,7 +252,6 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
   - Mark `ReloadCurrentUserAsync()` obsolete; use `CurrentUser.ReloadAsync()` after checking `CurrentUser` is not `null`.
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within five minutes. A repeat call for the same number sends a new code. See the migration notes above.
   - `GetClaim<T>` converts numeric claims to any requested numeric or enum type on both platforms, truncates fractional values toward zero, throws `OverflowException` for out-of-range values, and throws `InvalidCastException` instead of coercing claims between JSON types (issues #709, #710).
-  - `Claims` and `GetClaim<T>` support nested dictionaries and lists. Reading object-valued claims threw `ArgumentException` on both platforms in 5.0.1 (#607).
   - iOS: `GetClaim<T>` throws `KeyNotFoundException` for a missing claim, as on Android, instead of `NullReferenceException` (#778).
   - iOS: a JSON `null` inside a list claim is kept, or throws `ArgumentNullException` for a non-nullable element type, instead of always throwing `NullReferenceException` (#777).
   - Set `CrossPlatformFirebaseAuthException.NativeErrorCode` on Android in trimmed (Release) builds, where it was always `null`.

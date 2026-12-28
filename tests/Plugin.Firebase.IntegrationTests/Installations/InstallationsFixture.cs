@@ -33,31 +33,22 @@ public class InstallationsFixture
     [RealFirebaseFact]
     public async Task gets_installation_tokens()
     {
-        var token = await CrossFirebaseInstallations.GetTokenAsync();
-        var refreshedToken = await CrossFirebaseInstallations.GetTokenAsync(forceRefresh: true);
-
-        Assert.False(string.IsNullOrWhiteSpace(token));
-        Assert.False(string.IsNullOrWhiteSpace(refreshedToken));
-    }
-
-    [RealFirebaseFact]
-    public async Task gets_installation_token_results_with_native_timing()
-    {
         var installations = CrossFirebaseInstallations.Current;
-        var initial = await installations.GetTokenResultAsync();
-        var refreshed = await installations.GetTokenResultAsync(forceRefresh: true);
+        var initial = await installations.GetTokenAsync(forceRefresh: false);
+        var refreshed = await installations.GetTokenAsync(forceRefresh: true);
 
         foreach(var result in new[] { initial, refreshed }) {
             Assert.False(string.IsNullOrWhiteSpace(result.Token));
+            // Reads the other platform's property on purpose, to check that it is null.
+#pragma warning disable CA1416
 #if ANDROID
             Assert.Null(result.ExpirationDate);
-            Assert.True(result.TokenCreationTimestamp > DateTimeOffset.UnixEpoch);
             Assert.True(result.TokenLifetime > TimeSpan.Zero);
 #elif IOS
             Assert.True(result.ExpirationDate > DateTimeOffset.UnixEpoch);
-            Assert.Null(result.TokenCreationTimestamp);
             Assert.Null(result.TokenLifetime);
 #endif
+#pragma warning restore CA1416
         }
     }
 

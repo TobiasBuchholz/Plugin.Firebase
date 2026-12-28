@@ -1,3 +1,5 @@
+using System.Runtime.Versioning;
+
 namespace Plugin.Firebase.Installations;
 
 /// <summary>
@@ -11,18 +13,22 @@ public interface IInstallationTokenResult
     string Token { get; }
 
     /// <summary>
-    /// Gets the token expiration date on iOS, or null on Android.
+    /// Gets the date when the token expires. iOS only; null on Android, which reports <see cref="TokenLifetime"/> instead.
     /// </summary>
+    /// <remarks>
+    /// See <see href="https://firebase.google.com/docs/reference/swift/firebaseinstallations/api/reference/Classes/InstallationsAuthTokenResult">InstallationsAuthTokenResult</see>.
+    /// </remarks>
+    [SupportedOSPlatform("ios")]
     DateTimeOffset? ExpirationDate { get; }
 
     /// <summary>
-    /// Gets the token creation time from Android's Unix timestamp in seconds, or null on iOS.
+    /// Gets the lifetime of the token, counted from when the token was created. Android only; null on iOS,
+    /// which reports <see cref="ExpirationDate"/> instead.
     /// </summary>
-    DateTimeOffset? TokenCreationTimestamp { get; }
-
-    /// <summary>
-    /// Gets the full token lifetime from Android's getTokenExpirationTimestamp() in seconds,
-    /// or null on iOS. A cached token may have less time remaining.
-    /// </summary>
+    /// <remarks>
+    /// The lifetime alone doesn't tell how long a cached token has left. See
+    /// <see href="https://firebase.google.com/docs/reference/android/com/google/firebase/installations/InstallationTokenResult">InstallationTokenResult.getTokenExpirationTimestamp()</see>.
+    /// </remarks>
+    [SupportedOSPlatform("android")]
     TimeSpan? TokenLifetime { get; }
 }

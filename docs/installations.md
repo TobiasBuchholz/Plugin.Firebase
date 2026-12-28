@@ -16,26 +16,33 @@ Firebase Installations provides a stable app installation identifier, auth token
 using Plugin.Firebase.Installations;
 
 var installationId = await CrossFirebaseInstallations.Current.GetIdAsync();
-var token = await CrossFirebaseInstallations.Current.GetTokenAsync();
-var refreshedToken = await CrossFirebaseInstallations.Current.GetTokenAsync(forceRefresh: true);
+var result = await CrossFirebaseInstallations.Current.GetTokenAsync(forceRefresh: false);
+var token = result.Token;
 ```
 
 ## Token timing
 
-Use `GetTokenResultAsync()` when you need timing information alongside the token. Like `GetTokenAsync()`, it accepts `forceRefresh: true` to request a fresh token.
+`GetTokenAsync(forceRefresh)` returns an `IInstallationTokenResult` with the token and the timing information that the native SDK reports. The two SDKs report different values, and the plugin doesn't convert one into the other.
 
-```c#
-var result = await CrossFirebaseInstallations.Current.GetTokenResultAsync();
-```
-
-| `IInstallationTokenResult` property | Android | iOS |
+| Property | Android | iOS |
 | --- | --- | --- |
 | `Token` | Installation auth token | Installation auth token |
-| `ExpirationDate` | `null` | Expiration as a `DateTimeOffset` |
-| `TokenCreationTimestamp` | Creation time converted from Unix seconds to a `DateTimeOffset` | `null` |
-| `TokenLifetime` | Full lifetime converted from seconds to a `TimeSpan` | `null` |
+| `ExpirationDate` | `null` | Date when the token expires |
+| `TokenLifetime` | Lifetime, counted from when the token was created | `null` |
 
-Android's `getTokenExpirationTimestamp()` reports the full lifetime starting at token creation. A cached token may have less time remaining. To calculate its expiration in your app, add `TokenLifetime` to `TokenCreationTimestamp`.
+On Android, the lifetime alone doesn't tell how long a cached token has left.
+
+`ExpirationDate` and `TokenLifetime` are marked with `[SupportedOSPlatform]`, so the platform analyzer reports CA1416 where shared code reads them without a platform check:
+
+```c#
+if(OperatingSystem.IsIOS()) {
+    Console.WriteLine($"Expires at {result.ExpirationDate}");
+} else if(OperatingSystem.IsAndroid()) {
+    Console.WriteLine($"Lifetime: {result.TokenLifetime}");
+}
+```
+
+See the native references for [Android](https://firebase.google.com/docs/reference/android/com/google/firebase/installations/InstallationTokenResult) and [iOS](https://firebase.google.com/docs/reference/swift/firebaseinstallations/api/reference/Classes/InstallationsAuthTokenResult).
 
 ## Delete the current installation
 

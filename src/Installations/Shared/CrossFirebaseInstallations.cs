@@ -49,8 +49,8 @@ public sealed class CrossFirebaseInstallations
     /// Gets a Firebase Installations auth token for the current app instance.
     /// </summary>
     /// <param name="forceRefresh">If true, bypasses cached tokens when possible.</param>
-    /// <returns>The Firebase Installations auth token string.</returns>
-    public static Task<string> GetTokenAsync(bool forceRefresh = false)
+    /// <returns>The token and the timing information reported by the native SDK.</returns>
+    public static Task<IInstallationTokenResult> GetTokenAsync(bool forceRefresh)
     {
         return Current.GetTokenAsync(forceRefresh);
     }

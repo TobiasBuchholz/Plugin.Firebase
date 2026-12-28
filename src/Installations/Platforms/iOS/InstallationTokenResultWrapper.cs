@@ -7,6 +7,5 @@ internal sealed class InstallationTokenResultWrapper(InstallationsAuthTokenResul
 {
     public string Token => result.AuthToken;
     public DateTimeOffset? ExpirationDate => result.ExpirationDate.ToDateTimeOffset();
-    public DateTimeOffset? TokenCreationTimestamp => null;
     public TimeSpan? TokenLifetime => null;
 }

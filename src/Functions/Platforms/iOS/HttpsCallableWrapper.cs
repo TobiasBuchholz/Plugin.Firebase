@@ -1,7 +1,7 @@
 #nullable enable
 
 using Firebase.CloudFunctions;
-using ObjCRuntime;
+using Plugin.Firebase.Core.Platforms.iOS;
 
 namespace Plugin.Firebase.Functions.Platforms.iOS;
 
@@ -10,10 +10,6 @@ namespace Plugin.Firebase.Functions.Platforms.iOS;
 /// </summary>
 public sealed class HttpsCallableWrapper : IHttpsCallable
 {
-    // CFBoolean singletons can have the same ObjCType as signed bytes.
-    private static readonly NativeHandle BooleanTrue = NSNumber.FromBoolean(true).Handle;
-    private static readonly NativeHandle BooleanFalse = NSNumber.FromBoolean(false).Handle;
-
     private readonly HttpsCallable _httpsCallable;
 
     /// <summary>
@@ -42,16 +38,7 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
             case NSString text:
                 return text.ToString();
             case NSNumber number:
-                if(number.Handle == BooleanTrue || number.Handle == BooleanFalse) {
-                    return number.BoolValue;
-                }
-                if(number.ObjCType is "f" or "d") {
-                    return number.DoubleValue;
-                }
-                if(number.ObjCType is "Q" or "L" && number.UInt64Value > long.MaxValue) {
-                    return number.DoubleValue;
-                }
-                return number.Int64Value;
+                return CallableResult.FromPrimitive(NativeNumber.Read(number));
             case NSDictionary map:
                 var dictionary = new Dictionary<string, object?>();
                 foreach(var pair in map) {

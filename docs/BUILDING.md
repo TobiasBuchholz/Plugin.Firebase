@@ -348,6 +348,8 @@ Required functions:
 | `makeUppercase` | `firestore.onCreate` | Triggered on `/messages/{documentId}` |
 | `echo` | `https.onRequest` | Echoes request body |
 
+The wrapped integer tests use `returnWrappedUInt64` only on the Functions emulator. They require no additional real-backend deployment.
+
 ### Firestore
 
 1. Create a **Firestore database** in Native mode.

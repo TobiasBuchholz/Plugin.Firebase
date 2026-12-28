@@ -57,6 +57,16 @@ public sealed partial class FunctionsFixture
     }
 
     [EmulatorBackendFact]
+    public async Task preserves_a_wrapped_unsigned_integer_at_the_signed_limit()
+    {
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("returnWrappedUInt64");
+        var result = await callable.CallAsync("9223372036854775807");
+
+        var fields = Assert.IsAssignableFrom<IDictionary<string, object?>>(result);
+        Assert.Equal(long.MaxValue, Assert.IsType<long>(fields["count"]));
+    }
+
+    [EmulatorBackendFact]
     public async Task preserves_quotes_and_escapes_in_a_json_string_literal()
     {
         var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("returnJsonStringLiteralPayload");

@@ -48,6 +48,8 @@ Unsupported request values such as arbitrary models, `decimal`, non-string keys 
 
 The result type follows the number the native SDK receives. The [callable protocol](https://firebase.google.com/docs/functions/callable-reference#serialization) and backend can change numeric types. For example, a JavaScript function can return an integer for `1.0` and lose precision for integers above 2⁵³. Send exact identifiers as strings.
 
+If a function returns a protocol-wrapped `UInt64Value` above `long.MaxValue`, iOS throws `OverflowException` when converting the result. The Android SDK rejects that value during decoding. This applies to nested values too.
+
 ### Reading a model
 
 Choose the serializer and options in your app. For example, with `System.Text.Json`, a function returning an object can be mapped to an app-defined `Reply` record with an `OutputValue` property.

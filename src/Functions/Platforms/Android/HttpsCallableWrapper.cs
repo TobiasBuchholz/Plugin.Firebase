@@ -3,6 +3,7 @@
 using System.Collections;
 using Android.Gms.Extensions;
 using Firebase.Functions;
+using Plugin.Firebase.Core.Platforms.Android;
 
 namespace Plugin.Firebase.Functions.Platforms.Android;
 
@@ -28,24 +29,15 @@ public sealed class HttpsCallableWrapper : IHttpsCallable
         return ToManaged(result.Data);
     }
 
-    // Android collection bindings can unbox Java primitives into CLR values during enumeration.
     private static object? ToManaged(object? value)
     {
+        if(JavaPrimitive.TryRead(value, out var primitive)) {
+            return CallableResult.FromPrimitive(primitive);
+        }
+
         switch(value) {
-            case null or string or bool or long or double:
-                return value;
-            case int integer:
-                return (long) integer;
-            case float fraction:
-                return (double) fraction;
-            case Java.Lang.String text:
-                return text.ToString();
-            case Java.Lang.Boolean flag:
-                return flag.BooleanValue();
-            case Java.Lang.Double or Java.Lang.Float:
-                return ((Java.Lang.Number) value).DoubleValue();
-            case Java.Lang.Number number:
-                return number.LongValue();
+            case null:
+                return null;
             case IDictionary map:
                 var dictionary = new Dictionary<string, object?>();
                 foreach(DictionaryEntry pair in map) {

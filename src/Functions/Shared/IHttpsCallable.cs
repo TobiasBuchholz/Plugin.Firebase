@@ -23,5 +23,9 @@ public interface IHttpsCallable
     /// <exception cref="ArgumentException">
     /// The request contains an unsupported value, a non-string key or a circular reference.
     /// </exception>
+    /// <exception cref="OverflowException">
+    /// On iOS, the result contains an unsigned integer greater than <see cref="long.MaxValue"/>.
+    /// The Android SDK rejects such wrapped integers during decoding.
+    /// </exception>
     Task<object?> CallAsync(object? data = null);
 }

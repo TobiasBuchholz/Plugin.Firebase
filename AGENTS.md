@@ -13,7 +13,7 @@ Do **not** include private app details, proprietary business context, or secrets
 
 ## Key guardrails
 - **Thin wrapper philosophy**: Favor 1:1 mappings of native APIs. See [Design Philosophy](CONTRIBUTING.md#design-philosophy-thin-wrapper).
-- **No invented behavior**: no plugin state, guards, fallbacks, constructed errors or workarounds for native SDK defects. See [API design principles](CONTRIBUTING.md#api-design-principles).
+- **No invented behavior**: no plugin state, guards, fallbacks, constructed errors or workarounds for native SDK defects. The only state allowed is what a task needs in order to complete. See [API design principles](CONTRIBUTING.md#api-design-principles).
 - **Breaking changes**: prefer the right shape to compatibility and don't stage a break. See [Breaking changes](CONTRIBUTING.md#breaking-changes).
 - Follow `.editorconfig` formatting rules; run `dotnet format Plugin.Firebase.sln` before PRs.
 - Never commit secrets (Firebase config files, signing keys, tokens).

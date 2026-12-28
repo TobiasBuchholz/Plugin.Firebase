@@ -8,7 +8,7 @@ public readonly struct UserProfileChangeRequest
     private UserProfileChangeRequest(
         string? displayName,
         bool updatesDisplayName,
-        string? photoUrl,
+        Uri? photoUrl,
         bool updatesPhotoUrl
     )
     {
@@ -31,7 +31,7 @@ public readonly struct UserProfileChangeRequest
     /// <summary>
     /// Gets the photo URL to set when <see cref="UpdatesPhotoUrl"/> is <c>true</c>.
     /// </summary>
-    public string? PhotoUrl { get; }
+    public Uri? PhotoUrl { get; }
 
     /// <summary>
     /// Gets whether the photo URL should be changed.
@@ -44,7 +44,7 @@ public readonly struct UserProfileChangeRequest
     public sealed class Builder
     {
         private string? _displayName;
-        private string? _photoUrl;
+        private Uri? _photoUrl;
         private bool _updatesDisplayName;
         private bool _updatesPhotoUrl;
 
@@ -66,8 +66,8 @@ public readonly struct UserProfileChangeRequest
         /// On iOS, <c>null</c> only clears it on the local user: the native request leaves it out, so the previous
         /// value returns when the user is reloaded.
         /// </summary>
-        /// <param name="photoUrl">The photo URL to set.</param>
-        public Builder SetPhotoUrl(string? photoUrl)
+        /// <param name="photoUrl">The photo URL to set. Its <see cref="Uri.OriginalString"/> is passed to the native SDK.</param>
+        public Builder SetPhotoUrl(Uri? photoUrl)
         {
             _photoUrl = photoUrl;
             _updatesPhotoUrl = true;

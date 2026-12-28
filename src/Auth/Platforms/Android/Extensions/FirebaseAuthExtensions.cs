@@ -1,4 +1,5 @@
 using Firebase.Auth;
+using Plugin.Firebase.Auth.Internal;
 using NativeActionCodeSettings = Firebase.Auth.ActionCodeSettings;
 
 namespace Plugin.Firebase.Auth.Platforms.Android.Extensions;
@@ -24,7 +25,7 @@ public static class FirebaseAuthExtensions
             @this.DisplayName,
             @this.Email ?? GetEmailFromAdditionalUserInfo(additionalUserInfo),
             @this.PhoneNumber,
-            @this.PhotoUrl?.ToString()
+            PhotoUrlConverter.ToUri(@this.PhotoUrl?.ToString())
         );
     }
 

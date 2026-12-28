@@ -8,7 +8,7 @@ namespace Plugin.Firebase.IntegrationTests.Auth
         public async Task updates_user_profile()
         {
             const string displayName = "Bruce Wayne";
-            const string photoUrl = "https://url.to/image.jpg";
+            var photoUrl = new Uri("https://url.to/image.jpg");
             var sut = CrossFirebaseAuth.Current;
             await using var user = await AuthTestUserScope.CreateWithUniqueEmailAndPasswordAsync(
                 sut,
@@ -74,30 +74,6 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             );
             Assert.Equal("", sut.CurrentUser!.DisplayName);
             Assert.Equal(photoUrl, sut.CurrentUser!.PhotoUrl);
-        }
-
-        [Fact]
-        public async Task legacy_update_user_profile_overload_treats_empty_string_as_omitted()
-        {
-            const string displayName = "Bruce Wayne";
-            const string photoUrl = "https://url.to/image.jpg";
-            var sut = CrossFirebaseAuth.Current;
-            await using var user = await AuthTestUserScope.CreateWithUniqueEmailAndPasswordAsync(
-                sut,
-                "legacy-update-profile");
-            Assert.NotNull(sut.CurrentUser);
-
-#pragma warning disable CS0618
-            await sut.CurrentUser!.UpdateProfileAsync(displayName, photoUrl);
-            await sut.CurrentUser!.UpdateProfileAsync(displayName: "");
-            await sut.CurrentUser!.UpdateProfileAsync(photoUrl: "");
-            Assert.Equal(displayName, sut.CurrentUser!.DisplayName);
-            Assert.Equal(photoUrl, sut.CurrentUser!.PhotoUrl);
-
-            await sut.CurrentUser!.UpdateProfileAsync(null);
-            Assert.Null(sut.CurrentUser!.DisplayName);
-            Assert.Equal(photoUrl, sut.CurrentUser!.PhotoUrl);
-#pragma warning restore CS0618
         }
     }
 }

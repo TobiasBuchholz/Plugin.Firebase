@@ -4,7 +4,7 @@ This is a wrapper library around the native Android and iOS Firebase SDKs which 
 
 ## App Check 5.0 upgrade notes
 
-The next major release of `Plugin.Firebase.AppCheck` removes the static `Configure` and `GetTokenAsync` methods.
+`Plugin.Firebase.AppCheck` 5.0 removes the static `Configure` and `GetTokenAsync` methods.
 You can switch to `CrossFirebaseAppCheck.Current` in 4.x. See the [migration examples and binary compatibility warning](docs/app_check.md#upgrading-to-app-check-50).
 
 ## v4.0 Upgrade Notes

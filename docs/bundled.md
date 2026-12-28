@@ -71,11 +71,14 @@ initializer references the removed static `CrossFirebaseAppCheck.Configure` meth
 `CrossFirebase.Initialize` throw `MissingMethodException` during startup, even if you don't pass App Check options.
 Stay on a compatible App Check 4.x version until you replace the bundle with component packages.
 
-If the old initializer took `appCheckOptions`, pass the same options to
+If the old initializer took `appCheckOptions` with a provider, pass the same options to
 `CrossFirebaseAppCheck.Current.Configure(options)` before Core initialization. For production builds with App Check
 enabled, keep the provider registered for your app in Firebase, such as App Attest on iOS or Play Integrity on
-Android. If you do not use App Check, omit the package reference, or configure `AppCheckOptions.Disabled`
-before initialization when the package is required by your app.
+Android.
+
+If you do not use App Check, omit the package reference. If your app needs the package anyway, configure
+`AppCheckOptions.Disabled` before initialization on iOS, where the native SDK otherwise selects a default provider.
+On Android, don't call `Configure`: no provider is installed until you configure one.
 
 For local testing, apps that reference `Plugin.Firebase.AppCheck` can select the debug provider in a debug build.
 Use the namespace `Plugin.Firebase.AppCheck` and run this before Core initialization:

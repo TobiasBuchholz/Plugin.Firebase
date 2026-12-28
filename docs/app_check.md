@@ -124,10 +124,11 @@ See also the [sample Playground project](../sample/Playground/Playground.csproj)
 Removing the static `Configure` and `GetTokenAsync` methods breaks source and binary compatibility.
 You can migrate on 4.x using `CrossFirebaseAppCheck.Current` or an injected `IFirebaseAppCheck`.
 Callers already using the interface aren't affected by this removal, but `Configure` and `Dispose` also behave
-differently. For example, on iOS, configuring App Check after `CrossFirebase.Initialize()` can now throw. Check the
-[migration notes](#next-release-migration-notes) before upgrading.
+differently. Check the [migration notes](#next-release-migration-notes) before upgrading.
 
-Keep the same provider options and configure the provider before initializing Firebase.
+Keep the provider your app uses on each platform, and configure it before initializing Firebase. If your Android app
+doesn't use App Check, don't call `Configure` there: no provider is installed until you configure one. On iOS,
+`AppCheckOptions.Disabled` turns off the [native default provider](#providers).
 Token requests still default to `forceRefresh: false`.
 
 ```diff
@@ -153,7 +154,7 @@ On Android, `CrossFirebaseAppCheck.Current.Configure` now reaches the native SDK
 - Configuring `Debug` or `PlayIntegrity` after `CrossFirebase.Initialize()` installs that provider factory. Previously only the first provider was installed and later changes were silently ignored.
 - Configuring `Disabled` while a provider factory is installed throws `InvalidOperationException`. Previously the call succeeded but the provider stayed active.
 - `DeviceCheck` and `AppAttest` throw `NotSupportedException` from `Configure` itself. Previously, when configured before initialization, the exception came from `CrossFirebase.Initialize()`.
-- `CrossFirebaseAppCheck.Dispose()` no longer cancels a provider configured before initialization. Configure `Disabled` instead.
+- `CrossFirebaseAppCheck.Dispose()` no longer cancels a provider configured before initialization. Call `Configure` only when the app should use that provider.
 - Configuring the provider that is already installed does nothing.
 
 On iOS, `CrossFirebaseAppCheck.Current.Configure` now maps directly to the native call:

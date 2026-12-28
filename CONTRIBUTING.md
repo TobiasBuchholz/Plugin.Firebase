@@ -28,17 +28,37 @@ Plugin.Firebase aims to be a thin, cross-platform wrapper around the native Fire
 - Avoid app-specific or proprietary context in code and docs.
 
 ### API design principles
-- **Prefer 1:1 mappings** of native properties and methods. Use only light .NET conventions (PascalCase, `Async` suffix).
-- **Avoid convenience helpers** that combine multiple native operations or hide intent.
-- **Avoid new abstractions** like enums, error codes, policy layers.
-- **Avoid "helpful" normalization** like trimming, treating whitespace as null, default fallbacks.
-- **Document platform differences** explicitly in XML docs and component docs when iOS and Android APIs differ.
-- **Prefer pass-through behavior** and leave app-specific policy decisions to the consumer app.
-- **Give platform-only interface members a default body.** A member that exists only in the Android or iOS part of an interface throws `NotSupportedException` by default, so an implementation compiled for `net10.0` still loads in apps. Members in `Shared/` stay abstract.
 
-### Backward compatibility
-- Keep API changes backward-compatible when possible.
-- If breaking changes are necessary, document them clearly in the PR.
+For every change, start from what the native SDKs do, and check it in the native reference or source.
+
+**Mirror the native API**
+- **Prefer 1:1 mappings** of native types, members, parameters and results. Use only light .NET conventions (PascalCase, `Async` suffix, `Task` for a completion callback).
+- **Use the standard .NET type for a shared concept**, such as `System.Uri` where both SDKs take a URI or `HttpMethod` for an HTTP method. Don't replace a native parameter with a simpler one, such as a path string, that hides what the native call accepts.
+- **Keep untyped native values untyped.** A value the SDKs return as "any" is an `object?`. Give numbers one rule for both platforms (`long` for a whole number, `double` for a fractional one) and add no typed getters or conversion layers.
+- **Avoid convenience helpers and overloads.** That covers a member that combines native operations, one that only reshapes its arguments, and one the native SDKs don't have.
+- **Avoid "helpful" normalization** like trimming, treating whitespace as null, or default fallbacks.
+
+**Don't invent behavior**
+- **Keep no state, timing rules or guards of the plugin's own.** If the app would hold a value natively (an ID, a token, a credential), return it to the app.
+- **Return what native returns.** Pass a null through or throw as the native SDK does. Don't substitute a default, an empty collection or a made-up value.
+- **Report native errors as they are.** Don't construct an error that looks like a native one.
+- **Don't work around native SDK defects.** Report them upstream. Don't reimplement a native call, and don't add a check the SDK doesn't make.
+- **Every task the plugin returns must complete.** Turning native callbacks into a `Task` is the plugin's job. If the native SDK won't call back, the plugin must not hand out a task that waits for it.
+
+**Keep app code shared**
+
+The plugin exists so that apps don't need platform-specific code such as `#if ANDROID`.
+- **A plugin-owned type is fine when it only names or selects native things**, one to one and without behavior, so that shared code can express the choice. An enum of native providers is an example. A type that adds state, rules or errors is not.
+- **Make both platforms behave the same.** When the native SDKs disagree and one rule can serve both, choose it and state it in the XML docs and component docs. Document a platform difference only where a single rule isn't possible.
+- **Mark a shared member that only one platform supports.** When a native capability exists on one platform only and its signature needs no native types, declare the member in `Shared/` with `[SupportedOSPlatform("android")]` or `[SupportedOSPlatform("ios")]`, and throw `NotSupportedException` on the other platform. The platform analyzer then reports CA1416 where the call can run on the unsupported platform, and accepts it inside `if (OperatingSystem.IsAndroid())` or `OperatingSystem.IsIOS()`. Don't emulate the capability on the platform that lacks it.
+- **Give platform-only interface members a default body.** A member whose signature uses a native type goes in the Android or iOS part of the interface and throws `NotSupportedException` by default, so an implementation compiled for `net10.0` still loads in apps. Members in `Shared/` stay abstract.
+
+### Breaking changes
+- **Prefer the right shape to compatibility.** A change that brings the API closer to the native SDKs is worth a breaking change. It takes a major version of the package.
+- **Batch breaking changes.** When a package is taking a major version, make all of its known breaking changes in that version, so that consumers migrate once.
+- **Don't stage a break.** Remove or replace the member. Don't keep an `[Obsolete]` copy or a compatibility path beside the replacement.
+- **Add new members to the interface.** Don't use an extension method or a hidden interface to avoid changing a public interface.
+- **Write a migration note** in the component docs for every breaking change, and call out a change of behavior that the compiler doesn't report.
 
 ## Versioning
 

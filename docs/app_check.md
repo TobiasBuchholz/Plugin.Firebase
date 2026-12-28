@@ -9,7 +9,7 @@ Firebase App Check helps protect backend resources from abuse by ensuring reques
 ## Setup
 
 - Follow the instructions for the [basic setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/README.md#basic-setup).
-- Call `CrossFirebaseAppCheck.Configure(options)` **before** `CrossFirebase.Initialize()`. This order works with App Check 4.0.0 and the next release. On iOS, 4.0.0 installs the factory through the Core initialization hook. The next release sets it immediately. On Android, installation runs after the default app is initialized.
+- Call `CrossFirebaseAppCheck.Configure(options)` **before** `CrossFirebase.Initialize()`. On iOS, the call sets the factory immediately. On Android, installation runs after the default app is initialized.
 
 ```c#
 using Plugin.Firebase.AppCheck;
@@ -23,7 +23,7 @@ CrossFirebase.Initialize(activity, activityProvider);      // hook fires here
 #endif
 ```
 
-The sections on [changing providers on Android](#changing-the-provider-after-initialization-android) and [late configuration on iOS](#configuring-after-initialization-ios) describe the **next App Check release**. In 4.0.0, a later `Configure()` call can return without changing the installed provider. On iOS, this also applies to the next release. Select the provider before startup instead.
+On Android, the provider can be [changed after initialization](#changing-the-provider-after-initialization-android). On iOS, a provider set after Firebase is configured [isn't used](#configuring-after-initialization-ios). Select the provider before startup.
 
 ### Providers
 | Provider | Platforms | Typical usage |

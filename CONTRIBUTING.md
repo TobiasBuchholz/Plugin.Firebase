@@ -43,7 +43,7 @@ For every change, start from what the native SDKs do, and check it in the native
 - **Return what native returns.** Pass a null through or throw as the native SDK does. Don't substitute a default, an empty collection or a made-up value.
 - **Report native errors as they are.** Don't construct an error that looks like a native one.
 - **Don't work around native SDK defects.** Report them upstream. Don't reimplement a native call, and don't add a check the SDK doesn't make.
-- **Every task the plugin returns must complete.** Turning native callbacks into a `Task` is the plugin's job. If the native SDK won't call back, the plugin must not hand out a task that waits for it.
+- **Don't create a task that native has no callback for.** A task that stands for one native completion follows it: it completes when the native SDK calls back, and if the SDK never does, that is a native defect to report. Where the plugin turns native listener callbacks into tasks, every task it returns must complete. For example, when the SDK reports to the first caller only, a second caller gets the first caller's task, not one of its own.
 
 **Keep app code shared**
 

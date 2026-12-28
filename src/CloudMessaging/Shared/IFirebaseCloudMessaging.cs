@@ -8,13 +8,8 @@ namespace Plugin.Firebase.CloudMessaging
     public interface IFirebaseCloudMessaging : IDisposable
     {
         /// <summary>
-        /// On Android, checks Google Play services and raises <see cref="TokenChanged"/> with the current token in token mode.
-        /// On iOS, requests notification authorization and returns before the user answers.
+        /// Checks whether device is able to receive cloud messages and if the user has granted the permissions for it.
         /// </summary>
-        /// <remarks>
-        /// <see cref="Error"/> reports unavailable Google Play services or a denied iOS authorization.
-        /// The notification permission is not checked on Android.
-        /// </remarks>
         Task CheckIfValidAsync();
 
         /// <summary>

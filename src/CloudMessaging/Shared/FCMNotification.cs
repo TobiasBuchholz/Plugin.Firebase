@@ -56,13 +56,8 @@ namespace Plugin.Firebase.CloudMessaging
             _title ?? (Data != null && Data.ContainsKey("title") ? Data["title"] : "");
 
         /// <summary>
-        /// Gets whether the payload sets <c>is_silent_in_foreground</c> to true.
+        /// Gets whether the notification should be silent in the foreground.
         /// </summary>
-        /// <remarks>
-        /// On Android, the plugin skips its local notification even for a data-only message
-        /// received in the background. Notifications displayed by Android are unaffected.
-        /// On iOS, the flag suppresses foreground presentation.
-        /// </remarks>
         public bool IsSilentInForeground =>
             Data != null
             && Data.ContainsKey("is_silent_in_foreground")
@@ -81,9 +76,8 @@ namespace Plugin.Firebase.CloudMessaging
         /// <remarks>
         /// This value is available only for Android notification messages. It is
         /// <see langword="null"/> when the sender did not specify a channel or on other platforms.
-        /// For taps on notifications displayed by Android, the channel is also null.
-        /// Title, body and image URL come only from the data payload on this path,
-        /// and <see cref="Data"/> also contains SDK intent extras.
+        /// It is also null for a tap on a notification that Android displayed.
+        /// <see cref="Data"/> then also contains SDK intent extras.
         /// The value is not validated and does not include Firebase's default-channel fallback.
         /// </remarks>
         public string? ChannelId { get; init; }

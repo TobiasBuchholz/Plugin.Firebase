@@ -1,7 +1,5 @@
-using System.Runtime.InteropServices;
-using CoreFoundation;
-using ObjCRuntime;
 using Plugin.Firebase.Auth.Internal;
+using Plugin.Firebase.Core.Platforms.iOS;
 using Plugin.Firebase.Core.Platforms.iOS.Extensions;
 
 namespace Plugin.Firebase.Auth.Platforms.iOS.Extensions;
@@ -11,8 +9,6 @@ namespace Plugin.Firebase.Auth.Platforms.iOS.Extensions;
 /// </summary>
 public static class NSObjectExtensions
 {
-    private static readonly nint BooleanTypeId = CFBooleanGetTypeID();
-
     /// <summary>
     /// Converts an NSObject to a .NET object of the specified target type.
     /// </summary>
@@ -71,95 +67,24 @@ public static class NSObjectExtensions
     /// </exception>
     public static object? ToObject(this NSNumber @this, Type? targetType = null)
     {
-        var objCType = @this.ObjCType;
-        if(IsBoolean(@this, objCType)) {
-            return ClaimValueConverter.ToRequestedType(@this.BoolValue, targetType);
+        // A rounded double can put an out-of-range claim back in range. Keep the exact
+        // digits for ClaimValueConverter, including when the caller requests a double.
+        if(@this is NSDecimalNumber number) {
+            return ClaimValueConverter.ToRequestedType(new ClaimValueConverter.DecimalText(number.StringValue), targetType);
         }
 
+        var value = NativeNumber.Read(@this);
         if(targetType == null || targetType == typeof(object)) {
-            return ToUntypedObject(@this, objCType);
+            return value;
         }
 
-        return ClaimValueConverter.ToRequestedType(ToWidenedValue(@this, objCType), targetType);
-    }
-
-    private static bool IsBoolean(NSNumber number, string? objCType)
-    {
-        return objCType == "B" || CFType.GetTypeID(number.Handle) == BooleanTypeId;
-    }
-
-    [DllImport(Constants.CoreFoundationLibrary)]
-    private static extern nint CFBooleanGetTypeID();
-
-    /// <summary>
-    /// Reads the stored value as long, ulong, double or, for an NSDecimalNumber, its exact text, which hold every value
-    /// of the NSNumber's ObjCType, so the
-    /// conversion to the requested type range checks it instead of a narrower NSNumber accessor wrapping it.
-    /// </summary>
-    private static object ToWidenedValue(NSNumber @this, string? objCType)
-    {
-        if(@this is NSDecimalNumber decimalNumber) {
-            return ToWidenedValue(decimalNumber);
-        }
-
-        switch(objCType) {
-            case "f":
-            case "d":
-                return @this.DoubleValue;
-            case "C":
-            case "S":
-            case "I":
-            case "L":
-            case "Q":
-                return @this.UInt64Value;
-            default:
-                return @this.Int64Value;
-        }
-    }
-
-    /// <summary>
-    /// Reads an NSDecimalNumber, which NSJSONSerialization produces for integers outside the 64-bit range and for
-    /// numbers written with more significant digits than a double holds, as its exact text. Its <c>DoubleValue</c>
-    /// would round -9223372036854775809 to -2^63, which then fits <see cref="long"/>.
-    /// </summary>
-    private static object ToWidenedValue(NSDecimalNumber @this)
-    {
-        // StringValue is locale independent, never uses exponent notation, and is "NaN" for notANumber
-        return new ClaimValueConverter.DecimalText(@this.StringValue);
-    }
-
-    private static object ToUntypedObject(NSNumber @this, string? objCType)
-    {
-        if(@this is NSDecimalNumber decimalNumber) {
-            // the double parsed from the exact text, as in a typed read; DoubleValue can be off in the last digits
-            return ClaimValueConverter.ToRequestedType(ToWidenedValue(decimalNumber), null);
-        }
-
-        switch(objCType) {
-            case "c":
-                return @this.SByteValue;
-            case "C":
-                return @this.ByteValue;
-            case "s":
-                return @this.Int16Value;
-            case "S":
-                return @this.UInt16Value;
-            case "i":
-                return @this.Int32Value;
-            case "I":
-                return @this.UInt32Value;
-            case "q":
-            case "l":
-                return @this.Int64Value;
-            case "Q":
-            case "L":
-                return @this.UInt64Value;
-            case "f":
-                return @this.FloatValue;
-            case "d":
-                return @this.DoubleValue;
-            default:
-                return @this.Int64Value;
-        }
+        // Typed claims use a wide source for range checks.
+        object source = value switch {
+            sbyte or short or int => Convert.ToInt64(value),
+            byte or ushort or uint => Convert.ToUInt64(value),
+            float single => (double) single,
+            _ => value
+        };
+        return ClaimValueConverter.ToRequestedType(source, targetType);
     }
 }

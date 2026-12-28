@@ -83,13 +83,37 @@ public partial class InstallationsFixture
     }
 
     [AndroidFact]
-    public async Task preserves_unrelated_java_failure()
+    public async Task wraps_android_java_failure_that_is_not_a_firebase_exception()
     {
         var native = new Java.Lang.IllegalStateException("failure");
-        var actual = await Assert.ThrowsAsync<Java.Lang.IllegalStateException>(
+        var reported = await Assert.ThrowsAsync<CrossPlatformFirebaseInstallationsException>(
             () => InstallationsExceptionFactory.Wrap(() => Task.FromException(native))
         );
-        Assert.Same(native, actual);
+        var thrown = await Assert.ThrowsAsync<CrossPlatformFirebaseInstallationsException>(
+            () => InstallationsExceptionFactory.Wrap<string>(() => throw native)
+        );
+
+        foreach(var error in new[] { reported, thrown }) {
+            Assert.Same(native, error.InnerException);
+            Assert.Equal("java.lang.IllegalStateException", error.NativeExceptionTypeName);
+            Assert.Equal(native.Message, error.NativeErrorMessage);
+            Assert.Null(error.NativeErrorDomain);
+            Assert.Null(error.NativeErrorCode);
+        }
+    }
+
+    [AndroidFact]
+    public async Task propagates_java_cancellation_and_errors()
+    {
+        foreach(var native in new Java.Lang.Throwable[] {
+            new Java.Util.Concurrent.CancellationException("canceled"),
+            new Java.Lang.Error("error")
+        }) {
+            var actual = await Record.ExceptionAsync(
+                () => InstallationsExceptionFactory.Wrap(() => Task.FromException(native))
+            );
+            Assert.Same(native, actual);
+        }
     }
 #elif IOS
     [IosFact]

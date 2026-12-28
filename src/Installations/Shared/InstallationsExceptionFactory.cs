@@ -1,10 +1,4 @@
 #if ANDROID || IOS
-#if ANDROID
-using NativeException = Firebase.FirebaseException;
-#else
-using NativeException = Foundation.NSErrorException;
-#endif
-
 namespace Plugin.Firebase.Installations;
 
 internal static partial class InstallationsExceptionFactory
@@ -13,12 +7,8 @@ internal static partial class InstallationsExceptionFactory
     {
         try {
             await operation();
-        } catch(NativeException exception) {
+        } catch(Exception exception) when(IsNativeInstallationsException(exception)) {
             throw Create(exception);
-#if ANDROID
-        } catch(Java.IO.IOException exception) {
-            throw Create(exception);
-#endif
         }
     }
 
@@ -26,12 +16,8 @@ internal static partial class InstallationsExceptionFactory
     {
         try {
             return await operation();
-        } catch(NativeException exception) {
+        } catch(Exception exception) when(IsNativeInstallationsException(exception)) {
             throw Create(exception);
-#if ANDROID
-        } catch(Java.IO.IOException exception) {
-            throw Create(exception);
-#endif
         }
     }
 }

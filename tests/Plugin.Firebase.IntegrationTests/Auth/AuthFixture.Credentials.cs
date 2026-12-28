@@ -86,6 +86,27 @@ namespace Plugin.Firebase.IntegrationTests.Auth
         }
 
 
+        [AndroidFact]
+        public async Task wraps_java_argument_exception_for_empty_email()
+        {
+            var sut = CrossFirebaseAuth.Current;
+
+            // sign-in rejects the email while it creates the credential, sign-up in the native call itself
+            await AssertEmptyEmailAsync(
+                () => sut.SignInWithEmailAndPasswordAsync("", IntegrationTestUsers.DefaultPassword));
+            await AssertEmptyEmailAsync(
+                () => sut.CreateUserAsync("", IntegrationTestUsers.DefaultPassword));
+
+            static async Task AssertEmptyEmailAsync(Func<Task> call)
+            {
+                var ex = await Assert.ThrowsAsync<CrossPlatformFirebaseAuthException>(call);
+                AuthAssertions.NativeAuthExceptionCaptured(ex);
+                NativeExceptionAssertions.JavaIllegalArgument(ex);
+                Assert.Null(FirebaseAuthErrorClassifier.TryClassify(ex));
+            }
+        }
+
+
         [Fact]
         public async Task throws_cross_platform_exception_for_invalid_native_credential()
         {

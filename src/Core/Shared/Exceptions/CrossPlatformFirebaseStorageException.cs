@@ -4,9 +4,11 @@ namespace Plugin.Firebase.Core.Exceptions;
 /// Cross-platform wrapper for native Firebase Storage failures.
 /// </summary>
 /// <remarks>
-/// Plugin.Firebase.Storage surfaces every failure the native SDK reports as a Firebase exception (Android) or an
-/// <c>NSError</c> (iOS) as this type, with the native exception as <see cref="Exception.InnerException"/>. The native
-/// metadata is passed through:
+/// Plugin.Firebase.Storage surfaces every Java exception (Android) or <c>NSError</c> (iOS) that the native SDK throws or
+/// reports from a wrapped call as this type, with the native exception as <see cref="Exception.InnerException"/>. On
+/// Android that includes exceptions that aren't Firebase ones, for example a
+/// <c>java.lang.IllegalArgumentException</c> for a page size the native SDK rejects. The native metadata is passed
+/// through:
 /// <list type="bullet">
 /// <item><description>
 /// Android: <see cref="CrossPlatformFirebaseException.NativeExceptionTypeName"/> is the Java canonical class name, for
@@ -14,7 +16,7 @@ namespace Plugin.Firebase.Core.Exceptions;
 /// is <c>StorageException.ErrorCode</c>, for example <c>-13010</c> for an object that doesn't exist;
 /// <see cref="NativeHttpResultCode"/> is <c>StorageException.HttpResultCode</c>; and
 /// <see cref="CrossPlatformFirebaseException.NativeErrorDomain"/> is <see langword="null"/>. Both codes are
-/// <see langword="null"/> for a Firebase exception that isn't a <c>StorageException</c>.
+/// <see langword="null"/> for an exception that isn't a <c>StorageException</c>.
 /// </description></item>
 /// <item><description>
 /// iOS: <see cref="CrossPlatformFirebaseException.NativeExceptionTypeName"/> is <c>NSError</c>;

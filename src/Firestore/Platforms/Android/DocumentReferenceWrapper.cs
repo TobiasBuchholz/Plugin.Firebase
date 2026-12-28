@@ -67,6 +67,11 @@ public sealed class DocumentReferenceWrapper : IDocumentReference
 
     public Task<IDocumentSnapshot<T>> GetDocumentSnapshotAsync<T>(Source source = Source.Default)
     {
+        return FirestoreExceptionFactory.Wrap(() => GetSnapshotAsync<T>(source));
+    }
+
+    private Task<IDocumentSnapshot<T>> GetSnapshotAsync<T>(Source source)
+    {
         var tcs = new TaskCompletionSource<IDocumentSnapshot<T>>();
         Wrapped
             .Get(source.ToNative())
@@ -79,9 +84,7 @@ public sealed class DocumentReferenceWrapper : IDocumentReference
                         tcs.SetException(new FirebaseException("Unknown error"));
                     }
                 } else if(task.Exception is not null) {
-                    tcs.SetException(FirestoreExceptionFactory.IsNativeFirestoreException(task.Exception)
-                        ? FirestoreExceptionFactory.Create(task.Exception)
-                        : task.Exception);
+                    tcs.SetException(task.Exception);
                 } else {
                     tcs.SetException(new FirebaseException("Unknown error"));
                 }

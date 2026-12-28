@@ -3,6 +3,13 @@ namespace Plugin.Firebase.Core.Exceptions;
 /// <summary>
 /// Cross-platform wrapper for native Firebase Auth failures.
 /// </summary>
+/// <remarks>
+/// On Android, every Java exception that the native SDK throws or reports from a wrapped call surfaces as this type,
+/// with the Java exception as <see cref="Exception.InnerException"/>. That includes exceptions that aren't Firebase
+/// ones, for example a <c>java.lang.IllegalArgumentException</c> for an empty email. Those have no native error code,
+/// so <see cref="CrossPlatformFirebaseException.NativeErrorCode"/> is <see langword="null"/>. On iOS, every
+/// <c>NSError</c> that the native SDK reports surfaces as this type.
+/// </remarks>
 public sealed class CrossPlatformFirebaseAuthException : CrossPlatformFirebaseException
 {
     /// <summary>

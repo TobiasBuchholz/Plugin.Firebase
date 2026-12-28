@@ -1,3 +1,4 @@
+using Plugin.Firebase.Core.Exceptions;
 using Plugin.Firebase.Firestore;
 
 namespace Plugin.Firebase.IntegrationTests.Firestore;
@@ -83,6 +84,17 @@ public sealed partial class FirestoreFixture
         AssertScores(
             await mixed.GetDocumentSnapshotAsync<Dictionary<string, Dictionary<string, object?>>>(),
             (DottedField, 5L), ("added", 7L), ("null.field", null), ("total", 3L), ("untouched", 1L));
+    }
+
+    [AndroidFact]
+    public async Task wraps_java_argument_exception_for_invalid_field_path()
+    {
+        var document = GetTestingDocument(CrossFirebaseFirestore.Current, "field-path-invalid");
+
+        var exception = await Assert.ThrowsAsync<CrossPlatformFirebaseFirestoreException>(
+            () => document.UpdateDataAsync(("scores..total", 1L)));
+
+        NativeExceptionAssertions.JavaIllegalArgument(exception);
     }
 
     private static Dictionary<object, object?> CreateDottedScores()

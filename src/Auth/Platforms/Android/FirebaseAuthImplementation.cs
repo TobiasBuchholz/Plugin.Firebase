@@ -57,7 +57,9 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
 
     public async Task<IFirebaseUser> SignInWithPhoneNumberVerificationCodeAsync(string verificationCode)
     {
-        var credential = await _phoneNumberAuth.GetCredentialAsync(verificationCode);
+        var credential = await FirebaseAuthExceptionFactory.Wrap(
+            () => _phoneNumberAuth.GetCredentialAsync(verificationCode)
+        );
         return await SignInWithCredentialAsync(credential);
     }
 
@@ -75,7 +77,9 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
 
     public async Task<IFirebaseUser> SignInWithEmailAndPasswordAsync(string email, string password)
     {
-        var credential = await _emailAuth.GetCredentialAsync(email, password);
+        var credential = await FirebaseAuthExceptionFactory.Wrap(
+            () => _emailAuth.GetCredentialAsync(email, password)
+        );
         return await SignInWithCredentialAsync(credential);
     }
 
@@ -108,7 +112,9 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
 
     public async Task<IFirebaseUser> LinkWithPhoneNumberVerificationCodeAsync(string verificationCode)
     {
-        var credential = await _phoneNumberAuth.GetCredentialAsync(verificationCode);
+        var credential = await FirebaseAuthExceptionFactory.Wrap(
+            () => _phoneNumberAuth.GetCredentialAsync(verificationCode)
+        );
         return await LinkWithCredentialAsync(credential);
     }
 
@@ -131,18 +137,20 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
 
     public async Task<IFirebaseUser> LinkWithEmailAndPasswordAsync(string email, string password)
     {
-        var credential = await _emailAuth.GetCredentialAsync(email, password);
+        var credential = await FirebaseAuthExceptionFactory.Wrap(
+            () => _emailAuth.GetCredentialAsync(email, password)
+        );
         return await LinkWithCredentialAsync(credential);
     }
 
     public async Task SendSignInLink(string toEmail, CrossActionCodeSettings actionCodeSettings)
     {
-        var nativeActionCodeSettings = actionCodeSettings.ToNative();
-        if(nativeActionCodeSettings is null) {
-            throw new InvalidOperationException("ActionCodeSettings.ToNative() returned null.");
-        }
-
         await FirebaseAuthExceptionFactory.Wrap(async () => {
+            var nativeActionCodeSettings = actionCodeSettings.ToNative();
+            if(nativeActionCodeSettings is null) {
+                throw new InvalidOperationException("ActionCodeSettings.ToNative() returned null.");
+            }
+
             await _firebaseAuth.SendSignInLinkToEmail(toEmail, nativeActionCodeSettings);
         });
     }

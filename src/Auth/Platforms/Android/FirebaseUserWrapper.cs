@@ -34,8 +34,9 @@ public sealed class FirebaseUserWrapper : IFirebaseUser, IUserProfileChangeReque
 
     public Task ReauthenticateWithEmailAndPasswordAsync(string email, string password)
     {
-        var credential = EmailAuthProvider.GetCredential(email, password);
-        return FirebaseAuthExceptionFactory.Wrap(() => _wrapped.ReauthenticateAsync(credential));
+        return FirebaseAuthExceptionFactory.Wrap(
+            () => _wrapped.ReauthenticateAsync(EmailAuthProvider.GetCredential(email, password))
+        );
     }
 
     public Task ReloadAsync()
@@ -80,9 +81,8 @@ public sealed class FirebaseUserWrapper : IFirebaseUser, IUserProfileChangeReque
 
     public Task SendEmailVerificationAsync(ActionCodeSettings? actionCodeSettings = null)
     {
-        var nativeActionCodeSettings = actionCodeSettings?.ToNative();
         return FirebaseAuthExceptionFactory.Wrap(
-            () => _wrapped.SendEmailVerificationAsync(nativeActionCodeSettings!)
+            () => _wrapped.SendEmailVerificationAsync(actionCodeSettings?.ToNative()!)
         );
     }
 

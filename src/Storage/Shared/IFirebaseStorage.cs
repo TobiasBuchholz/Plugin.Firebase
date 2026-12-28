@@ -18,8 +18,7 @@ public interface IFirebaseStorage : IDisposable
     /// <param name="url">
     /// A gs:// or http[s]:// URL used to initialize the reference. For example, you can pass in a download URL retrieved from
     /// <c>GetDownloadUrlAsync()</c>. Validate external URLs before calling. On iOS an invalid URL or a bucket
-    /// mismatch terminates the process without a catchable managed exception. Android throws a
-    /// <c>Java.Lang.IllegalArgumentException</c>.
+    /// mismatch terminates the process without a catchable managed exception.
     /// </param>
     IStorageReference GetReferenceFromUrl(string url);
 

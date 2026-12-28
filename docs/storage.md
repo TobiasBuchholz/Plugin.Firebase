@@ -28,7 +28,7 @@ Since code should be documenting itself you can also take a look at the followin
 - [IStorageTaskSnapshot.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/src/Storage/Shared/IStorageTaskSnapshot.cs)
 - [Storage integration tests](https://github.com/TobiasBuchholz/Plugin.Firebase/tree/development/tests/Plugin.Firebase.IntegrationTests/Storage)
 
-Before passing an external URL to `GetReferenceFromUrl`, verify that it is a valid Storage URL for this instance's bucket. An invalid URL or a different bucket [terminates the iOS process](https://github.com/firebase/firebase-ios-sdk/blob/12.19.0/FirebaseStorage/Sources/Storage.swift#L130-L194). A managed exception handler cannot recover from it. Android throws a `Java.Lang.IllegalArgumentException`.
+Before passing an external URL to `GetReferenceFromUrl`, verify that it is a valid Storage URL for this instance's bucket. An invalid URL or a different bucket [terminates the iOS process](https://github.com/firebase/firebase-ios-sdk/blob/12.19.0/FirebaseStorage/Sources/Storage.swift#L130-L194). A managed exception handler cannot recover from it.
 
 ## Uploading files
 
@@ -54,9 +54,7 @@ Every failure that the native Storage SDK reports as a `com.google.firebase.Fire
 
 `NativeErrorCode` is the number formatted with the invariant culture, so it reads the same in every locale. The Storage codes match across the platforms where both SDKs define them, for example `-13010` for an object that doesn't exist and `-13020` and `-13021` for unauthenticated and unauthorized requests. The size limit is the exception: when a download exceeds the maximum size passed to `GetStreamAsync` or `GetBytesAsync`, Android reports `-13000` (`ERROR_UNKNOWN`, with the native size failure as the Java cause) and iOS reports `-13032` (`downloadSizeExceeded`), a code that the Android SDK doesn't define.
 
-Managed exceptions, such as a `FirebaseException` for a missing native result, propagate unchanged.
-
-For `ListAsync(maxResults)`, check the native page-size requirements ([Android](https://firebase.google.com/docs/reference/android/com/google/firebase/storage/StorageReference#list(int)), [iOS](https://github.com/firebase/firebase-ios-sdk/blob/12.19.0/FirebaseStorage/Sources/StorageReference.swift#L387-L391)). For example, `ListAsync(0)` faults with an unwrapped `Java.Lang.IllegalArgumentException` on Android and a `CrossPlatformFirebaseStorageException` with code `-13050` on iOS.
+Only native Firebase failures are wrapped. Managed exceptions, such as a `FirebaseException` for a missing native result, propagate unchanged, as does argument validation by the native SDKs. For `ListAsync(maxResults)`, the native SDK enforces the supported page-size range.
 
 ```c#
 try {

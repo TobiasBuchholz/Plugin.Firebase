@@ -10,7 +10,7 @@ This is a wrapper library around the native Android and iOS Firebase SDKs which 
 - Mimimum supported iOS version has been increased to 15.
 - Minimum supported Android version has been increased to 23.
 - Minimum supported Firebase SDK versions have been increased to 12.5 (iOS) and BoM 33.0 (Android).
-  - Due to this change, consumers should no longer need to explicitly manage AndroidX dependencies on latest MAUI 9 or 10. These could always be needed again in the future as MAUI dependencies shift, or due to conflicts with other plugins etc. The next release raises some of these versions; see [Android Dependencies](#android-dependencies).
+  - Due to this change, consumers should no longer need to explicitly manage AndroidX dependencies on latest MAUI 9 or 10. These could always be needed again in the future as MAUI dependencies shift, or due to conflicts with other plugins etc. Later versions raise some of these minimums and the transitive AndroidX and Kotlin dependencies; see [Android Dependencies](#android-dependencies).
 
 ### Removed Auth provider implementations (Facebook, Apple, Google)
 The discontinued v3 packages `Plugin.Firebase.Auth.Google` and `Plugin.Firebase.Auth.Facebook` are incompatible with `Plugin.Firebase.Auth` 5.0 and later. Remove them when upgrading.
@@ -74,16 +74,14 @@ When selecting package versions for iOS, best practice is to make sure that the 
 
 #### Android Dependencies
 
-Auth 5.0.1 and the published 4.x component packages use minimum Android binding versions from the [Firebase BoM 33 line](https://firebase.google.com/support/release-notes/android).
-
-**The next release cannot be aligned entirely to BoM 33.** Every feature package depends on Core, which requires a newer Firebase Common binding. The minimum binding versions span two BoM lines.
+Every feature package depends on Core, which requires `Xamarin.Firebase.Common` 122.1.0, so the packages can't all be aligned to [Firebase BoM 33](https://firebase.google.com/support/release-notes/android). The minimum binding versions span two BoM lines.
 
 - **BoM 34.15.0** — Core requires `Xamarin.Firebase.Common` 122.1.0, Cloud Messaging requires `Xamarin.Firebase.Messaging` 125.1.0 and Installations requires `Xamarin.Firebase.Installations` 119.1.1.
 - **BoM 33** — Analytics, App Check, Auth, Crashlytics, Firestore, Functions, Performance Monitoring, Remote Config and Storage use minimum binding versions from this line.
 
-If your app pins `Xamarin.Firebase.*` packages directly, use at least the versions required by the plugins you reference. The next release also raises transitive AndroidX and Kotlin dependencies. If restore reports [NU1605](https://learn.microsoft.com/en-us/nuget/reference/errors-and-warnings/nu1605), raise the direct reference to at least the version named in the error or remove it if your app doesn't need it.
+If your app pins `Xamarin.Firebase.*` packages directly, use at least the versions required by the plugins you reference. If restore reports [NU1605](https://learn.microsoft.com/en-us/nuget/reference/errors-and-warnings/nu1605), raise the direct reference to at least the version named in the error or remove it if your app doesn't need it.
 
-In the next release, the packages include `net10.0` and `net11.0` assets. On `net10.0-android` the minimum Android version is API 23 for every package. On `net11.0-android` it is API 24, the lowest level .NET 11 for Android supports. A `net10.0-android` app with a lower `SupportedOSPlatformVersion` fails to build in the Android manifest merger. Earlier Core, Firestore and Analytics versions still built at API 21, although API 23 has been the documented minimum since 4.0. With .NET MAUI 11, `Plugin.Firebase.Auth` needs one explicit AndroidX package reference on Android; see the [Auth setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/auth.md#android-specifics).
+The packages include `net10.0` and `net11.0` assets. On `net10.0-android` the minimum Android version is API 23 for every package. On `net11.0-android` it is API 24, the lowest level .NET 11 for Android supports. A `net10.0-android` app with a lower `SupportedOSPlatformVersion` fails to build in the Android manifest merger. Earlier Core, Firestore and Analytics versions still built at API 21, although API 23 has been the documented minimum since 4.0. With .NET MAUI 11, `Plugin.Firebase.Auth` needs one explicit AndroidX package reference on Android; see the [Auth setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/auth.md#android-specifics).
 
 - Xamarin.Firebase.Analytics
 - Xamarin.Firebase.Auth

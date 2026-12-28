@@ -16,25 +16,19 @@ public partial interface IFirebaseAuth : IDisposable
     /// when verification fails.
     /// </para>
     /// <para>
-    /// iOS starts a new request on every call. Android: Firebase decides what a repeat call for the same number does.
-    /// While it still has a verification for the number, it sends no new SMS, and the call gets that verification's
-    /// result: it shares the task of a call that is still pending, and completes right away if the code was already
-    /// sent. Once Firebase has reported the end of that verification (the SMS was retrieved automatically, the
-    /// 60-second wait for it timed out, or it failed), the next call starts a new verification and waits for its
-    /// result. The same holds once a code was used for sign-in or link, except that Firebase reports the code of an
-    /// SMS it is still waiting for again instead of sending a new one. To request a new SMS earlier, use the Android overload that takes the native resend token.
+    /// iOS starts a new request on every call. On Android every call reaches the native
+    /// <see href="https://firebase.google.com/docs/reference/android/com/google/firebase/auth/PhoneAuthProvider">PhoneAuthProvider</see>
+    /// with a timeout of 60 seconds. Until the number's verification completes, fails or times out, a repeat call sends
+    /// no new SMS and gets that verification's task, pending or completed. This also holds after a sign-in or link has
+    /// used the code, and Firebase then rejects another use of that verification as invalid. To get a new code, pass
+    /// the resend token to the Android overload. That cancels a task that is still pending for the number.
     /// </para>
     /// <para>
-    /// Android: if the activity stops after the code was sent, Firebase can drop its callbacks, and the plugin doesn't
-    /// learn that the verification ended. Repeat calls then keep completing right away. If Firebase starts a new
-    /// verification for one of them, its code is used, but a failure of it isn't reported.
-    /// </para>
-    /// <para>
-    /// Android: before it sends the code, the native SDK runs app verification, which can show a reCAPTCHA challenge.
-    /// The native SDK can drop the callbacks if the activity stops before the code is sent, for example when the user
-    /// switches to another app. If the native SDK reports no sent code, completion or failure within five minutes of
-    /// the last call for the number, the task faults with <see cref="TimeoutException"/>; call this method again.
-    /// Apply a shorter timeout of your own if your UI needs one.
+    /// Android: Firebase can report nothing at all, for example if the activity stops before the code is sent. The task
+    /// then faults with <see cref="TimeoutException"/> 60 seconds after the call that started the verification. That
+    /// time includes app verification, such as a reCAPTCHA challenge. After a missed answer Firebase accepts no new
+    /// request for the number for about 120 seconds, and calls in that time fault with <see cref="TimeoutException"/>
+    /// too.
     /// </para>
     /// <para>
     /// Android: the task also completes if Firebase verifies the number without sending a code. In firebase-auth 23.x

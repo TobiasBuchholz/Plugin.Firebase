@@ -31,8 +31,9 @@ public partial interface IFirebaseAuth
     /// out, as in the native <c>PhoneAuthProvider.verifyPhoneNumber</c>.
     /// </summary>
     /// <remarks>
-    /// With a token, Firebase starts a new verification and sends a new code. Until that code is sent, sign-in keeps
-    /// using the previous one.
+    /// With a token, Firebase starts a new verification and sends a new code. If an earlier call for the number is still
+    /// pending, its task is canceled, because Firebase reports nothing further to it. Until the new code is sent,
+    /// sign-in keeps using the previous one.
     /// </remarks>
     /// <param name="phoneNumber">The phone number to be verified.</param>
     /// <param name="forceResendingToken">

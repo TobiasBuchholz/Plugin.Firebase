@@ -115,10 +115,9 @@ var user = await CrossFirebaseAuth.Current.SignInWithPhoneNumberVerificationCode
 ```
 
 Android differs from iOS in these ways:
-- Firebase decides what a repeat call for the same number does. While it still has a verification for the number, it sends no new SMS, and the call gets that verification's result: it shares the task of a call that is still pending, and completes right away if the code was already sent. Once Firebase has reported the end of that verification (the SMS was retrieved automatically, the 60-second wait for it timed out, or it failed), the next call starts a new verification and waits for its result. The same holds once a code was used for sign-in or link, except that Firebase reports the code of an SMS it is still waiting for again instead of sending a new one. To request a new SMS earlier, see [Resending a code](#resending-a-code).
-- If the activity stops after the code was sent, for example because the user opens the SMS app, Firebase can drop its callbacks, and the plugin doesn't learn that the verification ended. Repeat calls then keep completing right away. If Firebase starts a new verification for one of them, its code is used, but a failure of it isn't reported.
+- Every call reaches the native [`PhoneAuthProvider`](https://firebase.google.com/docs/reference/android/com/google/firebase/auth/PhoneAuthProvider) with a timeout of 60 seconds. Until the number's verification completes, fails or times out, a repeat call sends no new SMS and gets that verification's task, pending or completed. This also holds after a sign-in or link has used the code, and Firebase then rejects another use of that verification as invalid. To get a new code, see [Resending a code](#resending-a-code).
+- Firebase can report nothing at all, for example if the activity stops before the code is sent. The task then faults with `TimeoutException` 60 seconds after the call that started the verification. That time includes app verification, such as a reCAPTCHA challenge. After a missed answer Firebase accepts no new request for the number for about 120 seconds, and calls in that time fault with `TimeoutException` too.
 - Calls for different numbers don't affect each other's tasks. Sign-in and link use the last code sent to the number of the latest call. If no code was sent to that number, they use the last code sent to any number.
-- Before it sends the code, the native SDK runs app verification, which can show a reCAPTCHA challenge in a browser tab. The native SDK can drop the callbacks if the activity stops before the code is sent, for example when the user switches to another app. If the native SDK reports no sent code, completion or failure within five minutes of the last call for the number, the task faults with `TimeoutException`; call `VerifyPhoneNumberAsync` again. Apply a shorter timeout of your own if your UI needs one.
 - The task also completes if Firebase verifies the number without sending a code. In firebase-auth 23.x that only happens for test numbers set up with the native `FirebaseAuthSettings.setAutoRetrievedSmsCodeForPhoneNumber` setting, which the plugin doesn't wrap; in production a code is always sent. Sign-in and link then use that credential and ignore their code argument until a code is sent or the next `VerifyPhoneNumberAsync` call for the number. When Android retrieves the SMS automatically after sending a code, the code you pass is still used.
 - The native callbacks arrive on the main thread, and the plugin starts the native verification there too. A call from another thread returns its task right away and the verification starts once the main thread is free, with the activity that is current then. Don't block the UI thread on the task with `Wait()` or `Result`, which deadlocks; await it instead.
 
@@ -138,7 +137,7 @@ if(token is not null) {
 #endif
 ```
 
-Every call with a token starts a new verification, so disable your button while one is running. Until the new code is sent, sign-in keeps using the previous one.
+Every call with a token starts a new verification and cancels the task of an earlier call for the number that is still pending. Until the new code is sent, sign-in keeps using the previous one.
 
 ## Language
 
@@ -222,9 +221,9 @@ On Android and iOS, `IFirebaseAuth` gains `SignInWithCredentialAsync(AuthCredent
 On Android, `VerifyPhoneNumberAsync` now completes once the verification code has been sent, as on iOS. Previously it completed right after starting native verification. This changes behavior in these ways:
 
 - Verification failures, such as an invalid phone number or an exceeded SMS quota, fault the task with `CrossPlatformFirebaseAuthException`. Previously they were dropped, and the next sign-in or link call failed or used an old verification ID.
-- If the native SDK reports no sent code, completion or failure within five minutes, for example because it dropped the callbacks when the activity stopped, the task faults with `TimeoutException`.
+- If the native SDK reports no sent code, completion or failure within 60 seconds, for example because it dropped the callbacks when the activity stopped, the task faults with `TimeoutException`.
 - Code that blocks on the task from the UI thread, with `Wait()` or `Result`, now deadlocks because Android delivers the callbacks on the main thread. Await the task instead.
-- A repeat call for a number that already received a code still doesn't force a new SMS, and still completes right away while Firebase has a verification for the number. After that it waits for the new verification. For a "Resend" button, see [Resending a code](#resending-a-code). A call for the same number while the previous call is still pending shares that call's result.
+- A repeat call for a number that already received a code still doesn't force a new SMS, and still completes right away until the 60-second timeout. After that it starts a new verification and waits for it. For a "Resend" button, see [Resending a code](#resending-a-code). A call for the same number while the previous call is still pending shares that call's result.
 - A verification completed before a code is sent completes the task, and sign-in or link uses that credential until a code is sent or the next `VerifyPhoneNumberAsync` call for the number. In firebase-auth 23.x that happens for natively configured test numbers. Previously that credential was ignored.
 - After calls for two numbers, sign-in and link use the last code sent to the number of the latest call, or the last code sent to any number if that number has none. Previously they used the last code sent to any number.
 
@@ -261,7 +260,7 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
   - **Breaking:** Remove the `createsUserAutomatically` parameter from `SignInWithEmailAndPasswordAsync`. It now only signs in; call `CreateUserAsync` to create accounts (#764).
   - Add email/password user reauthentication and user-level reload APIs.
   - Mark `ReloadCurrentUserAsync()` obsolete; use `CurrentUser.ReloadAsync()` after checking `CurrentUser` is not `null`.
-  - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within five minutes. See the migration notes above.
+  - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within 60 seconds. See the migration notes above.
   - Android: add a `VerifyPhoneNumberAsync` overload that takes and returns the native resend token, to request a new SMS.
   - `GetClaim<T>` converts numeric claims to any requested numeric or enum type on both platforms, truncates fractional values toward zero, throws `OverflowException` for out-of-range values, and throws `InvalidCastException` instead of coercing claims between JSON types (issues #709, #710).
   - iOS: `GetClaim<T>` throws `KeyNotFoundException` for a missing claim, as on Android, instead of `NullReferenceException` (#778).

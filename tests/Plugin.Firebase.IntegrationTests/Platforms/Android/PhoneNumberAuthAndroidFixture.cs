@@ -82,6 +82,38 @@ public sealed class PhoneNumberAuthAndroidFixture
     }
 
     [EmulatorBackendFact]
+    public async Task resend_cancels_pending_task_of_replaced_verification()
+    {
+        var sut = CrossFirebaseAuth.Current;
+        var phoneNumber = NewPhoneNumber();
+        var token = await sut.VerifyPhoneNumberAsync(phoneNumber, null).WaitForTestAsync(
+            IntegrationTestTimeouts.PhoneVerification,
+            "first phone number verification");
+
+        var replaced = sut.VerifyPhoneNumberAsync(phoneNumber, token);
+        var resend = sut.VerifyPhoneNumberAsync(phoneNumber, token);
+
+        await Assert.ThrowsAnyAsync<System.OperationCanceledException>(
+            () => replaced.WaitForTestAsync(IntegrationTestTimeouts.Callback, "replaced resend"));
+        await resend.WaitForTestAsync(IntegrationTestTimeouts.PhoneVerification, "second resend");
+    }
+
+    [EmulatorBackendFact]
+    public async Task repeat_call_after_sign_in_completes_until_native_timeout()
+    {
+        var sut = CrossFirebaseAuth.Current;
+        var phoneNumber = NewPhoneNumber();
+        await sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
+            IntegrationTestTimeouts.PhoneVerification,
+            "phone number verification");
+        await AssertCodeSignsInAsync(sut, phoneNumber);
+
+        await sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
+            IntegrationTestTimeouts.Callback,
+            "repeat call after the code was used");
+    }
+
+    [EmulatorBackendFact]
     public async Task code_stays_usable_after_verification_of_other_number_fails()
     {
         var sut = CrossFirebaseAuth.Current;

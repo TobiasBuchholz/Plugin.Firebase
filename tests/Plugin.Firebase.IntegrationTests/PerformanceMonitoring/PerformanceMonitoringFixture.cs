@@ -165,6 +165,21 @@ public sealed class PerformanceMonitoringFixture
             PerformanceAssertions.InactiveHttpMetricContract(sut.NewHttpMetric(url, HttpMethod.Get));
             PerformanceAssertions.InactiveHttpMetricContract(sut.NewHttpMetric(new Uri(url), HttpMethod.Get));
 
+#if IOS
+            // With this runtime setting off, the binding constructor returns an object with a zero handle and does
+            // not throw.
+            var throwOnInitFailure = ObjCRuntime.Class.ThrowOnInitFailure;
+            try {
+                ObjCRuntime.Class.ThrowOnInitFailure = false;
+
+                PerformanceAssertions.InactiveHttpMetricContract(sut.NewHttpMetric(url, HttpMethod.Get));
+                PerformanceAssertions.InactiveHttpMetricContract(sut.NewHttpMetric(new Uri(url), HttpMethod.Get));
+            }
+            finally {
+                ObjCRuntime.Class.ThrowOnInitFailure = throwOnInitFailure;
+            }
+#endif
+
             // Invalid arguments are still rejected.
             PerformanceAssertions.NullHttpMetricUriThrows(sut);
             PerformanceAssertions.UnsupportedStringHttpMetricMethodThrows(sut);

@@ -1,3 +1,4 @@
+using ObjCRuntime;
 using Plugin.Firebase.Core;
 using Plugin.Firebase.PerformanceMonitoring.Platforms.iOS.Extensions;
 using System.Net.Http;
@@ -55,13 +56,17 @@ public sealed class FirebasePerformanceMonitoringImplementation : DisposableBase
         var nativeHttpMethod = httpMethod.ToNative();
         var nativeUrl = new NSUrl(url);
 
+        // The native initializer returns nil while Performance Monitoring is disabled, locally or remotely. The binding
+        // constructor reports that as a plain System.Exception, or as an object with a zero handle when
+        // ObjCRuntime.Class.ThrowOnInitFailure is false.
+        NativeHttpMetric metric;
         try {
-            return new FirebasePerformanceHttpMetricWrapper(new NativeHttpMetric(nativeUrl, nativeHttpMethod));
+            metric = new NativeHttpMetric(nativeUrl, nativeHttpMethod);
         } catch(Exception e) when(e.GetType() == typeof(Exception)) {
-            // The native initializer returns nil while Performance Monitoring is disabled, locally or remotely. The
-            // binding constructor reports that as a plain System.Exception.
             return null;
         }
+
+        return metric.Handle == NativeHandle.Zero ? null : new FirebasePerformanceHttpMetricWrapper(metric);
     }
 
     /// <inheritdoc/>

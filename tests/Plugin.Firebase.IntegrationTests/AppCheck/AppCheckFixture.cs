@@ -1,7 +1,6 @@
 using Plugin.Firebase.AppCheck;
 using Plugin.Firebase.Auth;
 using Plugin.Firebase.Functions;
-using Plugin.Firebase.IntegrationTests.Functions;
 
 namespace Plugin.Firebase.IntegrationTests.AppCheck
 {
@@ -121,12 +120,13 @@ namespace Plugin.Firebase.IntegrationTests.AppCheck
 
             await using var user = await AuthTestUserScope.CreateWithEmailAndPasswordAsync(auth, email);
 
-            var response = await CrossFirebaseFunctions.Current
-                .GetHttpsCallable("convertToLeet")
-                .CallAsync<SimpleResponseData>("{\"input_value\":777}");
+            var result = await CrossFirebaseFunctions.Current
+                .GetHttpsCallable("returnObjectPayload")
+                .CallAsync(new Dictionary<string, object?> { ["input_value"] = 777 });
 
-            Assert.Equal(777, response.InputValue);
-            Assert.Equal(1337, response.OutputValue);
+            var response = Assert.IsAssignableFrom<IDictionary<string, object?>>(result);
+            Assert.Equal(777L, response["input_value"]);
+            Assert.Equal(1337L, response["output_value"]);
         }
 
         [RealFirebaseOptInFact(IntegrationTestEnvironment.RunAppCheckTokenTestsEnvironmentVariableName)]

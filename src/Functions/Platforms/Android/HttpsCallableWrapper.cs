@@ -1,114 +1,65 @@
-using System.Text.Json;
+#nullable enable
+
+using System.Collections;
 using Android.Gms.Extensions;
 using Firebase.Functions;
-using GoogleGson;
-using Java.Lang;
 
 namespace Plugin.Firebase.Functions.Platforms.Android;
 
+/// <summary>
+/// Android implementation of <see cref="IHttpsCallable"/>.
+/// </summary>
 public sealed class HttpsCallableWrapper : IHttpsCallable
 {
-    // strict like NSJSONSerialization on iOS - Gson's default lenient mode would send malformed
-    // input such as abc123, True, NaN or 'x' as a value instead of rejecting it
-    private static readonly Gson RequestGson = new GsonBuilder().SetStrictness(Strictness.Strict).Create();
-
-    // Gson omits null object properties by default, while NSJSONSerialization on iOS keeps them
-    private static readonly Gson ResponseGson = new GsonBuilder().SerializeNulls().Create();
-
     private readonly HttpsCallableReference _httpsCallable;
 
+    /// <summary>
+    /// Wraps a native Android callable reference.
+    /// </summary>
     public HttpsCallableWrapper(HttpsCallableReference httpsCallable)
     {
         _httpsCallable = httpsCallable;
     }
 
-    public Task CallAsync(string dataJson = null)
+    /// <inheritdoc/>
+    public async Task<object?> CallAsync(object? data = null)
     {
-        return _httpsCallable.Call(ConvertJsonToData(dataJson)).AsAsync();
+        var result = await _httpsCallable.Call(CallableRequest.ToNative(data)).AsAsync<HttpsCallableResult>();
+        return ToManaged(result.Data);
     }
 
-    private static Java.Lang.Object ConvertJsonToData(string dataJson = null)
+    // Android collection bindings can unbox Java primitives into CLR values during enumeration.
+    private static object? ToManaged(object? value)
     {
-        // the callable protocol accepts any valid JSON value for data - deserialize into
-        // plain Java objects instead of forcing a HashMap so arrays and scalars work
-        return RequestGson.FromJson(dataJson, Class.FromType(typeof(Java.Lang.Object)));
-    }
-
-    public async Task<TResponse> CallAsync<TResponse>(string dataJson = null)
-    {
-        var result = await _httpsCallable.Call(ConvertJsonToData(dataJson)).AsAsync<HttpsCallableResult>();
-        return DeserializeResponse<TResponse>(result.Data);
-    }
-
-    private static TResponse DeserializeResponse<TResponse>(Java.Lang.Object data)
-    {
-        if(data == null) {
-            return default;
+        switch(value) {
+            case null or string or bool or long or double:
+                return value;
+            case int integer:
+                return (long) integer;
+            case float fraction:
+                return (double) fraction;
+            case Java.Lang.String text:
+                return text.ToString();
+            case Java.Lang.Boolean flag:
+                return flag.BooleanValue();
+            case Java.Lang.Double or Java.Lang.Float:
+                return ((Java.Lang.Number) value).DoubleValue();
+            case Java.Lang.Number number:
+                return number.LongValue();
+            case IDictionary map:
+                var dictionary = new Dictionary<string, object?>();
+                foreach(DictionaryEntry pair in map) {
+                    dictionary.Add(pair.Key.ToString()!, ToManaged(pair.Value));
+                }
+                return dictionary;
+            case IList array:
+                var list = new List<object?>(array.Count);
+                foreach(var item in array) {
+                    list.Add(ToManaged(item));
+                }
+                return list;
+            default:
+                throw new InvalidOperationException($"Unexpected callable result of type {value.GetType()}.");
         }
-
-        if(data is Java.Lang.String stringData) {
-            return DeserializeStringResponse<TResponse>(stringData.ToString());
-        }
-
-        var json = ConvertDataToJson(data);
-        if(json == null) {
-            return default;
-        }
-
-        if(typeof(TResponse) == typeof(string)) {
-            return (TResponse) (object) json;
-        }
-
-        return JsonSerializer.Deserialize<TResponse>(json);
-    }
-
-    private static TResponse DeserializeStringResponse<TResponse>(string value)
-    {
-        if(value == null) {
-            return default;
-        }
-
-        if(typeof(TResponse) == typeof(string)) {
-            // Earlier releases decoded JSON string literals returned by the callable.
-            // Plain native strings still pass through as-is.
-            return (TResponse) (object) DecodeStringLiteral(value);
-        }
-
-        var json = IsJson(value)
-            ? value
-            : JsonSerializer.Serialize(value);
-        return JsonSerializer.Deserialize<TResponse>(json);
-    }
-
-    private static string DecodeStringLiteral(string value)
-    {
-        if(!value.AsSpan().TrimStart().StartsWith("\"".AsSpan(), StringComparison.Ordinal)) {
-            return value;
-        }
-
-        try {
-            using var json = JsonDocument.Parse(value);
-            return json.RootElement.GetString();
-        } catch(JsonException) {
-            return value;
-        }
-    }
-
-    private static bool IsJson(string value)
-    {
-        try {
-            using var _ = JsonDocument.Parse(value);
-            return true;
-        } catch(JsonException) {
-            return false;
-        }
-    }
-
-    private static string ConvertDataToJson(Java.Lang.Object data)
-    {
-        return data switch {
-            null => null,
-            _ => ResponseGson.ToJson(data)
-        };
     }
 }

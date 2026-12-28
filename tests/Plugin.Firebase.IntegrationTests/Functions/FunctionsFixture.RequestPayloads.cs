@@ -1,123 +1,100 @@
-using System.Text.Json;
 using Plugin.Firebase.Functions;
 
 namespace Plugin.Firebase.IntegrationTests.Functions;
 
 public sealed partial class FunctionsFixture
 {
-    [Fact]
-    public async Task sends_object_and_array_json_request_payloads()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-        var callable = sut.GetHttpsCallable("echoRequestData");
-
-        var objectResult = await callable.CallAsync<JsonElement>("{\"key\":\"value\",\"n\":3}");
-        Assert.Equal("value", objectResult.GetProperty("key").GetString());
-        Assert.Equal(3, objectResult.GetProperty("n").GetInt32());
-
-        var arrayResult = await callable.CallAsync<JsonElement>("[1,\"two\",true]");
-        Assert.Equal(JsonValueKind.Array, arrayResult.ValueKind);
-        Assert.Equal(3, arrayResult.GetArrayLength());
-        Assert.Equal(1, arrayResult[0].GetInt32());
-        Assert.Equal("two", arrayResult[1].GetString());
-        Assert.True(arrayResult[2].GetBoolean());
-    }
-
-
-    [Fact]
-    public async Task sends_array_of_objects_json_request_payload()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-
-        var result = await sut.GetHttpsCallable("echoRequestData").CallAsync<JsonElement>(
-            "[{\"title\":\"first\",\"value\":1},{\"title\":\"second\",\"value\":2}]");
-
-        AssertArrayJsonElement(result);
-    }
-
-
-    [Fact]
-    public async Task sends_scalar_json_request_payloads()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-        var callable = sut.GetHttpsCallable("echoRequestData");
-
-        var stringResult = await callable.CallAsync<JsonElement>("\"hello\"");
-        Assert.Equal("hello", stringResult.GetString());
-
-        var numberResult = await callable.CallAsync<JsonElement>("42.5");
-        Assert.Equal(42.5, numberResult.GetDouble());
-
-        var boolResult = await callable.CallAsync<JsonElement>("true");
-        Assert.True(boolResult.GetBoolean());
-    }
-
-
-    [Fact]
-    public async Task sends_escaped_string_json_request_payload()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-        const string payload = """
-            "line\nbreak \"quoted\" \u00e9 \\ slash"
-            """;
-
-        var result = await sut.GetHttpsCallable("echoRequestData").CallAsync<JsonElement>(payload);
-
-        Assert.Equal(JsonValueKind.String, result.ValueKind);
-        Assert.Equal("line\nbreak \"quoted\" \u00e9 \\ slash", result.GetString());
-    }
-
-
-    [Fact]
-    public async Task sends_integer_json_request_payloads()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-        var callable = sut.GetHttpsCallable("echoRequestData");
-
-        // iOS reads integers as int64 and Android as double, so stay within the range a double holds exactly
-        var smallResult = await callable.CallAsync<JsonElement>("42");
-        Assert.Equal(42, smallResult.GetInt64());
-
-        var maxSafeResult = await callable.CallAsync<JsonElement>("9007199254740991");
-        Assert.Equal(9007199254740991, maxSafeResult.GetInt64());
-    }
-
-
-    [Fact]
-    public async Task sends_null_json_request_payload()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-
-        // echoRequestData answers null, which deserializes to a default JsonElement
-        var result = await sut.GetHttpsCallable("echoRequestData").CallAsync<JsonElement>("null");
-
-        Assert.Equal(JsonValueKind.Undefined, result.ValueKind);
-    }
-
-
     [Theory]
-    [InlineData("abc123")]
-    [InlineData("True")]
-    [InlineData("NaN")]
-    [InlineData("'x'")]
-    [InlineData("{key:\"value\"}")]
-    public async Task rejects_invalid_json_request_payload(string payload)
+    [InlineData("hello")]
+    [InlineData("null")]
+    [InlineData("true")]
+    [InlineData("42")]
+    [InlineData("\"hello\"")]
+    [InlineData("{\"key\":\"value\"}")]
+    [InlineData("[1,2,3]")]
+    [InlineData("  padded text  ")]
+    [InlineData("")]
+    [InlineData("line\nbreak \"quoted\" é \\ slash")]
+    public async Task preserves_literal_strings_in_both_directions(string text)
     {
-        var sut = CrossFirebaseFunctions.Current;
-        var callable = sut.GetHttpsCallable("echoRequestData");
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("echoRequestData");
 
-        await AssertRejectsInvalidJson(() => callable.CallAsync<JsonElement>(payload));
+        Assert.Equal(text, await callable.CallAsync(text));
     }
 
-    // Both platforms reject the payload before sending it, each with its own parser failure.
-    private static Task AssertRejectsInvalidJson(Func<Task> call)
+    [Fact]
+    public async Task sends_null_when_data_is_omitted_or_null()
     {
-#if ANDROID
-        return Assert.ThrowsAsync<global::GoogleGson.JsonSyntaxException>(call);
-#elif IOS
-        return Assert.ThrowsAsync<Plugin.Firebase.Core.Exceptions.FirebaseException>(call);
-#else
-        throw new PlatformNotSupportedException();
-#endif
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("echoRequestData");
+
+        Assert.Null(await callable.CallAsync());
+        Assert.Null(await callable.CallAsync(null));
+    }
+
+    [Fact]
+    public async Task sends_scalar_values()
+    {
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("echoRequestData");
+
+        Assert.Equal(42L, await callable.CallAsync(42));
+        Assert.Equal(9_007_199_254_740_991L, await callable.CallAsync(9_007_199_254_740_991L));
+        Assert.Equal(42.5, await callable.CallAsync(42.5));
+        Assert.Equal(true, await callable.CallAsync(true));
+    }
+
+    [Fact]
+    public async Task keeps_numbers_distinct_from_booleans_in_lists()
+    {
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("echoRequestData");
+        var values = new List<object?> {
+            false, true, 0, 1, (sbyte) -2, (byte) 3, (short) -4, (ushort) 5,
+            uint.MaxValue, -6L, 7UL, 1.5f, -2.25, "null", null
+        };
+
+        var result = Assert.IsAssignableFrom<IList<object?>>(await callable.CallAsync(values));
+
+        Assert.Equal(new object?[] {
+            false, true, 0L, 1L, -2L, 3L, -4L, 5L, 4_294_967_295L, -6L, 7L, 1.5, -2.25, "null", null
+        }, result);
+    }
+
+    [Fact]
+    public async Task preserves_nested_nulls_and_collection_shapes()
+    {
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("echoRequestData");
+        var shared = new Dictionary<string, int?> { ["b"] = null };
+        var request = new Dictionary<string, object?> {
+            ["a"] = null,
+            ["inner"] = shared,
+            ["items"] = new object?[] { null, shared, new[] { "text" } },
+            ["empty_map"] = new Dictionary<string, int>(),
+            ["empty_list"] = Array.Empty<int>()
+        };
+
+        var result = Assert.IsAssignableFrom<IDictionary<string, object?>>(await callable.CallAsync(request));
+
+        Assert.Null(result["a"]);
+        Assert.Null(Assert.IsAssignableFrom<IDictionary<string, object?>>(result["inner"])["b"]);
+        var items = Assert.IsAssignableFrom<IList<object?>>(result["items"]);
+        Assert.Null(items[0]);
+        Assert.Null(Assert.IsAssignableFrom<IDictionary<string, object?>>(items[1])["b"]);
+        Assert.Equal("text", Assert.Single(Assert.IsAssignableFrom<IList<object?>>(items[2])));
+        Assert.Empty(Assert.IsAssignableFrom<IDictionary<string, object?>>(result["empty_map"]));
+        Assert.Empty(Assert.IsAssignableFrom<IList<object?>>(result["empty_list"]));
+    }
+
+    [Fact]
+    public async Task rejects_unsupported_values_before_calling_the_function()
+    {
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("doesNotExist");
+        var cycle = new List<object?>();
+        cycle.Add(cycle);
+
+        foreach(var value in new object[] {
+            new { Name = "model" }, new Dictionary<int, string> { [1] = "value" },
+            ulong.MaxValue, double.NaN, float.PositiveInfinity, 1m, 'a', new int[1, 1], cycle
+        }) {
+            await Assert.ThrowsAsync<ArgumentException>(() => callable.CallAsync(new[] { value }));
+        }
     }
 }

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Plugin.Firebase.Auth;
 using Plugin.Firebase.Functions;
 
 namespace Plugin.Firebase.IntegrationTests.Functions;
@@ -7,228 +6,61 @@ namespace Plugin.Firebase.IntegrationTests.Functions;
 public sealed partial class FunctionsFixture
 {
     [Fact]
-    public async Task deserializes_callable_function_with_json_string_response_as_raw_string_and_json_value()
+    public async Task returns_json_text_for_the_caller_to_parse()
     {
-        var sut = CrossFirebaseFunctions.Current;
-        var json = new SimpleRequestData(123).ToJson();
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("convertToLeet");
+        var result = await callable.CallAsync(new Dictionary<string, object?> { ["input_value"] = 123 });
 
-        var responseJson = await sut.GetHttpsCallable("convertToLeet").CallAsync<string>(json);
-        using var response = JsonDocument.Parse(responseJson);
-        AssertSimpleResponse(response.RootElement, 123);
-
-        var responseElement = await sut.GetHttpsCallable("convertToLeet").CallAsync<JsonElement>(json);
-        AssertSimpleResponse(responseElement, 123);
+        using var json = JsonDocument.Parse(Assert.IsType<string>(result));
+        Assert.Equal(123, json.RootElement.GetProperty("input_value").GetInt64());
+        Assert.Equal(1337, json.RootElement.GetProperty("output_value").GetInt64());
     }
-
 
     [Fact]
-    public async Task deserializes_callable_function_with_native_object_response()
+    public async Task returns_native_maps_and_lists()
     {
-        var sut = CrossFirebaseFunctions.Current;
-        var json = new SimpleRequestData(123).ToJson();
-        var response = await sut.GetHttpsCallable("returnObjectPayload").CallAsync<CallableObjectResponseData>(json);
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("returnObjectPayload");
+        var result = await callable.CallAsync(new Dictionary<string, object?> { ["input_value"] = 123 });
 
-        AssertObjectResponse(response, 123);
+        var response = Assert.IsAssignableFrom<IDictionary<string, object?>>(result);
+        Assert.Equal(123L, response["input_value"]);
+        Assert.Equal(1337L, response["output_value"]);
+        Assert.Equal("object response", response["message"]);
+        Assert.Equal(true, response["is_valid"]);
+        var nested = Assert.IsAssignableFrom<IDictionary<string, object?>>(response["nested"]);
+        Assert.Equal("nested response", nested["name"]);
+        Assert.Equal(2L, nested["count"]);
+        FunctionsAssertions.ArrayItems(response["items"]);
+        Assert.Equal(new object[] { "alpha", "beta" }, Assert.IsAssignableFrom<IList<object?>>(response["tags"]));
+        Assert.Equal(new object[] { 3L, 5L, 8L }, Assert.IsAssignableFrom<IList<object?>>(response["scores"]));
     }
-
 
     [Fact]
-    public async Task deserializes_callable_function_with_native_object_response_without_json_body()
+    public async Task returns_a_native_array_without_request_data()
     {
-        var sut = CrossFirebaseFunctions.Current;
-        var response = await sut.GetHttpsCallable("returnObjectPayload").CallAsync<CallableObjectResponseData>();
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("returnArrayPayload");
 
-        AssertObjectResponse(response, 0);
+        FunctionsAssertions.ArrayItems(await callable.CallAsync());
     }
 
-
-    [Fact]
-    public async Task returns_callable_native_object_response_as_json_string()
+    [Theory]
+    [InlineData("returnStringPayload", "callable-string")]
+    [InlineData("returnEscapedStringPayload", "escaped \"quote\" and backslash \\\\ path")]
+    [InlineData("returnNumberPayload", 42L)]
+    [InlineData("returnBooleanPayload", true)]
+    [InlineData("returnNullPayload", null)]
+    public async Task returns_native_scalar_values(string function, object? expected)
     {
-        var sut = CrossFirebaseFunctions.Current;
-        var json = new SimpleRequestData(123).ToJson();
-        var responseJson = await sut.GetHttpsCallable("returnObjectPayload").CallAsync<string>(json);
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable(function);
 
-        using var response = JsonDocument.Parse(responseJson);
-        var root = response.RootElement;
-        Assert.Equal(123, root.GetProperty("input_value").GetInt64());
-        Assert.Equal(1337, root.GetProperty("output_value").GetInt64());
-        Assert.Equal("object response", root.GetProperty("message").GetString());
-        Assert.True(root.GetProperty("is_valid").GetBoolean());
-        Assert.Equal("nested response", root.GetProperty("nested").GetProperty("name").GetString());
-        Assert.Equal(2, root.GetProperty("items").GetArrayLength());
+        Assert.Equal(expected, await callable.CallAsync());
     }
-
-
-    [Fact]
-    public async Task deserializes_callable_function_with_native_object_response_as_json_value()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-        var json = new SimpleRequestData(123).ToJson();
-        var response = await sut.GetHttpsCallable("returnObjectPayload").CallAsync<JsonElement>(json);
-
-        AssertObjectJsonElement(response, 123);
-    }
-
-
-    [Fact]
-    public async Task deserializes_callable_function_with_native_array_response()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-        var response = await sut.GetHttpsCallable("returnArrayPayload").CallAsync<List<CallableArrayItemData>>();
-
-        // ReSharper disable ParameterOnlyUsedForPreconditionCheck.Local
-        Assert.Collection(
-            response,
-            first => {
-                Assert.Equal("first", first.Title);
-                Assert.Equal(1, first.Value);
-            },
-            second => {
-                Assert.Equal("second", second.Title);
-                Assert.Equal(2, second.Value);
-            });
-        // ReSharper restore ParameterOnlyUsedForPreconditionCheck.Local
-    }
-
-
-    [Fact]
-    public async Task deserializes_callable_function_with_native_array_response_as_json_string_and_json_value()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-
-        var responseJson = await sut.GetHttpsCallable("returnArrayPayload").CallAsync<string>();
-        using var response = JsonDocument.Parse(responseJson);
-        AssertArrayJsonElement(response.RootElement);
-
-        var responseElement = await sut.GetHttpsCallable("returnArrayPayload").CallAsync<JsonElement>();
-        AssertArrayJsonElement(responseElement);
-    }
-
-
-    [Fact]
-    public async Task deserializes_callable_function_with_native_string_response()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-        var response = await sut.GetHttpsCallable("returnStringPayload").CallAsync<string>();
-
-        Assert.Equal("callable-string", response);
-    }
-
-
-    [Fact]
-    public async Task deserializes_callable_function_with_native_string_response_as_json_value()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-        var response = await sut.GetHttpsCallable("returnStringPayload").CallAsync<JsonElement>();
-
-        Assert.Equal(JsonValueKind.String, response.ValueKind);
-        Assert.Equal("callable-string", response.GetString());
-    }
-
-
-    [Fact]
-    public async Task deserializes_callable_function_with_native_escaped_string_response()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-        const string expected = "escaped \"quote\" and backslash \\\\ path";
-
-        var response = await sut.GetHttpsCallable("returnEscapedStringPayload").CallAsync<string>();
-        Assert.Equal(expected, response);
-
-        var responseElement = await sut.GetHttpsCallable("returnEscapedStringPayload").CallAsync<JsonElement>();
-        Assert.Equal(JsonValueKind.String, responseElement.ValueKind);
-        Assert.Equal(expected, responseElement.GetString());
-    }
-
 
     [EmulatorBackendFact]
-    public async Task decodes_a_callable_response_containing_a_json_string_literal()
+    public async Task preserves_quotes_and_escapes_in_a_json_string_literal()
     {
-        var sut = CrossFirebaseFunctions.Current;
-        var response = await sut.GetHttpsCallable("returnJsonStringLiteralPayload").CallAsync<string>();
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("returnJsonStringLiteralPayload");
 
-        Assert.Equal("escaped \"quote\" and backslash \\ path", response);
+        Assert.Equal("\"escaped \\\"quote\\\" and backslash \\\\ path\"", await callable.CallAsync());
     }
-
-
-    [Fact]
-    public async Task deserializes_callable_function_with_native_number_response()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-        var response = await sut.GetHttpsCallable("returnNumberPayload").CallAsync<long>();
-
-        Assert.Equal(42, response);
-    }
-
-
-    [Fact]
-    public async Task deserializes_callable_function_with_native_number_response_as_json_string_and_json_value()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-
-        Assert.Equal("42", await sut.GetHttpsCallable("returnNumberPayload").CallAsync<string>());
-
-        var response = await sut.GetHttpsCallable("returnNumberPayload").CallAsync<JsonElement>();
-        Assert.Equal(JsonValueKind.Number, response.ValueKind);
-        Assert.Equal(42, response.GetInt64());
-    }
-
-
-    [Fact]
-    public async Task deserializes_callable_function_with_native_boolean_response()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-        var response = await sut.GetHttpsCallable("returnBooleanPayload").CallAsync<bool>();
-
-        Assert.True(response);
-    }
-
-
-    [Fact]
-    public async Task deserializes_callable_function_with_native_boolean_response_as_json_string_and_json_value()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-
-        Assert.Equal("true", await sut.GetHttpsCallable("returnBooleanPayload").CallAsync<string>());
-
-        var response = await sut.GetHttpsCallable("returnBooleanPayload").CallAsync<JsonElement>();
-        Assert.Equal(JsonValueKind.True, response.ValueKind);
-        Assert.True(response.GetBoolean());
-    }
-
-
-    [Fact]
-    public async Task returns_default_for_callable_function_with_native_null_response()
-    {
-        var sut = CrossFirebaseFunctions.Current;
-
-        Assert.Null(await sut.GetHttpsCallable("returnNullPayload").CallAsync<CallableObjectResponseData>());
-        Assert.Null(await sut.GetHttpsCallable("returnNullPayload").CallAsync<string>());
-        Assert.Equal(0, await sut.GetHttpsCallable("returnNullPayload").CallAsync<long>());
-        Assert.Equal(JsonValueKind.Undefined, (await sut.GetHttpsCallable("returnNullPayload").CallAsync<JsonElement>()).ValueKind);
-    }
-
-
-    [Fact]
-    public async Task preserves_explicit_null_properties_in_callable_responses()
-    {
-        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("echoRequestData");
-        const string json = "{\"a\":null,\"inner\":{\"b\":null},\"items\":[null]}";
-
-        AssertExplicitNulls(await callable.CallAsync<JsonElement>(json));
-
-        using var response = JsonDocument.Parse(await callable.CallAsync<string>(json));
-        AssertExplicitNulls(response.RootElement);
-    }
-
-    private static void AssertExplicitNulls(JsonElement response)
-    {
-        Assert.True(response.TryGetProperty("a", out var a));
-        Assert.Equal(JsonValueKind.Null, a.ValueKind);
-        Assert.True(response.GetProperty("inner").TryGetProperty("b", out var b));
-        Assert.Equal(JsonValueKind.Null, b.ValueKind);
-        Assert.Equal(JsonValueKind.Null, Assert.Single(response.GetProperty("items").EnumerateArray()).ValueKind);
-    }
-
 }

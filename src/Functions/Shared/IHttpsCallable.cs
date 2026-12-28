@@ -1,31 +1,27 @@
+#nullable enable
+
 namespace Plugin.Firebase.Functions;
 
 /// <summary>
-/// A reference to a particular Callable HTTPS trigger in Cloud Functions.
+/// A reference to a particular callable HTTPS trigger in Cloud Functions.
 /// </summary>
 public interface IHttpsCallable
 {
     /// <summary>
-    /// Executes this Callable HTTPS trigger asynchronously without any parameters. The request to the Cloud Functions
-    /// backend made by this method automatically includes a Firebase Instance ID token to identify the app instance.
-    /// If a user is logged in with Firebase Auth, an auth ID token for the user is also automatically included.
+    /// Calls the function with a value. Strings pass through unchanged in both directions, including JSON text.
     /// </summary>
-    /// <param name="dataJson">
-    /// Optional request data in JSON format. It can be any JSON value (object, array, string, number, boolean or null).
-    /// Malformed JSON, such as an unquoted string, throws before the request is sent. The exception type differs by
-    /// platform: Android surfaces Gson's <c>JsonSyntaxException</c>, iOS throws a <c>FirebaseException</c>. Android
-    /// does not reject every malformed input: empty or whitespace-only input, and <c>null</c> followed by other text,
-    /// are sent as <c>null</c>. Android reads numbers as doubles, so integers beyond 2^53 can be rounded before they
-    /// are sent; pass exact identifiers as strings.
+    /// <param name="data">
+    /// A string, boolean, integer (sbyte through ulong within the signed 64-bit range), finite float or double,
+    /// null, or a string-keyed dictionary, list or array of these values. Omitting data sends null.
     /// </param>
-    Task CallAsync(string dataJson = null);
-
-    /// <summary>
-    /// Executes this Callable HTTPS trigger asynchronously without any parameters. The request to the Cloud Functions
-    /// backend made by this method automatically includes a Firebase Instance ID token to identify the app instance.
-    /// If a user is logged in with Firebase Auth, an auth ID token for the user is also automatically included.
-    /// </summary>
-    /// <inheritdoc cref="CallAsync(string)" path="/param[@name='dataJson']"/>
-    /// <typeparam name="TResponse">The type that gets returned in a successful call by the Cloud Function.</typeparam>
-    Task<TResponse> CallAsync<TResponse>(string dataJson = null);
+    /// <returns>
+    /// The function result as a <see cref="string"/>, <see cref="bool"/>, <see cref="long"/>,
+    /// <see cref="double"/>, <see langword="null"/>, <c>IDictionary&lt;string, object?&gt;</c> or
+    /// <c>IList&lt;object?&gt;</c>. The same mapping applies to nested values. Numeric types reflect the
+    /// native result and can change in transit. Use strings for identifiers that must stay exact.
+    /// </returns>
+    /// <exception cref="ArgumentException">
+    /// The request contains an unsupported value, a non-string key or a circular reference.
+    /// </exception>
+    Task<object?> CallAsync(object? data = null);
 }

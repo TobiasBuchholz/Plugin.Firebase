@@ -38,7 +38,6 @@ public sealed class FirebaseAppCheckImplementation : IFirebaseAppCheck
     {
         var factory = CreateProviderFactory(provider);
 
-        Console.WriteLine($"Plugin.Firebase AppCheck: installing provider '{provider}' (iOS).");
         global::Firebase.AppCheck.AppCheck.SetAppCheckProviderFactory(factory);
     }
 

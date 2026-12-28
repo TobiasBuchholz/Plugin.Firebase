@@ -23,7 +23,7 @@ CrossFirebase.Initialize(activity, activityProvider);      // hook fires here
 #endif
 ```
 
-On Android, the provider can be [changed after initialization](#changing-the-provider-after-initialization-android). On iOS, a provider set after Firebase is configured [isn't used](#configuring-after-initialization-ios). Select the provider before startup.
+On Android, the provider can be [changed after initialization](#changing-the-provider-after-initialization-android). On iOS, a later call [can't replace](#configuring-after-initialization-ios) the App Check instance an app already has. Select the provider before startup.
 
 ### Providers
 | Provider | Platforms | Typical usage |
@@ -58,6 +58,8 @@ CrossFirebaseAppCheck.Configure(AppCheckOptions.Disabled);       // throws Inval
 On iOS, `Configure()` maps to the native `AppCheck.setAppCheckProviderFactory()` and sets the factory right away. The native SDK reads the factory when Firebase configures an app, so call `Configure()` before `CrossFirebase.Initialize()` or the native `Firebase.Core.App.Configure()`.
 
 [Firebase documents](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAppCheck/Sources/Public/FirebaseAppCheck/FIRAppCheck.h#L67-L69) that a factory set after that does not take effect. As in the native SDK, a late call doesn't throw or log a warning, and the app can keep running with a different provider than the one requested ([#699](https://github.com/TobiasBuchholz/Plugin.Firebase/issues/699)).
+
+An app that was configured while no factory was set, as with `AppCheckProviderType.Disabled`, has no App Check instance yet. The native SDK can then create one with a factory set later.
 
 The factory is shared by the whole process, so a secondary app configured later with `CrossFirebase.Initialize(name, options)` uses the factory set most recently.
 

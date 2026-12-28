@@ -144,7 +144,6 @@ public interface IStorageReference
     /// <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException"/> on both platforms. The native error
     /// code differs: Android reports <c>-13000</c> (<c>StorageException.ERROR_UNKNOWN</c>, with the native size failure as the
     /// cause), iOS reports <c>-13032</c> (<c>StorageErrorCode.downloadSizeExceeded</c>).
-    /// If iOS returns oversized data successfully, the wrapper creates an <c>NSError</c> with the same domain and code.
     /// </param>
     /// <exception cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException">
     /// The native SDK failed the download, for example because the object doesn't exist (error code <c>-13010</c>).
@@ -161,7 +160,6 @@ public interface IStorageReference
     /// this size the task fails with a <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException"/> on both
     /// platforms. The native error code differs: Android reports <c>-13000</c> (<c>StorageException.ERROR_UNKNOWN</c>, with the native
     /// size failure as the cause), iOS reports <c>-13032</c> (<c>StorageErrorCode.downloadSizeExceeded</c>).
-    /// If iOS returns oversized data successfully, the wrapper creates an <c>NSError</c> with the same domain and code.
     /// </param>
     /// <exception cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException">
     /// The native SDK failed the download, for example because the object doesn't exist (error code <c>-13010</c>).

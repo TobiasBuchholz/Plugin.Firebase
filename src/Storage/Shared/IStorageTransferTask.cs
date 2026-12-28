@@ -17,7 +17,8 @@ public interface IStorageTransferTask
     Task AwaitAsync();
 
     /// <summary>
-    /// Observes upload or download status. Cancelling an active transfer triggers Failure on iOS.
+    /// Observes changes in the upload status: Progress, Pause, Success, and Failure.
+    /// Cancelling an active transfer triggers Failure on iOS.
     /// Android has a separate cancellation callback that this method does not expose.
     /// Use <see cref="AwaitAsync"/> to observe cancellation on either platform.
     /// </summary>

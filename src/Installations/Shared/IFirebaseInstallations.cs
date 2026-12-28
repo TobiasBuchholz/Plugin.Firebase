@@ -20,11 +20,11 @@ public interface IFirebaseInstallations : IDisposable
     /// Gets a Firebase Installations auth token for the current app instance.
     /// </summary>
     /// <param name="forceRefresh">If true, bypasses cached tokens when possible.</param>
-    /// <returns>The Firebase Installations auth token string.</returns>
+    /// <returns>The token and the timing information reported by the native SDK.</returns>
     /// <exception cref="CrossPlatformFirebaseInstallationsException">
     /// The SDK reported a Firebase exception or <c>java.io.IOException</c> on Android, or an <c>NSError</c> on iOS.
     /// </exception>
-    Task<string> GetTokenAsync(bool forceRefresh = false);
+    Task<IInstallationTokenResult> GetTokenAsync(bool forceRefresh);
 
     /// <summary>
     /// Deletes the current Firebase installation data from the client and Firebase backend.

@@ -16,10 +16,10 @@ public sealed class FirebaseInstallationsImplementation : DisposableBase, IFireb
     }
 
     /// <inheritdoc/>
-    public Task<string> GetTokenAsync(bool forceRefresh = false)
+    public Task<IInstallationTokenResult> GetTokenAsync(bool forceRefresh)
     {
-        return InstallationsExceptionFactory.Wrap(
-            async () => (await _installations.GetAuthTokenAsync(forceRefresh)).AuthToken
+        return InstallationsExceptionFactory.Wrap<IInstallationTokenResult>(
+            async () => new InstallationTokenResultWrapper(await _installations.GetAuthTokenAsync(forceRefresh))
         );
     }
 

@@ -16,9 +16,33 @@ Firebase Installations provides a stable app installation identifier, auth token
 using Plugin.Firebase.Installations;
 
 var installationId = await CrossFirebaseInstallations.Current.GetIdAsync();
-var token = await CrossFirebaseInstallations.Current.GetTokenAsync();
-var refreshedToken = await CrossFirebaseInstallations.Current.GetTokenAsync(forceRefresh: true);
+var result = await CrossFirebaseInstallations.Current.GetTokenAsync(forceRefresh: false);
+var token = result.Token;
 ```
+
+## Token timing
+
+`GetTokenAsync(forceRefresh)` returns an `IInstallationTokenResult` with the token and the timing information that the native SDK reports. The two SDKs report different values, and the plugin doesn't convert one into the other.
+
+| Property | Android | iOS |
+| --- | --- | --- |
+| `Token` | Installation auth token | Installation auth token |
+| `ExpirationDate` | `null` | Date when the token expires |
+| `TokenLifetime` | Lifetime, counted from when the token was created | `null` |
+
+On Android, the lifetime alone doesn't tell how long a cached token has left.
+
+`ExpirationDate` and `TokenLifetime` are marked with `[SupportedOSPlatform]`, so the platform analyzer reports CA1416 where shared code reads them without a platform check:
+
+```c#
+if(OperatingSystem.IsIOS()) {
+    Console.WriteLine($"Expires at {result.ExpirationDate}");
+} else if(OperatingSystem.IsAndroid()) {
+    Console.WriteLine($"Lifetime: {result.TokenLifetime}");
+}
+```
+
+See the native references for [Android](https://firebase.google.com/docs/reference/android/com/google/firebase/installations/InstallationTokenResult) and [iOS](https://firebase.google.com/docs/reference/swift/firebaseinstallations/api/reference/Classes/InstallationsAuthTokenResult).
 
 ## Delete the current installation
 

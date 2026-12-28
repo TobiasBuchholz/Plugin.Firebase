@@ -34,7 +34,7 @@ For every change, start from what the native SDKs do, and check it in the native
 **Mirror the native API**
 - **Prefer 1:1 mappings** of native types, members, parameters and results. Use only light .NET conventions (PascalCase, `Async` suffix, `Task` for a completion callback).
 - **Use the standard .NET type for a shared concept**, such as `System.Uri` where both SDKs take a URI or `HttpMethod` for an HTTP method. Don't replace a native parameter with a simpler one, such as a path string, that hides what the native call accepts.
-- **Keep untyped native values untyped.** A value the SDKs return as "any" is an `object?`. Give numbers one rule for both platforms (`long` for a whole number, `double` for a fractional one) and add no typed getters or conversion layers.
+- **Keep untyped native values untyped.** A value the SDKs return as "any" is an `object?`. Give numbers one rule for both platforms, by the native type and not by the value: `long` for a native integer, `double` for a native floating-point number, so that a stored `3.0` stays a `double`. Add no typed getters or conversion layers.
 - **Avoid convenience helpers and overloads.** That covers a member that combines native operations, one that only reshapes its arguments, and one the native SDKs don't have.
 - **Avoid "helpful" normalization** like trimming, treating whitespace as null, or default fallbacks.
 
@@ -42,7 +42,7 @@ For every change, start from what the native SDKs do, and check it in the native
 - **Keep no state, timing rules or guards of the plugin's own.** If the app would hold a value natively (an ID, a token, a credential), return it to the app. The one exception is what a task needs in order to complete, described in the task rule below.
 - **Return what native returns.** Pass a null through or throw as the native SDK does. Don't substitute a default, an empty collection or a made-up value.
 - **Report native errors as they are.** Don't construct an error that looks like a native one. Wrapping a native error in a `CrossPlatformFirebaseException` type that keeps the native details is fine, so that shared code can catch it.
-- **Don't work around native SDK defects.** Report them upstream. Don't reimplement a native call, and don't add a check the SDK doesn't make.
+- **Don't work around native SDK defects.** Report them upstream. Don't reimplement a native call, and don't add a check the SDK doesn't make. Two kinds of check are fine: one that makes both platforms follow the same rule where one SDK already rejects the input, and one that rejects a type or value the plugin can't pass to the native SDK.
 - **Don't create a task that native has no callback for.** A task that stands for one native completion follows it: it completes when the native SDK calls back, and if the SDK never does, that is a native defect to report. Where the plugin turns native listener callbacks into tasks, every task it returns must complete. For example, when the SDK reports to the first caller only, a second caller gets the first caller's task, not one of its own. For this the plugin may keep the task and what completing it needs, such as the callbacks object and a deadline, and nothing more.
 
 **Keep app code shared**
@@ -58,7 +58,7 @@ The plugin exists so that apps don't need platform-specific code such as `#if AN
 - **Batch breaking changes.** When a package is taking a major version, make all of its known breaking changes in that version, so that consumers migrate once.
 - **Don't stage a break.** Remove or replace the member. Don't keep an `[Obsolete]` copy or a compatibility path beside the replacement.
 - **Add new members to the interface.** Don't use an extension method or a hidden interface to avoid changing a public interface.
-- **Write a migration note** in the component docs for every breaking change, and call out a change of behavior that the compiler doesn't report.
+- **Write a migration note** in the component docs for every breaking change to a published API, and call out a change of behavior that the compiler doesn't report. API that hasn't been published needs none.
 
 ## Versioning
 
@@ -118,3 +118,7 @@ If you change behavior or APIs, update the relevant docs:
 - **Component docs**: `docs/*.md`
 - **README**: `README.md`
 - **XML docs**: Code comments (shown in IntelliSense)
+
+In guides and XML docs:
+- **Describe the current code in the present tense.** Comparisons with earlier versions and wording such as "in the next release" belong in the migration notes only.
+- **Link the native reference for native behavior.** Don't restate what the Firebase docs say. Document what the plugin adds and where the platforms differ.

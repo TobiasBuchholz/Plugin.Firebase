@@ -10,16 +10,14 @@ public partial interface IFirebaseAuth : IDisposable
     /// </summary>
     /// <remarks>
     /// <para>
-    /// On iOS each success replaces the stored verification ID in completion order. Failure preserves
-    /// the previous ID. Await each verification before starting another, even for a different number.
-    /// Call this method while the app has a visible window: if a reCAPTCHA challenge is needed and there is none,
-    /// the task stays pending, as in the native SDK.
-    /// </para>
-    /// <para>
     /// The returned task completes when the verification code has been sent, so a following
     /// <see cref="SignInWithPhoneNumberVerificationCodeAsync"/> or <see cref="LinkWithPhoneNumberVerificationCodeAsync"/>
     /// call can use it. The task faults with <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseAuthException"/>
     /// when verification fails.
+    /// </para>
+    /// <para>
+    /// iOS: call this method while the app has a visible window. If a reCAPTCHA challenge is needed and there is none,
+    /// the task stays pending, as in the native SDK.
     /// </para>
     /// <para>
     /// Android: a repeat call for a phone number that already received a code passes the native resend token, so
@@ -52,6 +50,11 @@ public partial interface IFirebaseAuth : IDisposable
     /// <summary>
     /// Tries to create a new user account with the given email address and password. If successful, it also signs the user in into the app.
     /// </summary>
+    /// <remarks>
+    /// On Android, an empty email or password faults the task with an unwrapped <c>Java.Lang.IllegalArgumentException</c>
+    /// before a request is made. On iOS the task faults with
+    /// <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseAuthException"/>.
+    /// </remarks>
     /// <param name="email">The user’s email address.</param>
     /// <param name="password">The user’s password.</param>
     /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
@@ -65,8 +68,7 @@ public partial interface IFirebaseAuth : IDisposable
     Task<IFirebaseUser> SignInWithCustomTokenAsync(string token);
 
     /// <summary>
-    /// Signs in using the verification code sent to the phone number.
-    /// On iOS this uses the last successfully completed verification. See <see cref="VerifyPhoneNumberAsync"/>.
+    /// Signs in using the verification code that was send to the given phone number after calling <c>VerifyPhoneNumberAsync(phoneNumber)</c>.
     /// </summary>
     /// <remarks>
     /// Android: uses the verification of the latest <see cref="VerifyPhoneNumberAsync"/> call. While a repeat call for
@@ -81,6 +83,11 @@ public partial interface IFirebaseAuth : IDisposable
     /// <summary>
     /// Signs in using an email address and password.
     /// </summary>
+    /// <remarks>
+    /// On Android, an empty email or password faults the task with an unwrapped <c>Java.Lang.IllegalArgumentException</c>
+    /// before a request is made. On iOS the task faults with
+    /// <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseAuthException"/>.
+    /// </remarks>
     /// <param name="email">The user’s email address.</param>
     /// <param name="password">The user’s password.</param>
     /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
@@ -107,8 +114,7 @@ public partial interface IFirebaseAuth : IDisposable
     Task<IFirebaseUser> SignInAnonymouslyAsync();
 
     /// <summary>
-    /// Links the signed-in user with a phone number.
-    /// On iOS this uses the last successfully completed verification. See <see cref="VerifyPhoneNumberAsync"/>.
+    /// Link the signed in user with a phone number.
     /// </summary>
     /// <remarks>
     /// Android: uses the verification of the latest <see cref="VerifyPhoneNumberAsync"/> call. While a repeat call for
@@ -159,6 +165,11 @@ public partial interface IFirebaseAuth : IDisposable
     /// <summary>
     /// Sends registered user an email with a link to reset his password.
     /// </summary>
+    /// <remarks>
+    /// On Android, an empty email faults the task with an unwrapped <c>Java.Lang.IllegalArgumentException</c>
+    /// before a request is made. On iOS the task faults with
+    /// <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseAuthException"/>.
+    /// </remarks>
     /// <param name="email">The registered user email.</param>
     Task SendPasswordResetEmailAsync(string email);
 

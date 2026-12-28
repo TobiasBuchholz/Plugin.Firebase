@@ -77,6 +77,15 @@ public partial interface IFirebaseAuth : IDisposable
     Task<IFirebaseUser> SignInWithPhoneNumberVerificationCodeAsync(string verificationCode);
 
     /// <summary>
+    /// Signs in with a credential.
+    /// </summary>
+    /// <param name="credential">
+    /// The credential, for example from <see cref="EmailAuthProvider"/> or <see cref="PhoneAuthProvider"/>.
+    /// </param>
+    /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
+    Task<IFirebaseUser> SignInWithCredentialAsync(AuthCredential credential);
+
+    /// <summary>
     /// Signs in using an email address and password.
     /// </summary>
     /// <param name="email">The user’s email address.</param>
@@ -114,14 +123,6 @@ public partial interface IFirebaseAuth : IDisposable
     Task<IFirebaseUser> LinkWithPhoneNumberVerificationCodeAsync(string verificationCode);
 
     /// <summary>
-    /// Link the signed in user with the given email address and password.
-    /// </summary>
-    /// <param name="email">The user’s email address.</param>
-    /// <param name="password">The user’s password.</param>
-    /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
-    Task<IFirebaseUser> LinkWithEmailAndPasswordAsync(string email, string password);
-
-    /// <summary>
     /// Sends a sign in with email link to provided email address.
     /// </summary>
     /// <param name="toEmail">The email address of the user.</param>
@@ -149,13 +150,6 @@ public partial interface IFirebaseAuth : IDisposable
     /// </summary>
     /// <param name="email">The registered user email.</param>
     Task SendPasswordResetEmailAsync(string email);
-
-    /// <summary>
-    /// Reloads the currently signed in user from the backend.
-    /// </summary>
-    /// <exception cref="Plugin.Firebase.Core.Exceptions.FirebaseException">Thrown when no user is signed in.</exception>
-    [Obsolete("Use CurrentUser.ReloadAsync() after checking CurrentUser is not null.")]
-    Task ReloadCurrentUserAsync();
 
     /// <summary>
     /// Sets the language used by Firebase Auth for user-facing flows such as Auth-generated emails/SMS (password reset, email verification, phone auth).

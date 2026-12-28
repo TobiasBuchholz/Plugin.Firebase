@@ -12,7 +12,7 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
 
 - Follow the instructions for the [basic setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/README.md#basic-setup)
 - Enable Authentication at your project in the [Firebase Console](https://console.firebase.google.com/).
-- For Google or Facebook sign-in, follow the [native credential instructions for your Auth version](#native-provider-credentials). The discontinued v3 packages `Plugin.Firebase.Auth.Google` and `Plugin.Firebase.Auth.Facebook` are incompatible with `Plugin.Firebase.Auth` 5.0 and later.
+- For Google or Facebook sign-in, follow the [native credential instructions](#native-provider-credentials). The discontinued v3 packages `Plugin.Firebase.Auth.Google` and `Plugin.Firebase.Auth.Facebook` are incompatible with `Plugin.Firebase.Auth` 5.0 and later.
 
 ### iOS specifics
 - Enable keychain entitlement in Entitlements.plist:
@@ -65,29 +65,43 @@ Since code should be documenting itself you can also take a look at the followin
 - [tests/.../AuthFixture.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/Plugin.Firebase.IntegrationTests/Auth/AuthFixture.cs)
 - [sample/.../AuthService.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/sample/Playground/Common/Services/Auth/AuthService.cs)
 
-### Native provider credentials
+### Credentials
 
-Obtain a `Firebase.Auth.AuthCredential` in platform-specific code using the [provider SDK](https://firebase.google.com/docs/auth).
-
-**Plugin.Firebase.Auth 5.0.1 and earlier** — Use the native default Auth instance (`Firebase.Auth.FirebaseAuth.Instance` on Android or `Firebase.Auth.Auth.DefaultInstance` on iOS) to sign in. To link a credential, use that instance’s current user. The plugin reads the same auth state through `CrossFirebaseAuth.Current.CurrentUser`.
-
-**Next Auth release** — The Android and iOS versions of `IFirebaseAuth` add `SignInWithCredentialAsync` and `LinkWithCredentialAsync`. Use these methods in platform-specific code for the plugin’s exception handling and user conversion.
+Signing in, linking and reauthenticating with a credential takes two steps, as in the native SDKs: create the credential, then pass it to `SignInWithCredentialAsync` on `IFirebaseAuth`, or to `LinkWithCredentialAsync` or `ReauthenticateAsync` on `IFirebaseUser`.
 
 ```csharp
-using Plugin.Firebase.Auth;
+var credential = EmailAuthProvider.GetCredential(email, password);
 
-#if ANDROID
-var credential = Firebase.Auth.EmailAuthProvider.GetCredential(email, password);
-#elif IOS
-var credential = Firebase.Auth.EmailAuthProvider.GetCredentialFromPassword(email, password);
-#endif
-
-var user = await CrossFirebaseAuth.Current.SignInWithCredentialAsync(credential);
+// link the signed in user, for example an anonymous one
+await CrossFirebaseAuth.Current.CurrentUser!.LinkWithCredentialAsync(credential);
 ```
 
-Use `LinkWithCredentialAsync(credential)` the same way when linking a provider credential to the current user.
+| Factory | Native call on Android | Native call on iOS |
+|---|---|---|
+| `EmailAuthProvider.GetCredential(email, password)` | `getCredential` | `credential(withEmail:password:)` |
+| `EmailAuthProvider.GetCredentialWithLink(email, link)` | `getCredentialWithLink` | `credential(withEmail:link:)` |
+| `PhoneAuthProvider.GetCredential(verificationId, verificationCode)` | `getCredential` | `credential(withVerificationID:verificationCode:)` |
 
-If you use your own `IFirebaseAuth` implementation, these two methods throw `NotSupportedException` unless it implements them. Implementing them needs a project that targets the platforms you support (Android, iOS or both), because `AuthCredential` does not exist for `net10.0`.
+The platforms differ in these ways:
+- Android rejects an empty argument when the credential is created, with `CrossPlatformFirebaseAuthException`. iOS accepts it, and the call that uses the credential fails.
+- Android also rejects a link that isn't an email sign-in link when the credential is created. iOS accepts it, and the native SDK then terminates the app when the credential is used. Check the link with `IsSignInWithEmailLink(link)` first.
+- `AuthCredential.SignInMethod` is available on Android only, and `null` on iOS.
+
+### Native provider credentials
+
+For other providers, such as Google, Facebook and Apple, obtain a native `Firebase.Auth.AuthCredential` in platform-specific code using the [provider SDK](https://firebase.google.com/docs/auth). `ToAbstract()` wraps it in the shared `AuthCredential`, and `ToNative()` returns the native one.
+
+```csharp
+#if ANDROID
+using Plugin.Firebase.Auth.Platforms.Android.Extensions;
+#elif IOS
+using Plugin.Firebase.Auth.Platforms.iOS.Extensions;
+#endif
+
+var user = await CrossFirebaseAuth.Current.SignInWithCredentialAsync(nativeCredential.ToAbstract());
+```
+
+`AuthCredential`, `EmailAuthProvider` and `PhoneAuthProvider` exist in both the `Plugin.Firebase.Auth` and the native `Firebase.Auth` namespace. A file that imports both needs an alias, such as `using NativeAuthCredential = Firebase.Auth.AuthCredential;`.
 
 ### Updating profile data
 
@@ -146,8 +160,14 @@ Call `UseAppLanguage()` to reset to the app language.
 
 ## User reauthentication and reload
 
-Call `CurrentUser.ReauthenticateWithEmailAndPasswordAsync(email, password)` before sensitive email/password user operations that require recent authentication.
-Call `CurrentUser.ReloadAsync()` to refresh that user from the backend. This is the preferred thin-wrapper API because Firebase exposes reload on the user object.
+Call `CurrentUser.ReauthenticateAsync(credential)` before sensitive user operations that require recent authentication. It takes a [credential](#credentials) of any provider and fails if the credential belongs to a different user.
+
+```csharp
+var credential = EmailAuthProvider.GetCredential(email, password);
+await CrossFirebaseAuth.Current.CurrentUser!.ReauthenticateAsync(credential);
+```
+
+Call `CurrentUser.ReloadAsync()` to refresh that user from the backend.
 
 For example, after sending an email-verification message, reload the user before reading `IsEmailVerified` again:
 
@@ -158,8 +178,6 @@ if(user is not null) {
     var isVerified = user.IsEmailVerified;
 }
 ```
-
-`ReloadCurrentUserAsync()` remains available for existing code, but is obsolete. New code should prefer `CurrentUser.ReloadAsync()` after checking `CurrentUser` is not `null`.
 
 ## Error handling
 
@@ -216,9 +234,38 @@ In the sign-up action, after the user chooses to create an account:
 await CrossFirebaseAuth.Current.CreateUserAsync(email, password);
 ```
 
-On Android and iOS, `IFirebaseAuth` gains `SignInWithCredentialAsync(AuthCredential)` and `LinkWithCredentialAsync(AuthCredential)`. Custom implementations don't have to add them. The default versions throw `NotSupportedException`.
+### Credentials for linking and reauthentication
 
-On Android, Java exceptions that aren't Firebase exceptions, such as the `Java.Lang.IllegalArgumentException` that the native SDK throws for an empty email or password, now surface as `CrossPlatformFirebaseAuthException` with the Java exception as `InnerException`. A `catch` for the Java type no longer matches. `ReauthenticateWithEmailAndPasswordAsync` and `SendEmailVerificationAsync` report them through the returned `Task` instead of throwing before the `Task` is returned. Synchronous members, such as `UseEmulator` with an empty host, throw `CrossPlatformFirebaseAuthException` too.
+Linking takes a credential, as in the native SDKs, and is a member of the user. `LinkWithEmailAndPasswordAsync` is removed:
+
+```csharp
+// Before
+await auth.LinkWithEmailAndPasswordAsync(email, password);
+
+// After
+var credential = EmailAuthProvider.GetCredential(email, password);
+await auth.CurrentUser!.LinkWithCredentialAsync(credential);
+```
+
+`LinkWithEmailAndPasswordAsync` threw its own error when no user was signed in: `FirebaseException` on Android and `InvalidOperationException` on iOS. Check `CurrentUser` for `null` instead.
+
+`ReloadCurrentUserAsync` is removed. It threw `FirebaseException` when no user was signed in:
+
+```csharp
+// Before
+await auth.ReloadCurrentUserAsync();
+
+// After
+await auth.CurrentUser!.ReloadAsync();
+```
+
+If you signed in or linked with a native credential through the native SDK, you can wrap it with `ToAbstract()` and pass it to the plugin instead. See [Native provider credentials](#native-provider-credentials). In files that import both `Firebase.Auth` and `Plugin.Firebase.Auth`, the names `AuthCredential`, `EmailAuthProvider` and `PhoneAuthProvider` are now ambiguous and need an alias.
+
+Apps that implement or mock the interfaces need to add `IFirebaseAuth.SignInWithCredentialAsync`, `IFirebaseUser.LinkWithCredentialAsync` and `IFirebaseUser.ReauthenticateAsync`, and remove the members above.
+
+### Java exceptions on Android
+
+On Android, Java exceptions that aren't Firebase exceptions, such as the `Java.Lang.IllegalArgumentException` that the native SDK throws for an empty email or password, now surface as `CrossPlatformFirebaseAuthException` with the Java exception as `InnerException`. A `catch` for the Java type no longer matches. `SendEmailVerificationAsync` reports them through the returned `Task` instead of throwing before the `Task` is returned. Synchronous members, such as `UseEmulator` with an empty host, throw `CrossPlatformFirebaseAuthException` too.
 
 ### Android phone verification
 
@@ -262,8 +309,10 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
 ## Release notes
 - Next
   - **Breaking:** Remove the `createsUserAutomatically` parameter from `SignInWithEmailAndPasswordAsync`. It now only signs in; call `CreateUserAsync` to create accounts (#764).
-  - Add email/password user reauthentication and user-level reload APIs.
-  - Mark `ReloadCurrentUserAsync()` obsolete; use `CurrentUser.ReloadAsync()` after checking `CurrentUser` is not `null`.
+  - **Breaking:** Remove `LinkWithEmailAndPasswordAsync`. Create a credential with `EmailAuthProvider` and pass it to `CurrentUser.LinkWithCredentialAsync` (#1050).
+  - **Breaking:** Remove `ReloadCurrentUserAsync()`. Use `CurrentUser.ReloadAsync()` (#1050).
+  - Add `AuthCredential`, `EmailAuthProvider`, `PhoneAuthProvider`, `IFirebaseAuth.SignInWithCredentialAsync`, `IFirebaseUser.LinkWithCredentialAsync` and `IFirebaseUser.ReauthenticateAsync` (#1050).
+  - Add `IFirebaseUser.ReloadAsync()`.
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within 60 seconds. See the migration notes above.
   - Android: add a `VerifyPhoneNumberAsync` overload that takes and returns the native resend token, to request a new SMS.
   - `GetClaim<T>` converts numeric claims to any requested numeric or enum type on both platforms, truncates fractional values toward zero, throws `OverflowException` for out-of-range values, and throws `InvalidCastException` instead of coercing claims between JSON types (issues #709, #710).

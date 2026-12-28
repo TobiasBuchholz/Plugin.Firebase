@@ -1,4 +1,5 @@
 using Firebase.Auth;
+using NativePhoneAuthProvider = Firebase.Auth.PhoneAuthProvider;
 
 namespace Plugin.Firebase.Auth.Platforms.iOS.PhoneNumber;
 
@@ -34,7 +35,7 @@ public sealed class PhoneNumberAuth : NSObject, IAuthUIDelegate
     // this long-lived instance never holds on to a view controller.
     private async Task VerifyPhoneNumberAsync(string phoneNumber, PhoneNumberAuth uiDelegate)
     {
-        _verificationId = await PhoneAuthProvider.DefaultInstance.VerifyPhoneNumberAsync(
+        _verificationId = await NativePhoneAuthProvider.DefaultInstance.VerifyPhoneNumberAsync(
             phoneNumber,
             uiDelegate
         );
@@ -54,7 +55,7 @@ public sealed class PhoneNumberAuth : NSObject, IAuthUIDelegate
             );
         }
         return Task.FromResult(
-            PhoneAuthProvider.DefaultInstance.GetCredential(_verificationId, verificationCode)
+            NativePhoneAuthProvider.DefaultInstance.GetCredential(_verificationId, verificationCode)
         );
     }
 

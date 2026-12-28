@@ -1,5 +1,6 @@
 using Firebase.Auth;
 using Plugin.Firebase.Auth.Platforms.iOS.Extensions;
+using NativePhoneAuthProvider = Firebase.Auth.PhoneAuthProvider;
 using ProfileChangeRequest = Plugin.Firebase.Auth.UserProfileChangeRequest;
 
 namespace Plugin.Firebase.Auth.Platforms.iOS;
@@ -39,10 +40,27 @@ public sealed class FirebaseUserWrapper : IFirebaseUser, IUserProfileChangeReque
     }
 
     /// <inheritdoc/>
-    public Task ReauthenticateWithEmailAndPasswordAsync(string email, string password)
+    public async Task<IFirebaseUser> LinkWithCredentialAsync(AuthCredential credential)
     {
-        var credential = EmailAuthProvider.GetCredentialFromPassword(email, password);
-        return FirebaseAuthExceptionFactory.Wrap(() => _wrapped.ReauthenticateAsync(credential));
+        var authResult = await FirebaseAuthExceptionFactory.Wrap(
+            () => _wrapped.LinkAsync(credential.ToNative())
+        );
+        return FirebaseAuthInvariant.EnsureNotNull(
+            authResult.User,
+            "Firebase Auth returned a null user after linking a credential."
+        ).ToAbstract(authResult.AdditionalUserInfo);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IFirebaseUser> ReauthenticateAsync(AuthCredential credential)
+    {
+        var authResult = await FirebaseAuthExceptionFactory.Wrap(
+            () => _wrapped.ReauthenticateAsync(credential.ToNative())
+        );
+        return FirebaseAuthInvariant.EnsureNotNull(
+            authResult.User,
+            "Firebase Auth returned a null user after reauthentication."
+        ).ToAbstract(authResult.AdditionalUserInfo);
     }
 
     /// <inheritdoc/>
@@ -56,7 +74,7 @@ public sealed class FirebaseUserWrapper : IFirebaseUser, IUserProfileChangeReque
     {
         return FirebaseAuthExceptionFactory.Wrap(
             () => _wrapped.UpdatePhoneNumberCredentialAsync(
-                PhoneAuthProvider.DefaultInstance.GetCredential(verificationId, smsCode)
+                NativePhoneAuthProvider.DefaultInstance.GetCredential(verificationId, smsCode)
             )
         );
     }

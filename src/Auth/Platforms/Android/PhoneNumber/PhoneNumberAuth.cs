@@ -3,6 +3,7 @@ using Firebase.Auth;
 using Java.Lang;
 using Java.Util.Concurrent;
 using Plugin.Firebase.Auth.Internal;
+using NativePhoneAuthProvider = Firebase.Auth.PhoneAuthProvider;
 
 namespace Plugin.Firebase.Auth.Platforms.Android.PhoneNumber;
 
@@ -13,7 +14,7 @@ public sealed class PhoneNumberAuth
 
     private readonly PhoneNumberVerificationTracker<
         PhoneAuthCredential,
-        PhoneAuthProvider.ForceResendingToken,
+        NativePhoneAuthProvider.ForceResendingToken,
         PhoneVerificationStateChangeCallbacks
     > _verifications = new(TimeProvider.System, TimeSpan.FromSeconds(TimeoutSeconds));
 
@@ -28,10 +29,10 @@ public sealed class PhoneNumberAuth
     /// when the verification starts. Every call reaches the native SDK. Without
     /// <paramref name="forceResendingToken"/> it passes the callbacks of the number's current verification.
     /// </summary>
-    internal Task<PhoneAuthProvider.ForceResendingToken?> VerifyPhoneNumberAsync(
+    internal Task<NativePhoneAuthProvider.ForceResendingToken?> VerifyPhoneNumberAsync(
         Func<Activity> getActivity,
         string phoneNumber,
-        PhoneAuthProvider.ForceResendingToken? forceResendingToken = null)
+        NativePhoneAuthProvider.ForceResendingToken? forceResendingToken = null)
     {
         var callOrder = _verifications.NextCallOrder();
         return StartOnMainThread(() => Start(getActivity(), phoneNumber, forceResendingToken, callOrder));
@@ -51,10 +52,10 @@ public sealed class PhoneNumberAuth
         );
     }
 
-    private Task<PhoneAuthProvider.ForceResendingToken?> Start(
+    private Task<NativePhoneAuthProvider.ForceResendingToken?> Start(
         Activity activity,
         string phoneNumber,
-        PhoneAuthProvider.ForceResendingToken? forceResendingToken,
+        NativePhoneAuthProvider.ForceResendingToken? forceResendingToken,
         long callOrder)
     {
         return _verifications.Start(
@@ -77,7 +78,7 @@ public sealed class PhoneNumberAuth
                 if(forceResendingToken is not null) {
                     options.SetForceResendingToken(forceResendingToken);
                 }
-                PhoneAuthProvider.VerifyPhoneNumber(options.Build());
+                NativePhoneAuthProvider.VerifyPhoneNumber(options.Build());
             },
             callOrder);
     }
@@ -85,7 +86,7 @@ public sealed class PhoneNumberAuth
     public Task<PhoneAuthCredential> GetCredentialAsync(string verificationCode)
     {
         return Task.FromResult(
-            _verifications.GetCredential(verificationCode, PhoneAuthProvider.GetCredential)
+            _verifications.GetCredential(verificationCode, NativePhoneAuthProvider.GetCredential)
         );
     }
 }

@@ -4,6 +4,7 @@ using Firebase.Auth;
 using Plugin.Firebase.Auth.Platforms.Android.Extensions;
 using Uri = Android.Net.Uri;
 using NativeProfileChangeRequest = Firebase.Auth.UserProfileChangeRequest;
+using NativePhoneAuthProvider = Firebase.Auth.PhoneAuthProvider;
 using ProfileChangeRequest = Plugin.Firebase.Auth.UserProfileChangeRequest;
 
 namespace Plugin.Firebase.Auth.Platforms.Android;
@@ -32,11 +33,26 @@ public sealed class FirebaseUserWrapper : IFirebaseUser, IUserProfileChangeReque
         return FirebaseAuthExceptionFactory.Wrap(() => _wrapped.UpdatePasswordAsync(password));
     }
 
-    public Task ReauthenticateWithEmailAndPasswordAsync(string email, string password)
+    public async Task<IFirebaseUser> LinkWithCredentialAsync(AuthCredential credential)
     {
-        return FirebaseAuthExceptionFactory.Wrap(
-            () => _wrapped.ReauthenticateAsync(EmailAuthProvider.GetCredential(email, password))
+        var authResult = await FirebaseAuthExceptionFactory.Wrap(
+            () => _wrapped.LinkWithCredentialAsync(credential.ToNative())
         );
+        return FirebaseAuthInvariant.EnsureNotNull(
+            authResult.User,
+            "Firebase Auth returned a null user after linking a credential."
+        ).ToAbstract(authResult.AdditionalUserInfo);
+    }
+
+    public async Task<IFirebaseUser> ReauthenticateAsync(AuthCredential credential)
+    {
+        var authResult = await FirebaseAuthExceptionFactory.Wrap(
+            () => _wrapped.ReauthenticateAndRetrieveDataAsync(credential.ToNative())
+        );
+        return FirebaseAuthInvariant.EnsureNotNull(
+            authResult.User,
+            "Firebase Auth returned a null user after reauthentication."
+        ).ToAbstract(authResult.AdditionalUserInfo);
     }
 
     public Task ReloadAsync()
@@ -47,7 +63,7 @@ public sealed class FirebaseUserWrapper : IFirebaseUser, IUserProfileChangeReque
     public Task UpdatePhoneNumberAsync(string verificationId, string smsCode)
     {
         return FirebaseAuthExceptionFactory.Wrap(
-            () => _wrapped.UpdatePhoneNumberAsync(PhoneAuthProvider.GetCredential(verificationId, smsCode))
+            () => _wrapped.UpdatePhoneNumberAsync(NativePhoneAuthProvider.GetCredential(verificationId, smsCode))
         );
     }
 

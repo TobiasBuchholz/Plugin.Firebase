@@ -1,31 +1,9 @@
-using Firebase.Auth;
+using NativePhoneAuthProvider = Firebase.Auth.PhoneAuthProvider;
 
 namespace Plugin.Firebase.Auth;
 
 public partial interface IFirebaseAuth
 {
-    /// <summary>
-    /// Signs in using a native Firebase Auth credential.
-    /// </summary>
-    /// <param name="credential">The native Android Firebase Auth credential.</param>
-    /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
-    /// <exception cref="NotSupportedException">
-    /// Thrown by an implementation that does not provide this method. The plugin's own implementation does.
-    /// </exception>
-    Task<IFirebaseUser> SignInWithCredentialAsync(AuthCredential credential)
-        => throw new NotSupportedException("This IFirebaseAuth implementation does not implement SignInWithCredentialAsync.");
-
-    /// <summary>
-    /// Links the signed in user with a native Firebase Auth credential.
-    /// </summary>
-    /// <param name="credential">The native Android Firebase Auth credential.</param>
-    /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
-    /// <exception cref="NotSupportedException">
-    /// Thrown by an implementation that does not provide this method. The plugin's own implementation does.
-    /// </exception>
-    Task<IFirebaseUser> LinkWithCredentialAsync(AuthCredential credential)
-        => throw new NotSupportedException("This IFirebaseAuth implementation does not implement LinkWithCredentialAsync.");
-
     /// <summary>
     /// Verifies a phone number like <see cref="VerifyPhoneNumberAsync(string)"/>, with the native resend token in and
     /// out, as in the native <c>PhoneAuthProvider.verifyPhoneNumber</c>.
@@ -45,8 +23,8 @@ public partial interface IFirebaseAuth
     /// <exception cref="NotSupportedException">
     /// Thrown by an implementation that does not provide this method. The plugin's own implementation does.
     /// </exception>
-    Task<PhoneAuthProvider.ForceResendingToken?> VerifyPhoneNumberAsync(
+    Task<NativePhoneAuthProvider.ForceResendingToken?> VerifyPhoneNumberAsync(
         string phoneNumber,
-        PhoneAuthProvider.ForceResendingToken? forceResendingToken)
+        NativePhoneAuthProvider.ForceResendingToken? forceResendingToken)
         => throw new NotSupportedException("This IFirebaseAuth implementation does not implement VerifyPhoneNumberAsync with a resend token.");
 }

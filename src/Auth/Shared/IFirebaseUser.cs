@@ -21,11 +21,27 @@ public interface IFirebaseUser
     Task UpdatePasswordAsync(string password);
 
     /// <summary>
-    /// Reauthenticates the user with an email address and password.
+    /// Links the user with the account a credential is for.
     /// </summary>
-    /// <param name="email">The user’s email address.</param>
-    /// <param name="password">The user’s password.</param>
-    Task ReauthenticateWithEmailAndPasswordAsync(string email, string password);
+    /// <param name="credential">
+    /// The credential, for example from <see cref="EmailAuthProvider"/> or <see cref="PhoneAuthProvider"/>.
+    /// </param>
+    /// <returns>The linked user.</returns>
+    Task<IFirebaseUser> LinkWithCredentialAsync(AuthCredential credential);
+
+    /// <summary>
+    /// Reauthenticates the user with a fresh credential, for operations that require a recent sign-in.
+    /// </summary>
+    /// <remarks>
+    /// Fails if the credential belongs to a different user. Calls the native <c>reauthenticateAndRetrieveData</c> on
+    /// Android and <c>reauthenticate</c> on iOS, which return the user. On iOS that is a separate native object and not
+    /// the one <see cref="IFirebaseAuth.CurrentUser"/> returns.
+    /// </remarks>
+    /// <param name="credential">
+    /// The credential, for example from <see cref="EmailAuthProvider"/> or <see cref="PhoneAuthProvider"/>.
+    /// </param>
+    /// <returns>The reauthenticated user.</returns>
+    Task<IFirebaseUser> ReauthenticateAsync(AuthCredential credential);
 
     /// <summary>
     /// Reloads the user from the backend.

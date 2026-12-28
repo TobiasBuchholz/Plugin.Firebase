@@ -66,7 +66,8 @@ public sealed class AuthService : IAuthService
 
     public IObservable<Unit> LinkWithEmailAndPassword(string email, string password)
     {
-        return RunAuthTask(_firebaseAuth.LinkWithEmailAndPasswordAsync(email, password));
+        var credential = EmailAuthProvider.GetCredential(email, password);
+        return RunAuthTask(_firebaseAuth.CurrentUser.LinkWithCredentialAsync(credential));
     }
 
     public IObservable<Unit> LinkWithPhoneNumberVerificationCode(string verificationCode)

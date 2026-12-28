@@ -1,6 +1,7 @@
 using Firebase.Auth;
 using Plugin.Firebase.Core.Platforms.iOS.Extensions;
 using NativeActionCodeSettings = Firebase.Auth.ActionCodeSettings;
+using NativeAuthCredential = Firebase.Auth.AuthCredential;
 using NativeUserMetadata = Firebase.Auth.UserMetadata;
 
 namespace Plugin.Firebase.Auth.Platforms.iOS.Extensions;
@@ -77,6 +78,26 @@ public static class FirebaseAuthExtensions
             );
         }
         return settings;
+    }
+
+    /// <summary>
+    /// Wraps a native iOS credential for shared code.
+    /// </summary>
+    /// <param name="this">The native credential, for example one built with a token from another sign-in SDK.</param>
+    /// <returns>A credential that holds the native one.</returns>
+    public static AuthCredential ToAbstract(this NativeAuthCredential @this)
+    {
+        return new AuthCredential(@this, @this.Provider);
+    }
+
+    /// <summary>
+    /// Returns the native iOS credential that <paramref name="this"/> holds.
+    /// </summary>
+    /// <param name="this">The credential to unwrap.</param>
+    /// <returns>The native iOS credential.</returns>
+    public static NativeAuthCredential ToNative(this AuthCredential @this)
+    {
+        return (NativeAuthCredential) @this.Native;
     }
 
     /// <summary>

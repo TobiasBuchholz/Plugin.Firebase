@@ -1,12 +1,14 @@
 using Firebase.Auth;
+using NativeAuthCredential = Firebase.Auth.AuthCredential;
+using NativeEmailAuthProvider = Firebase.Auth.EmailAuthProvider;
 
 namespace Plugin.Firebase.Auth.Platforms.Android.Email;
 
 public sealed class EmailAuth
 {
-    public Task<AuthCredential> GetCredentialAsync(string email, string password)
+    public Task<NativeAuthCredential> GetCredentialAsync(string email, string password)
     {
-        return Task.FromResult(EmailAuthProvider.GetCredential(email, password));
+        return Task.FromResult(NativeEmailAuthProvider.GetCredential(email, password));
     }
 
     public async Task<IFirebaseUser> CreateUserAsync(string email, string password)

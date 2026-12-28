@@ -63,14 +63,14 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
     )
     {
         var credential = await _phoneNumberAuth.GetCredentialAsync(verificationCode);
-        return await SignInWithCredentialAsync(credential);
+        return await SignInWithCredentialAsync(credential.ToAbstract());
     }
 
     /// <inheritdoc/>
     public async Task<IFirebaseUser> SignInWithCredentialAsync(AuthCredential credential)
     {
         var authResult = await FirebaseAuthExceptionFactory.Wrap(
-            () => _firebaseAuth.SignInWithCredentialAsync(credential)
+            () => _firebaseAuth.SignInWithCredentialAsync(credential.ToNative())
         );
         return FirebaseAuthInvariant.EnsureNotNull(
             authResult.User,
@@ -82,7 +82,7 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
     public async Task<IFirebaseUser> SignInWithEmailAndPasswordAsync(string email, string password)
     {
         var credential = await _emailAuth.GetCredentialAsync(email, password);
-        return await SignInWithCredentialAsync(credential);
+        return await SignInWithCredentialAsync(credential.ToAbstract());
     }
 
     /// <inheritdoc/>
@@ -121,29 +121,13 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
     )
     {
         var credential = await _phoneNumberAuth.GetCredentialAsync(verificationCode);
-        return await LinkWithCredentialAsync(credential);
-    }
 
-    /// <inheritdoc/>
-    public async Task<IFirebaseUser> LinkWithCredentialAsync(AuthCredential credential)
-    {
         var currentUser = _firebaseAuth.CurrentUser;
         if(currentUser is null) {
             throw new InvalidOperationException("User must be signed in to link with credential.");
         }
 
-        var authResult = await FirebaseAuthExceptionFactory.Wrap(() => currentUser.LinkAsync(credential));
-        return FirebaseAuthInvariant.EnsureNotNull(
-            authResult.User,
-            "Firebase Auth returned a null user after linking a credential."
-        ).ToAbstract(authResult.AdditionalUserInfo);
-    }
-
-    /// <inheritdoc/>
-    public async Task<IFirebaseUser> LinkWithEmailAndPasswordAsync(string email, string password)
-    {
-        var credential = await _emailAuth.GetCredentialAsync(email, password);
-        return await LinkWithCredentialAsync(credential);
+        return await currentUser.ToAbstract().LinkWithCredentialAsync(credential.ToAbstract());
     }
 
     /// <inheritdoc/>
@@ -199,20 +183,6 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
     public Task SendPasswordResetEmailAsync(string email)
     {
         return FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.SendPasswordResetAsync(email));
-    }
-
-    /// <inheritdoc/>
-    [Obsolete("Use CurrentUser.ReloadAsync() after checking CurrentUser is not null.")]
-    public async Task ReloadCurrentUserAsync()
-    {
-        var currentUser = _firebaseAuth.CurrentUser;
-        if(currentUser is null) {
-            throw new FirebaseException(
-                "CurrentUser is null. You need to be logged in to use this feature."
-            );
-        }
-
-        await FirebaseAuthExceptionFactory.Wrap(() => currentUser.ReloadAsync());
     }
 
     /// <inheritdoc/>

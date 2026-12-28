@@ -28,6 +28,23 @@ namespace Plugin.Firebase.IntegrationTests.Auth
         }
 
 
+        [EmulatorBackendFact]
+        public async Task links_anonymous_user_with_email_link_credential_on_auth_emulator()
+        {
+            var sut = CrossFirebaseAuth.Current;
+            await using var user = await AuthTestUserScope.SignInAnonymouslyAsync(sut);
+            var email = IntegrationTestData.UniqueEmail("email-link-credential");
+            await sut.SendSignInLink(email, CreateActionCodeSettings());
+            var emailLink = await GetLatestAuthEmulatorEmailLinkAsync(email, "EMAIL_SIGNIN");
+
+            var linkedUser = await sut.CurrentUser!.LinkWithCredentialAsync(
+                EmailAuthProvider.GetCredentialWithLink(email, emailLink));
+
+            Assert.Equal(user.User.Uid, linkedUser.Uid);
+            Assert.Equal(email, sut.CurrentUser!.Email);
+        }
+
+
         [OptInFact(
             IntegrationTestOptions.RunPhoneAuthTestsEnvironmentVariableName,
             IntegrationTestOptions.RunPhoneAuthTestsAndroidSystemPropertyName)]

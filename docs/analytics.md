@@ -71,8 +71,8 @@ Since code should be documenting itself you can also take a look at the followin
 
 For both `LogEvent` and `SetDefaultEventParameters`, use `string`, `long` or `double` for portable scalar values.
 The plugin also converts `int`, `short`, `float`, `bool`, nested `IDictionary<string, object>` values and collections of such
-dictionaries, but the native Android SDK drops all of these from default parameters. On iOS, `NSObject` values are passed
-through.
+dictionaries, but the native SDK may ignore these values, particularly for default parameters on Android. On iOS,
+`NSObject` values are passed through.
 
 Both platforms throw `ArgumentException` for enum and `char` values, including values in nested dictionaries.
 Convert them explicitly before passing them to Analytics:

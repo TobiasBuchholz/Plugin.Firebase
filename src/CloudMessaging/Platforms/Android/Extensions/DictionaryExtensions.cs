@@ -50,7 +50,7 @@ public static class DictionaryExtensions
     {
         return bundle
             .KeySet()?
-            .Select(x => (x, bundle.GetObject(x).ToString()))
+            .Select(x => (x, bundle.GetObject(x)?.ToString()))
             .ToDictionary(x => x.Item1, x => x.Item2);
     }
 
@@ -182,6 +182,7 @@ public static class DictionaryExtensions
             return raw;
         }
 
-        return bundle.GetBoolean(key);
+        // the key holds null; reading it as a boolean would turn it into false
+        return null;
     }
 }

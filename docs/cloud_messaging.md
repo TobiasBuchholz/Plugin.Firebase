@@ -289,6 +289,8 @@ On Android, `FirebaseCloudMessagingImplementation.OnNewIntent(intent)` now raise
 - Message IDs are not kept after the process ends. If Android then restores the activity, it passes the original intent to `OnCreate` again. Update your `MainActivity.OnCreate(...)` to call `OnNewIntent` only when `savedInstanceState` is `null`, as shown in the [Android setup](#android-specifics), so an old tap isn't raised again.
 - A tap can still be raised again when the user reopens the app from Recents after its activity was finished and its process ended, because Android then starts a new activity with the original intent and no saved state. A local notification's tap can be raised again this way even while the process is still running. Keep your own duplicate check if your app must not handle a tap again in these cases.
 
+On Android, a remote notification extra that holds null now stays null in the tapped notification's `Data`. Previously it was read as the string `"False"` (#815).
+
 ## Release notes
 - Version 4.0.1
   - Add iOS action identifier to notification body (PR #547)

@@ -240,6 +240,24 @@ public sealed class CloudMessagingAndroidFixture
     }
 
     [Fact]
+    public void raises_remote_tap_with_null_for_an_extra_without_a_value()
+    {
+        using var intent = CreateRemoteTapIntent();
+        intent.PutExtra("campaign", (string?) null);
+        intent.PutExtra("silent", false);
+        var taps = new List<FCMNotificationTappedEventArgs>();
+        using var subscription = SubscribeToTaps(taps.Add);
+
+        FirebaseCloudMessagingImplementation.OnNewIntent(intent);
+
+        var tap = Assert.Single(taps);
+        Assert.Null(tap.Notification.Data["campaign"]);
+        // a boolean extra still reads as its text
+        Assert.Equal("False", tap.Notification.Data["silent"]);
+        Assert.Equal("orders/42", tap.Notification.Data["route"]);
+    }
+
+    [Fact]
     public void does_not_raise_remote_tap_again_after_subscriber_throws()
     {
         using var intent = CreateRemoteTapIntent();

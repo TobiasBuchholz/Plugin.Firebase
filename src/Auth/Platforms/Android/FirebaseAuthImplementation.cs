@@ -7,7 +7,6 @@ using Plugin.Firebase.Core;
 using Plugin.Firebase.Core.Exceptions;
 using Plugin.Firebase.Core.Platforms.Android;
 using CrossActionCodeSettings = Plugin.Firebase.Auth.ActionCodeSettings;
-using NativePhoneAuthProvider = Firebase.Auth.PhoneAuthProvider;
 
 namespace Plugin.Firebase.Auth;
 
@@ -27,21 +26,21 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
         _firebaseAuth.UseAppLanguage();
     }
 
-    public async Task VerifyPhoneNumberAsync(string phoneNumber)
+    /// <inheritdoc/>
+    public Task<PhoneVerificationResult> VerifyPhoneNumberAsync(string phoneNumber)
     {
-        // The activity is looked up on the main thread when the verification starts.
-        await FirebaseAuthExceptionFactory.Wrap(
-            () => _phoneNumberAuth.VerifyPhoneNumberAsync(GetActivity, phoneNumber)
-        );
+        return VerifyPhoneNumberAsync(phoneNumber, PhoneNumberAuth.DefaultTimeout);
     }
 
     /// <inheritdoc/>
-    public async Task<NativePhoneAuthProvider.ForceResendingToken?> VerifyPhoneNumberAsync(
+    public Task<PhoneVerificationResult> VerifyPhoneNumberAsync(
         string phoneNumber,
-        NativePhoneAuthProvider.ForceResendingToken? forceResendingToken)
+        TimeSpan timeout,
+        PhoneAuthResendToken? resendToken = null)
     {
-        return await FirebaseAuthExceptionFactory.Wrap(
-            () => _phoneNumberAuth.VerifyPhoneNumberAsync(GetActivity, phoneNumber, forceResendingToken)
+        // The activity is looked up on the main thread when the verification starts.
+        return FirebaseAuthExceptionFactory.Wrap(
+            () => _phoneNumberAuth.VerifyPhoneNumberAsync(GetActivity, phoneNumber, timeout, resendToken)
         );
     }
 
@@ -63,14 +62,6 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
             authResult.User,
             "Firebase Auth returned a null user after sign-in with a custom token."
         ).ToAbstract(authResult.AdditionalUserInfo);
-    }
-
-    public async Task<IFirebaseUser> SignInWithPhoneNumberVerificationCodeAsync(string verificationCode)
-    {
-        var credential = await FirebaseAuthExceptionFactory.Wrap(
-            () => _phoneNumberAuth.GetCredentialAsync(verificationCode)
-        );
-        return await SignInWithCredentialAsync(credential.ToAbstract());
     }
 
     /// <inheritdoc/>
@@ -118,20 +109,6 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
             authResult.User,
             "Firebase Auth returned a null user after anonymous sign-in."
         ).ToAbstract(authResult.AdditionalUserInfo);
-    }
-
-    public async Task<IFirebaseUser> LinkWithPhoneNumberVerificationCodeAsync(string verificationCode)
-    {
-        var credential = await FirebaseAuthExceptionFactory.Wrap(
-            () => _phoneNumberAuth.GetCredentialAsync(verificationCode)
-        );
-
-        var currentUser = _firebaseAuth.CurrentUser;
-        if(currentUser is null) {
-            throw new FirebaseException("CurrentUser is null. You need to be logged in to use this feature.");
-        }
-
-        return await currentUser.ToAbstract().LinkWithCredentialAsync(credential.ToAbstract());
     }
 
     public async Task SendSignInLink(string toEmail, CrossActionCodeSettings actionCodeSettings)

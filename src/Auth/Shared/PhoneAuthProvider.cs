@@ -20,7 +20,7 @@ public static class PhoneAuthProvider
     /// Android rejects an empty verification ID or code here. iOS accepts them, and the call that uses the credential
     /// fails.
     /// </remarks>
-    /// <param name="verificationId">The ID Firebase returned when it sent the code.</param>
+    /// <param name="verificationId">The <see cref="PhoneVerificationResult.VerificationId"/> that <see cref="IFirebaseAuth.VerifyPhoneNumberAsync(string)"/> returned.</param>
     /// <param name="verificationCode">The code from the SMS.</param>
     /// <exception cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseAuthException">
     /// Android: the native SDK rejects an argument.

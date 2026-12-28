@@ -14,6 +14,7 @@ public sealed class PhoneNumberAuthAndroidFixture
 {
     // the Auth emulator rejects numbers without a leading +
     private const string InvalidPhoneNumber = "123";
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
     private static readonly HttpClient HttpClient = new();
 
     [Fact]
@@ -28,7 +29,8 @@ public sealed class PhoneNumberAuthAndroidFixture
                 lookedUpOnMainThread = Looper.MainLooper!.Equals(Looper.MyLooper());
                 throw new InvalidOperationException("no activity");
             },
-            "+15555550100"));
+            "+15555550100",
+            Timeout));
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => task.WaitForTestAsync(IntegrationTestTimeouts.Callback, "verification start posted to the main thread"));
@@ -58,27 +60,28 @@ public sealed class PhoneNumberAuthAndroidFixture
         var sut = CrossFirebaseAuth.Current;
         var phoneNumber = NewPhoneNumber();
 
-        var token = await sut.VerifyPhoneNumberAsync(phoneNumber, null).WaitForTestAsync(
-            IntegrationTestTimeouts.PhoneVerification,
-            "first phone number verification");
-        Assert.NotNull(token);
+        var first = await VerifyAsync(sut, phoneNumber);
+        Assert.NotNull(first.ResendToken);
         // far less than the 60 seconds native waits for the SMS
-        await sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
+        var repeat = await sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
             IntegrationTestTimeouts.Callback,
             "repeat call that native joins to the first verification");
         await Task.Delay(IntegrationTestTimeouts.ShortCallback);
 
+        Assert.Equal(first.VerificationId, repeat.VerificationId);
         Assert.Single(await GetAuthEmulatorCodesAsync(phoneNumber));
 
-        await sut.VerifyPhoneNumberAsync(phoneNumber, token).WaitForTestAsync(
+        var resend = await sut.VerifyPhoneNumberAsync(phoneNumber, Timeout, first.ResendToken).WaitForTestAsync(
             IntegrationTestTimeouts.PhoneVerification,
             "phone number verification with the resend token");
 
+        Assert.NotEqual(first.VerificationId, resend.VerificationId);
+        Assert.Null(await first.RetrievedCredential!.WaitForTestAsync(
+            IntegrationTestTimeouts.Callback,
+            "end of the replaced verification"));
         var codes = await GetAuthEmulatorCodesAsync(phoneNumber);
         Assert.Equal(2, codes.Count);
-        var user = await sut.SignInWithPhoneNumberVerificationCodeAsync(codes[^1]);
-        await using var testUser = AuthTestUserScope.TrackCurrentUser(sut);
-        Assert.Equal(user.Uid, sut.CurrentUser!.Uid);
+        await AssertSignsInAsync(sut, resend, codes[^1]);
     }
 
     [EmulatorBackendFact]
@@ -86,12 +89,10 @@ public sealed class PhoneNumberAuthAndroidFixture
     {
         var sut = CrossFirebaseAuth.Current;
         var phoneNumber = NewPhoneNumber();
-        var token = await sut.VerifyPhoneNumberAsync(phoneNumber, null).WaitForTestAsync(
-            IntegrationTestTimeouts.PhoneVerification,
-            "first phone number verification");
+        var first = await VerifyAsync(sut, phoneNumber);
 
-        var replaced = sut.VerifyPhoneNumberAsync(phoneNumber, token);
-        var resend = sut.VerifyPhoneNumberAsync(phoneNumber, token);
+        var replaced = sut.VerifyPhoneNumberAsync(phoneNumber, Timeout, first.ResendToken);
+        var resend = sut.VerifyPhoneNumberAsync(phoneNumber, Timeout, first.ResendToken);
 
         await Assert.ThrowsAnyAsync<System.OperationCanceledException>(
             () => replaced.WaitForTestAsync(IntegrationTestTimeouts.Callback, "replaced resend"));
@@ -99,38 +100,92 @@ public sealed class PhoneNumberAuthAndroidFixture
     }
 
     [EmulatorBackendFact]
-    public async Task repeat_call_after_sign_in_completes_until_native_timeout()
+    public async Task repeat_call_after_sign_in_returns_used_verification_id_until_native_timeout()
     {
         var sut = CrossFirebaseAuth.Current;
         var phoneNumber = NewPhoneNumber();
-        await sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
-            IntegrationTestTimeouts.PhoneVerification,
-            "phone number verification");
-        await AssertCodeSignsInAsync(sut, phoneNumber);
+        var result = await VerifyAsync(sut, phoneNumber);
+        await AssertSignsInAsync(sut, result, Assert.Single(await GetAuthEmulatorCodesAsync(phoneNumber)));
 
-        await sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
+        var repeat = await sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
             IntegrationTestTimeouts.Callback,
             "repeat call after the code was used");
+
+        Assert.Equal(result.VerificationId, repeat.VerificationId);
     }
 
     [EmulatorBackendFact]
-    public async Task code_stays_usable_after_verification_of_other_number_fails()
+    public async Task verified_number_updates_phone_number_of_user()
     {
         var sut = CrossFirebaseAuth.Current;
         var phoneNumber = NewPhoneNumber();
-        await sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
+        await using var user = await AuthTestUserScope.CreateWithUniqueEmailAndPasswordAsync(sut, "update-phone");
+        var result = await VerifyAsync(sut, phoneNumber);
+        var code = Assert.Single(await GetAuthEmulatorCodesAsync(phoneNumber));
+
+        await sut.CurrentUser!.UpdatePhoneNumberAsync(PhoneAuthProvider.GetCredential(result.VerificationId!, code));
+
+        Assert.Contains(
+            sut.CurrentUser!.ProviderInfos ?? Array.Empty<ProviderInfo>(),
+            x => x.ProviderId == "phone" && x.PhoneNumber == phoneNumber);
+    }
+
+    [EmulatorBackendFact]
+    public async Task timeout_of_zero_sends_code_and_retrieves_no_credential()
+    {
+        var sut = CrossFirebaseAuth.Current;
+        var phoneNumber = NewPhoneNumber();
+
+        var result = await sut.VerifyPhoneNumberAsync(phoneNumber, TimeSpan.Zero).WaitForTestAsync(
             IntegrationTestTimeouts.PhoneVerification,
-            "phone number verification");
+            "phone number verification without SMS retrieval");
 
-        await AssertVerificationFailsAsync(sut.VerifyPhoneNumberAsync(InvalidPhoneNumber));
+        // native reports the timeout right after the sent code
+        Assert.Null(await result.RetrievedCredential!.WaitForTestAsync(
+            IntegrationTestTimeouts.Callback,
+            "native timeout callback"));
+        await AssertSignsInAsync(sut, result, Assert.Single(await GetAuthEmulatorCodesAsync(phoneNumber)));
+    }
 
-        await AssertCodeSignsInAsync(sut, phoneNumber);
+    [Fact]
+    public async Task timeout_that_native_rejects_is_wrapped()
+    {
+        var sut = CrossFirebaseAuth.Current;
+
+        var ex = await Assert.ThrowsAsync<CrossPlatformFirebaseAuthException>(
+            () => sut.VerifyPhoneNumberAsync(NewPhoneNumber(), TimeSpan.FromSeconds(121)).WaitForTestAsync(
+                IntegrationTestTimeouts.Callback,
+                "verification with a timeout over the native maximum"));
+
+        Assert.IsType<Java.Lang.IllegalArgumentException>(ex.InnerException);
+    }
+
+    [EmulatorBackendFact]
+    public async Task number_verified_without_code_returns_credential_only()
+    {
+        var sut = CrossFirebaseAuth.Current;
+        var phoneNumber = NewPhoneNumber();
+        var settings = global::Firebase.Auth.FirebaseAuth.Instance.FirebaseAuthSettings;
+        settings.SetAutoRetrievedSmsCodeForPhoneNumber(phoneNumber, "123456");
+
+        try {
+            var result = await VerifyAsync(sut, phoneNumber);
+
+            Assert.Null(result.VerificationId);
+            Assert.Null(result.ResendToken);
+            var credential = await result.RetrievedCredential!.WaitForTestAsync(
+                IntegrationTestTimeouts.Callback,
+                "credential that native created");
+            Assert.Equal("phone", credential!.Provider);
+        } finally {
+            settings.SetAutoRetrievedSmsCodeForPhoneNumber(null, null);
+        }
     }
 
     [EmulatorBackendTheory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task returning_to_earlier_number_completes_and_uses_its_code(bool otherNumberFails)
+    public async Task calls_for_other_number_do_not_affect_verification(bool otherNumberFails)
     {
         var sut = CrossFirebaseAuth.Current;
         var phoneNumber = NewPhoneNumber();
@@ -140,15 +195,16 @@ public sealed class PhoneNumberAuthAndroidFixture
         var other = sut.VerifyPhoneNumberAsync(otherNumber);
         var last = sut.VerifyPhoneNumberAsync(phoneNumber);
 
-        await Task.WhenAll(first, last).WaitForTestAsync(
+        var results = await Task.WhenAll(first, last).WaitForTestAsync(
             IntegrationTestTimeouts.PhoneVerification,
             "both calls for the first phone number");
+        Assert.Equal(results[0].VerificationId, results[1].VerificationId);
         if(otherNumberFails) {
             await AssertVerificationFailsAsync(other);
         } else {
             await other.WaitForTestAsync(IntegrationTestTimeouts.PhoneVerification, "verification of the other phone number");
         }
-        await AssertCodeSignsInAsync(sut, phoneNumber);
+        await AssertSignsInAsync(sut, results[0], Assert.Single(await GetAuthEmulatorCodesAsync(phoneNumber)));
     }
 
     // a new number, so no native verification from an earlier test is joined
@@ -165,10 +221,16 @@ public sealed class PhoneNumberAuthAndroidFixture
                 "failed verification of an invalid phone number"));
     }
 
-    private static async Task AssertCodeSignsInAsync(IFirebaseAuth sut, string phoneNumber)
+    private static Task<PhoneVerificationResult> VerifyAsync(IFirebaseAuth sut, string phoneNumber)
     {
-        var code = Assert.Single(await GetAuthEmulatorCodesAsync(phoneNumber));
-        var user = await sut.SignInWithPhoneNumberVerificationCodeAsync(code);
+        return sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
+            IntegrationTestTimeouts.PhoneVerification,
+            "phone number verification");
+    }
+
+    private static async Task AssertSignsInAsync(IFirebaseAuth sut, PhoneVerificationResult result, string code)
+    {
+        var user = await sut.SignInWithCredentialAsync(PhoneAuthProvider.GetCredential(result.VerificationId!, code));
         await using var testUser = AuthTestUserScope.TrackCurrentUser(sut);
         Assert.Equal(user.Uid, sut.CurrentUser!.Uid);
     }

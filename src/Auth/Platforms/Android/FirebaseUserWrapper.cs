@@ -4,7 +4,6 @@ using Firebase.Auth;
 using Plugin.Firebase.Auth.Platforms.Android.Extensions;
 using Uri = Android.Net.Uri;
 using NativeProfileChangeRequest = Firebase.Auth.UserProfileChangeRequest;
-using NativePhoneAuthProvider = Firebase.Auth.PhoneAuthProvider;
 using ProfileChangeRequest = Plugin.Firebase.Auth.UserProfileChangeRequest;
 
 namespace Plugin.Firebase.Auth.Platforms.Android;
@@ -60,11 +59,17 @@ public sealed class FirebaseUserWrapper : IFirebaseUser, IUserProfileChangeReque
         return FirebaseAuthExceptionFactory.Wrap(() => _wrapped.ReloadAsync());
     }
 
-    public Task UpdatePhoneNumberAsync(string verificationId, string smsCode)
+    public Task UpdatePhoneNumberAsync(AuthCredential credential)
     {
         return FirebaseAuthExceptionFactory.Wrap(
-            () => _wrapped.UpdatePhoneNumberAsync(NativePhoneAuthProvider.GetCredential(verificationId, smsCode))
+            () => _wrapped.UpdatePhoneNumberAsync(GetNativePhoneCredential(credential))
         );
+    }
+
+    private static PhoneAuthCredential GetNativePhoneCredential(AuthCredential credential)
+    {
+        return credential.ToNative() as PhoneAuthCredential
+            ?? throw new ArgumentException("The credential must be a phone credential.", nameof(credential));
     }
 
     public Task UpdateProfileAsync(ProfileChangeRequest request)

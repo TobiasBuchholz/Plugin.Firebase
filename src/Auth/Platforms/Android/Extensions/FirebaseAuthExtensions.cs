@@ -1,6 +1,7 @@
 using Firebase.Auth;
 using NativeActionCodeSettings = Firebase.Auth.ActionCodeSettings;
 using NativeAuthCredential = Firebase.Auth.AuthCredential;
+using NativePhoneAuthProvider = Firebase.Auth.PhoneAuthProvider;
 
 namespace Plugin.Firebase.Auth.Platforms.Android.Extensions;
 
@@ -76,6 +77,24 @@ public static class FirebaseAuthExtensions
     public static NativeAuthCredential ToNative(this AuthCredential @this)
     {
         return (NativeAuthCredential) @this.Native;
+    }
+
+    /// <summary>
+    /// Wraps a native Android resend token for shared code.
+    /// </summary>
+    /// <param name="this">The native token.</param>
+    public static PhoneAuthResendToken ToAbstract(this NativePhoneAuthProvider.ForceResendingToken @this)
+    {
+        return new PhoneAuthResendToken(@this);
+    }
+
+    /// <summary>
+    /// Returns the native Android resend token that <paramref name="this"/> holds.
+    /// </summary>
+    /// <param name="this">The token to unwrap.</param>
+    public static NativePhoneAuthProvider.ForceResendingToken ToNative(this PhoneAuthResendToken @this)
+    {
+        return (NativePhoneAuthProvider.ForceResendingToken) @this.Native;
     }
 
     public static UserMetadata ToAbstract(this IFirebaseUserMetadata @this)

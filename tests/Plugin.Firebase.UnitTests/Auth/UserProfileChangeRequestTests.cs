@@ -99,7 +99,7 @@ public class UserProfileChangeRequestTests
 
         public Task ReloadAsync() => Task.CompletedTask;
 
-        public Task UpdatePhoneNumberAsync(string verificationId, string smsCode) => Task.CompletedTask;
+        public Task UpdatePhoneNumberAsync(AuthCredential credential) => Task.CompletedTask;
 
 #pragma warning disable CS0618
         public Task UpdateProfileAsync(string? displayName = "", string? photoUrl = "")

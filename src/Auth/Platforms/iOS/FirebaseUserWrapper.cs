@@ -1,6 +1,5 @@
 using Firebase.Auth;
 using Plugin.Firebase.Auth.Platforms.iOS.Extensions;
-using NativePhoneAuthProvider = Firebase.Auth.PhoneAuthProvider;
 using ProfileChangeRequest = Plugin.Firebase.Auth.UserProfileChangeRequest;
 
 namespace Plugin.Firebase.Auth.Platforms.iOS;
@@ -70,13 +69,17 @@ public sealed class FirebaseUserWrapper : IFirebaseUser, IUserProfileChangeReque
     }
 
     /// <inheritdoc/>
-    public Task UpdatePhoneNumberAsync(string verificationId, string smsCode)
+    public Task UpdatePhoneNumberAsync(AuthCredential credential)
     {
         return FirebaseAuthExceptionFactory.Wrap(
-            () => _wrapped.UpdatePhoneNumberCredentialAsync(
-                NativePhoneAuthProvider.DefaultInstance.GetCredential(verificationId, smsCode)
-            )
+            () => _wrapped.UpdatePhoneNumberCredentialAsync(GetNativePhoneCredential(credential))
         );
+    }
+
+    private static PhoneAuthCredential GetNativePhoneCredential(AuthCredential credential)
+    {
+        return credential.ToNative() as PhoneAuthCredential
+            ?? throw new ArgumentException("The credential must be a phone credential.", nameof(credential));
     }
 
     /// <inheritdoc/>

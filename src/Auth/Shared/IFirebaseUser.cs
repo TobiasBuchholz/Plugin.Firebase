@@ -51,9 +51,14 @@ public interface IFirebaseUser
     /// <summary>
     /// Updates the phone number for the user. On success, the cached user profile data is updated.
     /// </summary>
-    /// <param name="verificationId">A valid verificationId retrieved by calling VerifyPhoneNumber().</param>
-    /// <param name="smsCode">The 6 digit SMS-code sent to the user.</param>
-    Task UpdatePhoneNumberAsync(string verificationId, string smsCode);
+    /// <param name="credential">
+    /// A phone credential. Create it with <see cref="PhoneAuthProvider.GetCredential"/> from the
+    /// <see cref="PhoneVerificationResult.VerificationId"/> that
+    /// <see cref="IFirebaseAuth.VerifyPhoneNumberAsync(string)"/> returned and the code from the SMS, or use the
+    /// <see cref="PhoneVerificationResult.RetrievedCredential"/>.
+    /// </param>
+    /// <exception cref="ArgumentException"><paramref name="credential"/> isn't a phone credential.</exception>
+    Task UpdatePhoneNumberAsync(AuthCredential credential);
 
     /// <summary>
     /// Changes the user's profile data.

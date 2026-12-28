@@ -38,11 +38,21 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
     }
 
     /// <inheritdoc/>
-    public async Task VerifyPhoneNumberAsync(string phoneNumber)
+    public async Task<PhoneVerificationResult> VerifyPhoneNumberAsync(string phoneNumber)
     {
-        await FirebaseAuthExceptionFactory.Wrap(
+        var verificationId = await FirebaseAuthExceptionFactory.Wrap(
             () => _phoneNumberAuth.VerifyPhoneNumberAsync(phoneNumber)
         );
+        return new PhoneVerificationResult(verificationId);
+    }
+
+    /// <inheritdoc/>
+    public Task<PhoneVerificationResult> VerifyPhoneNumberAsync(
+        string phoneNumber,
+        TimeSpan timeout,
+        PhoneAuthResendToken? resendToken = null)
+    {
+        throw new NotSupportedException("The native iOS SDK takes no timeout or resend token for phone number verification.");
     }
 
     /// <inheritdoc/>
@@ -55,15 +65,6 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
             user.User,
             "Firebase Auth returned a null user after sign-in with a custom token."
         ).ToAbstract();
-    }
-
-    /// <inheritdoc/>
-    public async Task<IFirebaseUser> SignInWithPhoneNumberVerificationCodeAsync(
-        string verificationCode
-    )
-    {
-        var credential = await _phoneNumberAuth.GetCredentialAsync(verificationCode);
-        return await SignInWithCredentialAsync(credential.ToAbstract());
     }
 
     /// <inheritdoc/>
@@ -113,21 +114,6 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
             authResult.User,
             "Firebase Auth returned a null user after anonymous sign-in."
         ).ToAbstract(authResult.AdditionalUserInfo);
-    }
-
-    /// <inheritdoc/>
-    public async Task<IFirebaseUser> LinkWithPhoneNumberVerificationCodeAsync(
-        string verificationCode
-    )
-    {
-        var credential = await _phoneNumberAuth.GetCredentialAsync(verificationCode);
-
-        var currentUser = _firebaseAuth.CurrentUser;
-        if(currentUser is null) {
-            throw new InvalidOperationException("User must be signed in to link with credential.");
-        }
-
-        return await currentUser.ToAbstract().LinkWithCredentialAsync(credential.ToAbstract());
     }
 
     /// <inheritdoc/>

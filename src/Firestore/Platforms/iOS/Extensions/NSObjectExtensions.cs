@@ -2,7 +2,7 @@ using System.Collections;
 using System.Diagnostics;
 using Firebase.CloudFirestore;
 using Firebase.Core;
-using ObjCRuntime;
+using Plugin.Firebase.Core.Platforms.iOS;
 using Plugin.Firebase.Firestore.Internal;
 
 namespace Plugin.Firebase.Firestore.Platforms.iOS.Extensions;
@@ -12,12 +12,6 @@ namespace Plugin.Firebase.Firestore.Platforms.iOS.Extensions;
 /// </summary>
 public static class NSObjectExtensions
 {
-    // NSNumber.FromBoolean returns the kCFBooleanTrue and kCFBooleanFalse singletons, which are the
-    // only CFBoolean instances and what Firestore returns for booleans. Only the handles are kept: app
-    // code can get the same managed NSNumber and dispose it, while the native objects are never released.
-    private static readonly NativeHandle BooleanTrue = NSNumber.FromBoolean(true).Handle;
-    private static readonly NativeHandle BooleanFalse = NSNumber.FromBoolean(false).Handle;
-
     /// <summary>
     /// Casts a native iOS NSDictionary to a typed .NET object.
     /// </summary>
@@ -161,9 +155,14 @@ public static class NSObjectExtensions
     {
         switch(@this) {
             case NSNumber x:
-                return targetType == null || targetType == typeof(object)
-                    ? x.ToUntypedObject()
-                    : x.ToConversionSource();
+                var value = NativeNumber.Read(x);
+                if(targetType == null || targetType == typeof(object)) {
+                    // Untyped Firestore reads historically interpret the "c" encoding as a boolean.
+                    return value is sbyte ? x.BoolValue : value;
+                }
+
+                // Firestore uses signed 64-bit integers as the source for typed numeric reads.
+                return value is sbyte or byte or short or ushort or int or uint ? Convert.ToInt64(value) : value;
             case NSString x:
                 return x.ToString();
             case NSDate x:
@@ -225,68 +224,6 @@ public static class NSObjectExtensions
     public static object? ToObject(this NSNumber @this, Type? targetType = null)
     {
         return @this.ToObject(targetType, field: null);
-    }
-
-    /// <summary>
-    /// Gets the stored value in its widest .NET representation, so that
-    /// <see cref="FirestoreNumericConversion"/> range checks the target conversion instead of the
-    /// NSNumber accessors silently truncating it.
-    /// </summary>
-    /// <remarks>
-    /// This deliberately widens where <see cref="ToUntypedObject"/> preserves the stored width:
-    /// an untyped read hands the caller the value's own type, while a typed read only needs a
-    /// source wide enough for the target's range check. Booleans are the two CFBoolean singletons,
-    /// which report the same "c" type encoding as a signed char, so they are told apart by identity
-    /// and are never read as numbers.
-    /// </remarks>
-    private static object ToConversionSource(this NSNumber @this)
-    {
-        if(@this.Handle == BooleanTrue || @this.Handle == BooleanFalse) {
-            return @this.BoolValue;
-        }
-
-        switch(@this.ObjCType) {
-            case "f":
-                return @this.FloatValue;
-            case "d":
-                return @this.DoubleValue;
-            case "Q":
-            case "L":
-                return @this.UInt64Value;
-            default:
-                return @this.Int64Value;
-        }
-    }
-
-    private static object ToUntypedObject(this NSNumber @this)
-    {
-        switch(@this.ObjCType) {
-            case "B":
-            case "c":
-                return @this.BoolValue;
-            case "C":
-                return @this.ByteValue;
-            case "s":
-                return @this.Int16Value;
-            case "S":
-                return @this.UInt16Value;
-            case "i":
-                return @this.Int32Value;
-            case "I":
-                return @this.UInt32Value;
-            case "q":
-            case "l":
-                return @this.Int64Value;
-            case "Q":
-            case "L":
-                return @this.UInt64Value;
-            case "f":
-                return @this.FloatValue;
-            case "d":
-                return @this.DoubleValue;
-            default:
-                return @this.Int64Value;
-        }
     }
 
     private static Type GetGenericListType(Type targetType)

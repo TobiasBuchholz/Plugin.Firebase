@@ -46,6 +46,8 @@ Package versions are defined per project (`src/*/*.csproj` as `PackageVersion`).
 
 In general, bump only the package(s) whose public surface changed. A major version bump to `Plugin.Firebase.Auth` does **not** automatically mean unrelated packages (for example `Plugin.Firebase.Firestore`) must be re-released.
 
+`Plugin.Firebase.Core` is an exception: other packages use some of its internal types. When a package starts using a Core internal that the published Core doesn't contain, bump Core as well and release it before or together with that package, even if Core's public surface is unchanged. Otherwise NuGet can resolve the older Core and the package fails at run time.
+
 Maintainers may prefer to handle version bumps as part of the release process. If you're unsure, leave versions unchanged and call it out explicitly in the PR.
 
 ## Testing & Validation

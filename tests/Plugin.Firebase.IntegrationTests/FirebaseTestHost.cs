@@ -34,7 +34,7 @@ internal static partial class FirebaseTestHost
     /// </summary>
     private static void ConfigureAppCheckBeforeInitialize()
     {
-        CrossFirebaseAppCheck.Configure(LaunchAppCheckOptions);
+        CrossFirebaseAppCheck.Current.Configure(LaunchAppCheckOptions);
     }
 
     /// <summary>

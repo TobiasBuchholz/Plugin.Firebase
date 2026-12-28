@@ -66,18 +66,26 @@ if(CrossFirebase.TryGetDefaultApp(out var _)) {
 
 ### App Check
 
-If the old initializer took `appCheckOptions`, pass the same options to
-`CrossFirebaseAppCheck.Configure(options)` before Core initialization. For production builds with App Check
+**Migrate off the bundle before upgrading to App Check 5.x.** On both Android and iOS, the 4.2.1 bundle
+initializer references the removed static `CrossFirebaseAppCheck.Configure` method. Mixing these versions can make
+`CrossFirebase.Initialize` throw `MissingMethodException` during startup, even if you don't pass App Check options.
+Stay on a compatible App Check 4.x version until you replace the bundle with component packages.
+
+If the old initializer took `appCheckOptions` with a provider, pass the same options to
+`CrossFirebaseAppCheck.Current.Configure(options)` before Core initialization. For production builds with App Check
 enabled, keep the provider registered for your app in Firebase, such as App Attest on iOS or Play Integrity on
-Android. If you do not use App Check, omit the package reference, or configure `AppCheckOptions.Disabled`
-before initialization when the package is required by your app.
+Android.
+
+If you do not use App Check, omit the package reference. If your app needs the package anyway, configure
+`AppCheckOptions.Disabled` before initialization on iOS, where the native SDK otherwise selects a default provider.
+On Android, don't call `Configure`: no provider is installed until you configure one.
 
 For local testing, apps that reference `Plugin.Firebase.AppCheck` can select the debug provider in a debug build.
 Use the namespace `Plugin.Firebase.AppCheck` and run this before Core initialization:
 
 ```csharp
 #if DEBUG
-CrossFirebaseAppCheck.Configure(AppCheckOptions.Debug);
+CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.Debug);
 #endif
 ```
 
@@ -87,7 +95,7 @@ See [App Check setup](app_check.md) for provider configuration.
 
 | `CrossFirebaseSettings` | Replacement |
 |---|---|
-| `appCheckOptions` | `CrossFirebaseAppCheck.Configure(options)` **before** `CrossFirebase.Initialize(...)`. See [app_check.md](app_check.md). |
+| `appCheckOptions` | `CrossFirebaseAppCheck.Current.Configure(options)` **before** `CrossFirebase.Initialize(...)`. See [app_check.md](app_check.md). |
 | `isAnalyticsEnabled` | Android: `FirebaseAnalyticsImplementation.Initialize(activity)` after initialization. Use `CrossFirebaseAnalytics.Current.IsAnalyticsCollectionEnabled` to control collection. iOS needs no initialization. See [analytics.md](analytics.md). |
 | `isCloudMessagingEnabled` | iOS: `FirebaseCloudMessagingImplementation.Initialize()` after initialization. Android needs the manifest and intent setup in [cloud_messaging.md](cloud_messaging.md), which the bundled package never did for you. |
 | `isCrashlyticsEnabled` | `CrossFirebaseCrashlytics.Current.SetCrashlyticsCollectionEnabled(value)` after initialization. **Read the note below.** |
@@ -105,7 +113,7 @@ See [App Check setup](app_check.md) for provider configuration.
   applied it on every launch. Firebase persists that choice, so an app that never passed the flag has crash reporting
   switched off on existing installs. Call `SetCrashlyticsCollectionEnabled(true)` explicitly to turn it back on.
 - **App Check on iOS.** Referencing `Plugin.Firebase.AppCheck` links the native SDK, which selects a [default provider](app_check.md#providers)
-  automatically. If you don't want App Check, call `CrossFirebaseAppCheck.Configure(AppCheckOptions.Disabled)` before
+  automatically. If you don't want App Check, call `CrossFirebaseAppCheck.Current.Configure(AppCheckOptions.Disabled)` before
   initialization, or drop the package reference.
 - **Android without a default app.** The bundled initializer skipped Analytics and Crashlytics setup when no default
   Firebase app existed, usually because of a missing or mismatched `google-services.json`. If your app can start

@@ -107,6 +107,17 @@ namespace Plugin.Firebase.IntegrationTests.Auth
         }
 
 
+        [AndroidFact]
+        public void wraps_java_argument_exception_for_empty_emulator_host()
+        {
+            // the native SDK rejects the host before it changes any state
+            var ex = Assert.Throws<CrossPlatformFirebaseAuthException>(
+                () => CrossFirebaseAuth.Current.UseEmulator("", 9099));
+
+            NativeExceptionAssertions.JavaIllegalArgument(ex);
+        }
+
+
         [Fact]
         public async Task throws_cross_platform_exception_for_invalid_native_credential()
         {

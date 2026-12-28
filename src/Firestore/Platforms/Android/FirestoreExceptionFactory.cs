@@ -37,6 +37,24 @@ internal static class FirestoreExceptionFactory
         );
     }
 
+    public static void Wrap(Action operation)
+    {
+        try {
+            operation();
+        } catch(Exception exception) when(IsNativeFirestoreException(exception)) {
+            throw Create(exception);
+        }
+    }
+
+    public static T Wrap<T>(Func<T> operation)
+    {
+        try {
+            return operation();
+        } catch(Exception exception) when(IsNativeFirestoreException(exception)) {
+            throw Create(exception);
+        }
+    }
+
     public static async Task Wrap(Func<Task> operation)
     {
         try {

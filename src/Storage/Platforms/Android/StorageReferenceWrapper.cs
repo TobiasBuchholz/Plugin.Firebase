@@ -17,14 +17,14 @@ public sealed class StorageReferenceWrapper : IStorageReference
 
     public IStorageReference GetChild(string path)
     {
-        return _wrapped.Child(path).ToAbstract();
+        return StorageExceptionFactory.Wrap(() => _wrapped.Child(path).ToAbstract());
     }
 
     public IStorageTransferTask PutBytes(byte[] bytes, IStorageMetadata? metadata = null)
     {
-        return metadata == null
+        return StorageExceptionFactory.Wrap(() => metadata == null
             ? _wrapped.PutBytes(bytes).ToAbstract()
-            : _wrapped.PutBytes(bytes, metadata.ToNative()).ToAbstract();
+            : _wrapped.PutBytes(bytes, metadata.ToNative()).ToAbstract());
     }
 
     public IStorageTransferTask PutFile(string filePath, IStorageMetadata? metadata = null)
@@ -34,16 +34,16 @@ public sealed class StorageReferenceWrapper : IStorageReference
         var uri = AndroidUri.FromFile(new File(filePath))
             ?? throw new InvalidOperationException("Could not create a file URI for the storage upload.");
 
-        return metadata == null
+        return StorageExceptionFactory.Wrap(() => metadata == null
             ? _wrapped.PutFile(uri).ToAbstract()
-            : _wrapped.PutFile(uri, metadata.ToNative()).ToAbstract();
+            : _wrapped.PutFile(uri, metadata.ToNative()).ToAbstract());
     }
 
     public IStorageTransferTask PutStream(Stream stream, IStorageMetadata? metadata = null)
     {
-        return metadata == null
+        return StorageExceptionFactory.Wrap(() => metadata == null
             ? _wrapped.PutStream(stream).ToAbstract()
-            : _wrapped.PutStream(stream, metadata.ToNative()).ToAbstract();
+            : _wrapped.PutStream(stream, metadata.ToNative()).ToAbstract());
     }
 
     public async Task<IStorageMetadata> GetMetadataAsync()
@@ -104,7 +104,7 @@ public sealed class StorageReferenceWrapper : IStorageReference
         var uri = (isFileUri ? AndroidUri.Parse(destinationPath) : AndroidUri.FromFile(new File(destinationPath)))
             ?? throw new InvalidOperationException("Could not create a file URI for the storage download.");
 
-        return _wrapped.GetFile(uri).ToAbstract();
+        return StorageExceptionFactory.Wrap(() => _wrapped.GetFile(uri).ToAbstract());
     }
 
     public Task DeleteAsync()

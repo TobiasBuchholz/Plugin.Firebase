@@ -157,21 +157,13 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
 
     public Task SignOutAsync()
     {
-        try {
-            _firebaseAuth.SignOut();
-            return Task.CompletedTask;
-        } catch(Exception e) when(FirebaseAuthExceptionFactory.IsNativeAuthException(e)) {
-            throw FirebaseAuthExceptionFactory.Create(e);
-        }
+        FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.SignOut());
+        return Task.CompletedTask;
     }
 
     public bool IsSignInWithEmailLink(string link)
     {
-        try {
-            return _firebaseAuth.IsSignInWithEmailLink(link);
-        } catch(Exception e) when(FirebaseAuthExceptionFactory.IsNativeAuthException(e)) {
-            throw FirebaseAuthExceptionFactory.Create(e);
-        }
+        return FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.IsSignInWithEmailLink(link));
     }
 
     public Task SendPasswordResetEmailAsync()
@@ -208,23 +200,23 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
     }
 
     public string? LanguageCode {
-        set => _firebaseAuth.LanguageCode = value;
+        set => FirebaseAuthExceptionFactory.Wrap(() => { _firebaseAuth.LanguageCode = value; });
     }
 
     public void UseAppLanguage()
     {
-        _firebaseAuth.UseAppLanguage();
+        FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.UseAppLanguage());
     }
 
     public void UseEmulator(string host, int port)
     {
-        _firebaseAuth.UseEmulator(host, port);
+        FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.UseEmulator(host, port));
     }
 
     public IDisposable AddAuthStateListener(Action<IFirebaseAuth> listener)
     {
         var authStateListener = new AuthStateListener(_ => listener.Invoke(this));
-        _firebaseAuth.AddAuthStateListener(authStateListener);
+        FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.AddAuthStateListener(authStateListener));
         return new DisposableWithAction(() => _firebaseAuth.RemoveAuthStateListener(authStateListener));
     }
 

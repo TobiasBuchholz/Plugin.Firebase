@@ -140,10 +140,11 @@ transaction's update function, `RunTransactionAsync` reports it as described in 
 ### Error handling
 
 Every Java exception (Android) or `NSError` (iOS) that the native Firestore SDK throws or reports from the calls below
-is surfaced as `CrossPlatformFirebaseFirestoreException` (`Plugin.Firebase.Core.Exceptions`). That covers the tasks
+surfaces as `CrossPlatformFirebaseFirestoreException` (`Plugin.Firebase.Core.Exceptions`). That covers the tasks
 returned by `IFirebaseFirestore`, `IDocumentReference`, `ICollectionReference`, `IQuery` and `IWriteBatch`, the
 exception thrown by `ITransaction.GetDocument`, and the error passed to the `onError` callback of
-`AddSnapshotListener`. The type derives from `CrossPlatformFirebaseException`, the base that
+`AddSnapshotListener`. On Android it also covers what the native SDK throws from the synchronous members of these
+interfaces, such as `GetDocument(path)`, the query builders, and the write methods of `IWriteBatch` and `ITransaction`. The type derives from `CrossPlatformFirebaseException`, the base that
 `CrossPlatformFirebaseAuthException` shares, and from `FirebaseException`. It keeps the native exception as
 `InnerException` and passes the native metadata through:
 
@@ -156,8 +157,7 @@ exception thrown by `ITransaction.GetDocument`, and the error passed to the `onE
 
 On Android, argument validation by the native SDK in these calls is wrapped too. For example, updating the invalid field
 path `a..b` fails with a `CrossPlatformFirebaseFirestoreException` whose `InnerException` is a
-`Java.Lang.IllegalArgumentException`. Members outside that list, such as `GetDocument(path)`, the query builders and the
-write methods of `IWriteBatch` and `ITransaction`, don't wrap what the native SDK throws. On iOS, argument validation
+`Java.Lang.IllegalArgumentException`, and so does filtering a query on it. On iOS, argument validation
 raises an Objective-C exception, which isn't wrapped. Managed exceptions, such as data conversion errors, propagate
 unchanged.
 
@@ -361,7 +361,7 @@ Firestore methods and snapshot listeners expose native Firebase failures as `Cro
 - `RunTransactionAsync` throws `CrossPlatformFirebaseFirestoreException` when the native SDK fails the transaction, for example when the backend rejects the commit, or when the update function lets a failed `ITransaction.GetDocument` propagate. Previously this was `FirebaseFirestoreException` on Android, and `NSErrorException` or a `FirebaseException` wrapping the read failure on iOS.
 - On Android, `RunTransactionAsync` throws `FirebaseException` with the original exception as `InnerException` when the update function throws, as on iOS. Previously it threw the native task's `Java.Lang.RuntimeException`.
 - The `onError` callback of `AddSnapshotListener` receives `CrossPlatformFirebaseFirestoreException`. Previously it received a `FirebaseException` built from the localized description on iOS, a `FirebaseException` with the native exception as `InnerException` for Android document listeners, and the native `Firebase.FirebaseException` for Android query listeners.
-- On Android, Java exceptions that aren't Firebase exceptions, such as a `Java.Lang.IllegalArgumentException` for an invalid field path, now surface from these calls as `CrossPlatformFirebaseFirestoreException` with the Java exception as `InnerException`. A `catch` for the Java type no longer matches.
+- On Android, Java exceptions that aren't Firebase exceptions, such as a `Java.Lang.IllegalArgumentException` for an invalid field path, now surface from these calls as `CrossPlatformFirebaseFirestoreException` with the Java exception as `InnerException`. A `catch` for the Java type no longer matches. That includes synchronous members, such as the query builders and the write methods of `IWriteBatch` and `ITransaction`. When the update function lets such an exception from an `ITransaction` member propagate, `RunTransactionAsync` throws it unchanged, instead of a `FirebaseException` with the Java exception as `InnerException`.
 - Some methods now report an exception that the native SDK throws synchronously through the returned `Task`, instead of throwing it before the `Task` is returned. Examples are an `IllegalStateException` on Android after `TerminateAsync`, or an Objective-C exception on iOS. This applies to `IWriteBatch.CommitAsync`, `WaitForPendingWritesAsync`, `DisableNetworkAsync`, `EnableNetworkAsync`, `ClearPersistenceAsync` and `TerminateAsync` on both platforms, to `IDocumentReference.SetDataAsync`, `UpdateDataAsync` and `DeleteDocumentAsync` on iOS, and to `IDocumentReference.GetDocumentSnapshotAsync` on Android. On Android the exception is wrapped as described above. On iOS an Objective-C exception isn't an `NSError`, so its type doesn't change. Code that awaits the `Task` sees no difference; code that expected the exception before the `Task` was returned has to await it.
 
 On iOS, `RunTransactionAsync` now also retries the transaction after a retryable Firestore error raised inside the update function, when the update function lets it propagate. An example is `ABORTED` from an `ITransaction.GetDocument` that finds the document changed since an earlier read in the same transaction. iOS already re-ran the update function after a retryable commit failure, such as contention with another write; now the native SDK's retry rules decide for errors raised inside the update function too, as they already do on Android. Previously iOS never retried the transaction after such an error. Make sure the update function doesn't change state outside the transaction.

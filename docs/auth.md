@@ -146,7 +146,7 @@ if(user is not null) {
 
 ## Error handling
 
-Native Firebase Auth failures are wrapped in `CrossPlatformFirebaseAuthException`. On Android, that covers every Java exception that the native SDK throws or reports from the `Task`-returning methods of `IFirebaseAuth` and `IFirebaseUser`, and from `IsSignInWithEmailLink`, not only Firebase ones. For example, an empty email or password surfaces as `CrossPlatformFirebaseAuthException` with a `Java.Lang.IllegalArgumentException` as `InnerException` and a null `NativeErrorCode`. On iOS, it covers every `NSError` that the native SDK reports. Managed exceptions propagate unchanged.
+Native Firebase Auth failures are wrapped in `CrossPlatformFirebaseAuthException`. On Android, that covers every Java exception that the native SDK throws or reports from the members of `IFirebaseAuth` and `IFirebaseUser`, synchronous ones included, not only Firebase ones. For example, an empty email or password surfaces as `CrossPlatformFirebaseAuthException` with a `Java.Lang.IllegalArgumentException` as `InnerException` and a null `NativeErrorCode`. On iOS, it covers every `NSError` that the native SDK reports. Managed exceptions propagate unchanged.
 
 The wrapper preserves the original native exception in `InnerException` and exposes stable inspection fields for the native exception type, domain, code, and message.
 
@@ -201,7 +201,7 @@ await CrossFirebaseAuth.Current.CreateUserAsync(email, password);
 
 On Android and iOS, `IFirebaseAuth` gains `SignInWithCredentialAsync(AuthCredential)` and `LinkWithCredentialAsync(AuthCredential)`. Custom implementations don't have to add them. The default versions throw `NotSupportedException`.
 
-On Android, Java exceptions that aren't Firebase exceptions, such as the `Java.Lang.IllegalArgumentException` that the native SDK throws for an empty email or password, now surface as `CrossPlatformFirebaseAuthException` with the Java exception as `InnerException`. A `catch` for the Java type no longer matches. `ReauthenticateWithEmailAndPasswordAsync` and `SendEmailVerificationAsync` report them through the returned `Task` instead of throwing before the `Task` is returned.
+On Android, Java exceptions that aren't Firebase exceptions, such as the `Java.Lang.IllegalArgumentException` that the native SDK throws for an empty email or password, now surface as `CrossPlatformFirebaseAuthException` with the Java exception as `InnerException`. A `catch` for the Java type no longer matches. `ReauthenticateWithEmailAndPasswordAsync` and `SendEmailVerificationAsync` report them through the returned `Task` instead of throwing before the `Task` is returned. Synchronous members, such as `UseEmulator` with an empty host, throw `CrossPlatformFirebaseAuthException` too.
 
 ### Android phone verification
 

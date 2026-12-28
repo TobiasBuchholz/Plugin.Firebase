@@ -52,6 +52,24 @@ internal static partial class StorageExceptionFactory
         return IsNativeStorageException(exception) ? Create(exception) : exception;
     }
 
+    public static void Wrap(Action operation)
+    {
+        try {
+            operation();
+        } catch(Exception exception) when(IsNativeStorageException(exception)) {
+            throw Create(exception);
+        }
+    }
+
+    public static T Wrap<T>(Func<T> operation)
+    {
+        try {
+            return operation();
+        } catch(Exception exception) when(IsNativeStorageException(exception)) {
+            throw Create(exception);
+        }
+    }
+
     public static async Task Wrap(Func<Task> operation)
     {
         try {

@@ -48,11 +48,9 @@ public sealed class DocumentReferenceWrapper : IDocumentReference
 
     public async Task UpdateDataAsync(Dictionary<object, object?> data)
     {
-        if(data.ToFieldPathUpdate() is var (fieldPath, value, moreFieldsAndValues)) {
-            await FirestoreExceptionFactory.Wrap(() => Wrapped.Update(fieldPath, value, moreFieldsAndValues).AsAsync());
-        } else {
-            await FirestoreExceptionFactory.Wrap(() => Wrapped.Update(data.ToJavaObjectDictionary()).AsAsync());
-        }
+        await FirestoreExceptionFactory.Wrap(() => data.ToFieldPathUpdate() is var (fieldPath, value, moreFieldsAndValues)
+            ? Wrapped.Update(fieldPath, value, moreFieldsAndValues).AsAsync()
+            : Wrapped.Update(data.ToJavaObjectDictionary()).AsAsync());
     }
 
     public async Task UpdateDataAsync(params (string, object?)[] data)
@@ -101,16 +99,16 @@ public sealed class DocumentReferenceWrapper : IDocumentReference
             throw new ArgumentNullException(nameof(onChanged));
         }
 
-        var registration = Wrapped
+        var registration = FirestoreExceptionFactory.Wrap(() => Wrapped
             .AddSnapshotListener(includeMetaDataChanges ? MetadataChanges.Include : MetadataChanges.Exclude, new EventListener(
                 x => onChanged(x.JavaCast<DocumentSnapshot>().ToAbstract<T>()),
-                e => onError?.Invoke(FirestoreExceptionFactory.Create(e))));
+                e => onError?.Invoke(FirestoreExceptionFactory.Create(e)))));
         return new DisposableWithAction(registration.Remove);
     }
 
     public ICollectionReference GetCollection(string collectionPath)
     {
-        return Wrapped.Collection(collectionPath).ToAbstract();
+        return FirestoreExceptionFactory.Wrap(() => Wrapped.Collection(collectionPath).ToAbstract());
     }
 
     public string Id => Wrapped.Id;

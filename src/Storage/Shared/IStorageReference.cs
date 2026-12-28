@@ -9,8 +9,8 @@ namespace Plugin.Firebase.Storage;
 /// surfaces as a <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException"/> that keeps the native exception
 /// as <see cref="Exception.InnerException"/> and passes the native error code through. That covers the tasks returned by
 /// this interface, <see cref="IStorageTransferTask.AwaitAsync"/>, and <see cref="IStorageTaskSnapshot.Error"/>. On Android,
-/// argument validation by the native SDK in the calls that return a <see cref="Task"/> is included. Managed exceptions
-/// propagate unchanged.
+/// what the native SDK throws from the synchronous members, for example when it rejects an argument, is included.
+/// Managed exceptions propagate unchanged.
 /// </remarks>
 public interface IStorageReference
 {

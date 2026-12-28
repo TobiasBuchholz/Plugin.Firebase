@@ -50,6 +50,15 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             Assert.Equal(displayName, sut.CurrentUser!.DisplayName);
             Assert.Null(sut.CurrentUser!.PhotoUrl);
 
+            await sut.CurrentUser!.ReloadAsync();
+            Assert.Equal(displayName, sut.CurrentUser!.DisplayName);
+#if IOS
+            // The native SetAccountInfoRequest leaves out a nil photoURL, so the backend keeps the previous value.
+            Assert.Equal(photoUrl, sut.CurrentUser!.PhotoUrl);
+#else
+            Assert.Null(sut.CurrentUser!.PhotoUrl);
+#endif
+
             await sut.CurrentUser!.UpdateProfileAsync(
                 new UserProfileChangeRequest.Builder()
                     .SetPhotoUrl(photoUrl)

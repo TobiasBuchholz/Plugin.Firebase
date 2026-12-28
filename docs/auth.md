@@ -112,6 +112,8 @@ The legacy `UpdateProfileAsync(string? displayName = "", string? photoUrl = "")`
 
 Await `VerifyPhoneNumberAsync(phoneNumber)` before calling `SignInWithPhoneNumberVerificationCodeAsync(code)` or `LinkWithPhoneNumberVerificationCodeAsync(code)`. The task completes when the verification code has been sent and faults with `CrossPlatformFirebaseAuthException` when verification fails, for example for an invalid phone number or when the SMS quota is exceeded.
 
+On iOS, call `VerifyPhoneNumberAsync` while the app has a visible window. If a reCAPTCHA challenge is needed and there is no window, the task stays pending, [as in the native SDK](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Utilities/AuthDefaultUIDelegate.swift#L75-L78).
+
 ```csharp
 await CrossFirebaseAuth.Current.VerifyPhoneNumberAsync("+15555550100");
 // ask the user for the code from the SMS
@@ -216,6 +218,10 @@ On Android, `VerifyPhoneNumberAsync` now completes once the verification code ha
 - Code that blocks on the task from the UI thread, with `Wait()` or `Result`, now deadlocks because Android delivers the callbacks on the main thread. Await the task instead.
 - A repeat call for a number that already received a code now sends a new code, using the native resend token. Previously the native SDK could reuse its session for that number and send nothing. A call for the same number while the previous call is still pending returns that call's task, and a call for a different number cancels a still-pending earlier task.
 - A verification completed without a code, which in firebase-auth 23.x only happens for natively configured test numbers, completes the task, and sign-in or link uses that credential. Previously that credential was ignored.
+
+### iOS phone verification
+
+On iOS, `VerifyPhoneNumberAsync` no longer needs a window when it starts. Auth 5.0.1 threw `InvalidOperationException` at the start if the app had no active window. Now a window is only needed if the native SDK shows a reCAPTCHA challenge, and without one the task stays pending. If you relied on that exception, check for a visible window before the call.
 
 ### Typed claim reads
 

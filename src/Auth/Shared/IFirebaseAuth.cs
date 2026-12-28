@@ -16,6 +16,10 @@ public partial interface IFirebaseAuth : IDisposable
     /// when verification fails.
     /// </para>
     /// <para>
+    /// iOS: call this method while the app has a visible window. If a reCAPTCHA challenge is needed and there is none,
+    /// the task stays pending, as in the native SDK.
+    /// </para>
+    /// <para>
     /// Android: a repeat call for a phone number that already received a code passes the native resend token, so
     /// Firebase starts a new verification and sends a new code, as a "Resend" button expects. Until the new code is
     /// sent, sign-in keeps using the previous code. A call for the same number while the previous call is still pending

@@ -2,6 +2,9 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Plugin.Firebase.Core.Platforms.Android;
 
+// Other Plugin.Firebase packages compile against this type through InternalsVisibleTo and ship
+// separately from Core. Treat its member signatures as a binary contract: changing or removing one
+// breaks already-published packages at run time.
 internal static class JavaPrimitive
 {
     // Java collection bindings can return the same value boxed or already unboxed.

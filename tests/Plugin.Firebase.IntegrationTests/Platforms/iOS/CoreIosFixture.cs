@@ -27,6 +27,35 @@ public sealed class CoreIosFixture
             Assert.Equal(number, AuthNumbers.ToObject(signedByte, typeof(sbyte)));
             Assert.Equal(number, FirestoreNumbers.ToObject(signedByte, typeof(sbyte)));
         }
+
+        foreach(var number in new[] { 0, 1 }) {
+            using var integer = new NSNumber(number);
+            Assert.Equal(number, NativeNumber.Read(integer));
+            Assert.Equal(number, AuthNumbers.ToObject(integer, typeof(int)));
+            Assert.Equal(number, FirestoreNumbers.ToObject(integer, typeof(int)));
+            Assert.Throws<InvalidCastException>(() => AuthNumbers.ToObject(integer, typeof(bool)));
+            Assert.Throws<InvalidCastException>(() => FirestoreNumbers.ToObject(integer, typeof(bool)));
+        }
+    }
+
+    [IosFact]
+    public void reads_booleans_after_the_shared_number_is_disposed()
+    {
+        // FromBoolean returns the shared wrapper; see the Firestore fixture for why new NSNumber(true) isn't used.
+        AssertReadsBooleans();
+
+        using(NSNumber.FromBoolean(true)) { }
+        using(NSNumber.FromBoolean(false)) { }
+
+        AssertReadsBooleans();
+    }
+
+    private static void AssertReadsBooleans()
+    {
+        Assert.Equal(true, NativeNumber.Read(NSNumber.FromBoolean(true)));
+        Assert.Equal(false, NativeNumber.Read(NSNumber.FromBoolean(false)));
+        Assert.Equal(true, AuthNumbers.ToObject(NSNumber.FromBoolean(true), typeof(bool)));
+        Assert.Equal(false, AuthNumbers.ToObject(NSNumber.FromBoolean(false), typeof(bool)));
     }
 
     [IosFact]

@@ -2,6 +2,9 @@ using ObjCRuntime;
 
 namespace Plugin.Firebase.Core.Platforms.iOS;
 
+// Other Plugin.Firebase packages compile against this type through InternalsVisibleTo and ship
+// separately from Core. Treat its member signatures as a binary contract: changing or removing one
+// breaks already-published packages at run time.
 internal static class NativeNumber
 {
     // CFBoolean and signed bytes can both report "c". Cache only the handles of the two

@@ -75,6 +75,7 @@ public sealed class PerformanceMonitoringFixture
     public void records_custom_trace_attributes_and_metrics()
     {
         var trace = CrossFirebasePerformanceMonitoring.Current.NewTrace("test_custom_trace_contract");
+        Assert.NotNull(trace);
         var started = false;
 
         try {
@@ -104,6 +105,7 @@ public sealed class PerformanceMonitoringFixture
     public void records_started_custom_trace_metrics()
     {
         var trace = CrossFirebasePerformanceMonitoring.Current.StartTrace("test_started_trace_contract");
+        Assert.NotNull(trace);
 
         try {
             PerformanceAssertions.TraceName(trace, "test_started_trace_contract");
@@ -224,6 +226,7 @@ public sealed class PerformanceMonitoringFixture
     public void real_backend_accepts_custom_trace()
     {
         var trace = CrossFirebasePerformanceMonitoring.Current.NewTrace("test_real_backend_trace");
+        Assert.NotNull(trace);
         var started = false;
 
         try {

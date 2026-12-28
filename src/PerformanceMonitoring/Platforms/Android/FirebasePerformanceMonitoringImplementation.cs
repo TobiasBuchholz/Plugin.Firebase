@@ -29,17 +29,17 @@ public sealed class FirebasePerformanceMonitoringImplementation : DisposableBase
         set => throw new NotSupportedException(InstrumentationNotSupportedMessage);
     }
 
-    public IFirebasePerformanceTrace NewTrace(string traceName)
+    public IFirebasePerformanceTrace? NewTrace(string traceName)
     {
         return new FirebasePerformanceTraceWrapper(_instance.NewTrace(traceName));
     }
 
-    public IFirebasePerformanceTrace StartTrace(string traceName)
+    public IFirebasePerformanceTrace? StartTrace(string traceName)
     {
         return new FirebasePerformanceTraceWrapper(FirebasePerformance.StartTrace(traceName));
     }
 
-    public IFirebasePerformanceHttpMetric NewHttpMetric(
+    public IFirebasePerformanceHttpMetric? NewHttpMetric(
         string url,
         HttpMethod httpMethod
     )
@@ -49,7 +49,7 @@ public sealed class FirebasePerformanceMonitoringImplementation : DisposableBase
         );
     }
 
-    public IFirebasePerformanceHttpMetric NewHttpMetric(
+    public IFirebasePerformanceHttpMetric? NewHttpMetric(
         Uri url,
         HttpMethod httpMethod
     )

@@ -50,8 +50,9 @@ internal static class PerformanceAssertions
         Assert.False(trace.Attributes.ContainsKey(AttributeName));
     }
 
-    public static void HttpMetricContract(IFirebasePerformanceHttpMetric metric)
+    public static void HttpMetricContract(IFirebasePerformanceHttpMetric? metric)
     {
+        Assert.NotNull(metric);
         var started = false;
 
         try {
@@ -76,8 +77,12 @@ internal static class PerformanceAssertions
         }
     }
 
-    public static void InactiveTraceContract(IFirebasePerformanceTrace trace, string expectedName)
+    public static void InactiveTraceContract(IFirebasePerformanceTrace? trace, string expectedName)
     {
+#if IOS
+        Assert.Null(trace);
+#else
+        Assert.NotNull(trace);
         TraceName(trace, expectedName);
         Assert.Empty(trace.Attributes);
 
@@ -86,17 +91,20 @@ internal static class PerformanceAssertions
         trace.IncrementMetric(MetricName, 1);
         TraceMetric(trace, 0);
 
-        // Android keeps attributes of an inactive trace locally and iOS has no native trace to keep them, so only the
-        // state after the removal is the same.
         trace.PutAttribute(AttributeName, AttributeValue);
         trace.RemoveAttribute(AttributeName);
         TraceAttributeRemoved(trace);
 
         trace.Stop();
+#endif
     }
 
-    public static void InactiveHttpMetricContract(IFirebasePerformanceHttpMetric metric)
+    public static void InactiveHttpMetricContract(IFirebasePerformanceHttpMetric? metric)
     {
+#if IOS
+        Assert.Null(metric);
+#else
+        Assert.NotNull(metric);
         Assert.Empty(metric.Attributes);
 
         metric.Start();
@@ -105,12 +113,12 @@ internal static class PerformanceAssertions
         metric.SetResponsePayloadSize(20);
         metric.SetResponseContentType("text/plain");
 
-        // See InactiveTraceContract for why the attribute isn't read back before the removal.
         metric.PutAttribute(AttributeName, AttributeValue);
         metric.RemoveAttribute(AttributeName);
         HttpMetricAttributeRemoved(metric);
 
         metric.Stop();
+#endif
     }
 
     public static void NullHttpMetricUriThrows(IFirebasePerformanceMonitoring monitoring)

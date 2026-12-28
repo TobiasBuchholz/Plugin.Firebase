@@ -36,21 +36,23 @@ CrossFirebasePerformanceMonitoring.Current.IsInstrumentationEnabled = userAllows
 #endif
 
 var trace = CrossFirebasePerformanceMonitoring.Current.NewTrace("load_items");
-trace.PutAttribute("screen", "items");
-trace.Start();
-trace.PutMetric("item_count", 10);
-trace.IncrementMetric("item_count", 1);
-trace.Stop();
+trace?.PutAttribute("screen", "items");
+trace?.Start();
+trace?.PutMetric("item_count", 10);
+trace?.IncrementMetric("item_count", 1);
+trace?.Stop();
 
 var httpMetric = CrossFirebasePerformanceMonitoring.Current.NewHttpMetric(
     "https://example.com/items",
     HttpMethod.Get);
-httpMetric.Start();
-httpMetric.SetHttpResponseCode(200);
-httpMetric.SetResponseContentType("application/json");
-httpMetric.SetResponsePayloadSize(1024);
-httpMetric.Stop();
+httpMetric?.Start();
+httpMetric?.SetHttpResponseCode(200);
+httpMetric?.SetResponseContentType("application/json");
+httpMetric?.SetResponsePayloadSize(1024);
+httpMetric?.Stop();
 ```
+
+On iOS, `NewTrace`, `StartTrace` and `NewHttpMetric` return `null` while Performance Monitoring is disabled, locally or remotely, and the two trace methods also return `null` when the trace name is invalid. Android always returns an object. See the native [iOS](https://firebase.google.com/docs/reference/swift/firebaseperformance/api/reference/Classes/Performance) and [Android](https://firebase.google.com/docs/reference/android/com/google/firebase/perf/FirebasePerformance) references.
 
 Take a look at the official Firebase documentation for [custom code traces](https://firebase.google.com/docs/perf-mon/custom-code-traces) and [custom network request metrics](https://firebase.google.com/docs/perf-mon/custom-network-traces), because Plugin.Firebase keeps the API close to the native SDKs.
 

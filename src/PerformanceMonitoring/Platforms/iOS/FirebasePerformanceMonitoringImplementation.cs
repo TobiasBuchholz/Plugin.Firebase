@@ -32,19 +32,21 @@ public sealed class FirebasePerformanceMonitoringImplementation : DisposableBase
     }
 
     /// <inheritdoc/>
-    public IFirebasePerformanceTrace NewTrace(string traceName)
+    public IFirebasePerformanceTrace? NewTrace(string traceName)
     {
-        return new FirebasePerformanceTraceWrapper(_instance.GetTrace(traceName), traceName);
+        var trace = _instance.GetTrace(traceName);
+        return trace is null ? null : new FirebasePerformanceTraceWrapper(trace);
     }
 
     /// <inheritdoc/>
-    public IFirebasePerformanceTrace StartTrace(string traceName)
+    public IFirebasePerformanceTrace? StartTrace(string traceName)
     {
-        return new FirebasePerformanceTraceWrapper(NativePerformance.StartTrace(traceName), traceName);
+        var trace = NativePerformance.StartTrace(traceName);
+        return trace is null ? null : new FirebasePerformanceTraceWrapper(trace);
     }
 
     /// <inheritdoc/>
-    public IFirebasePerformanceHttpMetric NewHttpMetric(
+    public IFirebasePerformanceHttpMetric? NewHttpMetric(
         string url,
         HttpMethod httpMethod
     )
@@ -58,12 +60,12 @@ public sealed class FirebasePerformanceMonitoringImplementation : DisposableBase
         } catch(Exception e) when(e.GetType() == typeof(Exception)) {
             // The native initializer returns nil while Performance Monitoring is disabled, locally or remotely. The
             // binding constructor reports that as a plain System.Exception.
-            return new FirebasePerformanceHttpMetricWrapper();
+            return null;
         }
     }
 
     /// <inheritdoc/>
-    public IFirebasePerformanceHttpMetric NewHttpMetric(
+    public IFirebasePerformanceHttpMetric? NewHttpMetric(
         Uri url,
         HttpMethod httpMethod
     )

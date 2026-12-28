@@ -99,7 +99,7 @@ public sealed class DocumentReferenceWrapper : IDocumentReference
             throw new ArgumentNullException(nameof(onChanged));
         }
 
-        var registration = FirestoreExceptionFactory.Wrap(() => Wrapped
+        var registration = FirestoreExceptionFactory.WrapCall(() => Wrapped
             .AddSnapshotListener(includeMetaDataChanges ? MetadataChanges.Include : MetadataChanges.Exclude, new EventListener(
                 x => onChanged(x.JavaCast<DocumentSnapshot>().ToAbstract<T>()),
                 e => onError?.Invoke(FirestoreExceptionFactory.Create(e)))));
@@ -108,7 +108,7 @@ public sealed class DocumentReferenceWrapper : IDocumentReference
 
     public ICollectionReference GetCollection(string collectionPath)
     {
-        return FirestoreExceptionFactory.Wrap(() => Wrapped.Collection(collectionPath).ToAbstract());
+        return FirestoreExceptionFactory.WrapCall(() => Wrapped.Collection(collectionPath).ToAbstract());
     }
 
     public string Id => Wrapped.Id;

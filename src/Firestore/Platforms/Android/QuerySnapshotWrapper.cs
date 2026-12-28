@@ -21,7 +21,7 @@ public sealed class QuerySnapshotWrapper<T> : IQuerySnapshot<T>
     public IEnumerable<DocumentChange<T>> GetDocumentChanges(bool includeMetadataChanges)
     {
         return includeMetadataChanges
-            ? _documentChangesWithMetadata ?? LazyInitializer.EnsureInitialized(ref _documentChangesWithMetadata, () => WrapChanges(FirestoreExceptionFactory.Wrap(() => _wrapped.GetDocumentChanges(MetadataChanges.Include))))
+            ? _documentChangesWithMetadata ?? LazyInitializer.EnsureInitialized(ref _documentChangesWithMetadata, () => WrapChanges(FirestoreExceptionFactory.WrapCall(() => _wrapped.GetDocumentChanges(MetadataChanges.Include))))
             : _documentChanges ?? LazyInitializer.EnsureInitialized(ref _documentChanges, () => WrapChanges(_wrapped.DocumentChanges));
     }
 

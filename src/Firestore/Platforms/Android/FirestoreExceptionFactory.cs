@@ -37,7 +37,7 @@ internal static class FirestoreExceptionFactory
         );
     }
 
-    public static void Wrap(Action operation)
+    public static void WrapCall(Action operation)
     {
         try {
             operation();
@@ -46,7 +46,7 @@ internal static class FirestoreExceptionFactory
         }
     }
 
-    public static T Wrap<T>(Func<T> operation)
+    public static T WrapCall<T>(Func<T> operation)
     {
         try {
             return operation();

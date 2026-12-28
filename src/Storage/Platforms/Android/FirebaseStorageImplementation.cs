@@ -15,21 +15,21 @@ public sealed class FirebaseStorageImplementation : DisposableBase, IFirebaseSto
 
     public IStorageReference GetRootReference()
     {
-        return StorageExceptionFactory.Wrap(() => _instance.Reference.ToAbstract());
+        return StorageExceptionFactory.WrapCall(() => _instance.Reference.ToAbstract());
     }
 
     public IStorageReference GetReferenceFromUrl(string url)
     {
-        return StorageExceptionFactory.Wrap(() => _instance.GetReferenceFromUrl(url).ToAbstract());
+        return StorageExceptionFactory.WrapCall(() => _instance.GetReferenceFromUrl(url).ToAbstract());
     }
 
     public IStorageReference GetReferenceFromPath(string path)
     {
-        return StorageExceptionFactory.Wrap(() => _instance.GetReference(path).ToAbstract());
+        return StorageExceptionFactory.WrapCall(() => _instance.GetReference(path).ToAbstract());
     }
 
     public void UseEmulator(string host, int port)
     {
-        StorageExceptionFactory.Wrap(() => _instance.UseEmulator(host, port));
+        StorageExceptionFactory.WrapCall(() => _instance.UseEmulator(host, port));
     }
 }

@@ -32,7 +32,7 @@ internal static class FirebaseAuthExceptionFactory
         );
     }
 
-    public static void Wrap(Action operation)
+    public static void WrapCall(Action operation)
     {
         try {
             operation();
@@ -41,7 +41,7 @@ internal static class FirebaseAuthExceptionFactory
         }
     }
 
-    public static T Wrap<T>(Func<T> operation)
+    public static T WrapCall<T>(Func<T> operation)
     {
         try {
             return operation();

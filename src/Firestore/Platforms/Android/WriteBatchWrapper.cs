@@ -20,14 +20,14 @@ public sealed class WriteBatchWrapper : IWriteBatch
 
     public IWriteBatch SetData(IDocumentReference document, object data, SetOptions? options = null)
     {
-        return FirestoreExceptionFactory.Wrap(() => options == null
+        return FirestoreExceptionFactory.WrapCall(() => options == null
             ? _wrapped.Set(document.ToNative(), data.ToHashMap()).ToAbstract()
             : _wrapped.Set(document.ToNative(), data.ToHashMap(), options.ToNative()).ToAbstract());
     }
 
     public IWriteBatch SetData(IDocumentReference document, Dictionary<object, object?> data, SetOptions? options = null)
     {
-        return FirestoreExceptionFactory.Wrap(() => options == null
+        return FirestoreExceptionFactory.WrapCall(() => options == null
             ? _wrapped.Set(document.ToNative(), data.ToHashMap()).ToAbstract()
             : _wrapped.Set(document.ToNative(), data.ToHashMap(), options.ToNative()).ToAbstract());
     }
@@ -44,19 +44,19 @@ public sealed class WriteBatchWrapper : IWriteBatch
 
     public IWriteBatch UpdateData(IDocumentReference document, Dictionary<object, object?> data)
     {
-        return FirestoreExceptionFactory.Wrap(() => data.ToFieldPathUpdate() is var (fieldPath, value, moreFieldsAndValues)
+        return FirestoreExceptionFactory.WrapCall(() => data.ToFieldPathUpdate() is var (fieldPath, value, moreFieldsAndValues)
             ? _wrapped.Update(document.ToNative(), fieldPath, value, moreFieldsAndValues).ToAbstract()
             : _wrapped.Update(document.ToNative(), data.ToJavaObjectDictionary()).ToAbstract());
     }
 
     public IWriteBatch UpdateData(IDocumentReference document, params (string, object?)[] data)
     {
-        return FirestoreExceptionFactory.Wrap(() => _wrapped.Update(document.ToNative(), data.ToJavaObjectDictionary()).ToAbstract());
+        return FirestoreExceptionFactory.WrapCall(() => _wrapped.Update(document.ToNative(), data.ToJavaObjectDictionary()).ToAbstract());
     }
 
     public IWriteBatch DeleteDocument(IDocumentReference document)
     {
-        return FirestoreExceptionFactory.Wrap(() => _wrapped.Delete(document.ToNative()).ToAbstract());
+        return FirestoreExceptionFactory.WrapCall(() => _wrapped.Delete(document.ToNative()).ToAbstract());
     }
 
     public Task CommitAsync()
@@ -66,6 +66,6 @@ public sealed class WriteBatchWrapper : IWriteBatch
 
     public void CommitLocal()
     {
-        FirestoreExceptionFactory.Wrap(() => { _wrapped.Commit(); });
+        FirestoreExceptionFactory.WrapCall(() => { _wrapped.Commit(); });
     }
 }

@@ -157,13 +157,13 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
 
     public Task SignOutAsync()
     {
-        FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.SignOut());
+        FirebaseAuthExceptionFactory.WrapCall(() => _firebaseAuth.SignOut());
         return Task.CompletedTask;
     }
 
     public bool IsSignInWithEmailLink(string link)
     {
-        return FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.IsSignInWithEmailLink(link));
+        return FirebaseAuthExceptionFactory.WrapCall(() => _firebaseAuth.IsSignInWithEmailLink(link));
     }
 
     public Task SendPasswordResetEmailAsync()
@@ -200,23 +200,23 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
     }
 
     public string? LanguageCode {
-        set => FirebaseAuthExceptionFactory.Wrap(() => { _firebaseAuth.LanguageCode = value; });
+        set => FirebaseAuthExceptionFactory.WrapCall(() => { _firebaseAuth.LanguageCode = value; });
     }
 
     public void UseAppLanguage()
     {
-        FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.UseAppLanguage());
+        FirebaseAuthExceptionFactory.WrapCall(() => _firebaseAuth.UseAppLanguage());
     }
 
     public void UseEmulator(string host, int port)
     {
-        FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.UseEmulator(host, port));
+        FirebaseAuthExceptionFactory.WrapCall(() => _firebaseAuth.UseEmulator(host, port));
     }
 
     public IDisposable AddAuthStateListener(Action<IFirebaseAuth> listener)
     {
         var authStateListener = new AuthStateListener(_ => listener.Invoke(this));
-        FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.AddAuthStateListener(authStateListener));
+        FirebaseAuthExceptionFactory.WrapCall(() => _firebaseAuth.AddAuthStateListener(authStateListener));
         return new DisposableWithAction(() => _firebaseAuth.RemoveAuthStateListener(authStateListener));
     }
 

@@ -141,7 +141,7 @@ public sealed partial class StorageFixture
         var transferTask = reference.DownloadFile(destinationFilePath);
         var completion = new CallbackProbe<IStorageTaskSnapshot>();
         Action<IStorageTaskSnapshot> observer = snapshot => completion.TrySetResult(snapshot);
-        transferTask.AddObserver(StorageTaskStatus.Success, observer);
+        var registration = transferTask.AddObserver(StorageTaskStatus.Success, observer);
 
         try {
             await transferTask.AwaitAsync();
@@ -154,7 +154,7 @@ public sealed partial class StorageFixture
             Assert.True(File.Exists(destinationFilePath));
         }
         finally {
-            transferTask.RemoveObserver(observer);
+            registration.Dispose();
             File.Delete(destinationFilePath);
         }
     }
@@ -172,7 +172,7 @@ public sealed partial class StorageFixture
         var transferTask = reference.DownloadFile(destinationFilePath);
         var failure = new CallbackProbe<IStorageTaskSnapshot>();
         Action<IStorageTaskSnapshot> observer = snapshot => failure.TrySetResult(snapshot);
-        transferTask.AddObserver(StorageTaskStatus.Failure, observer);
+        var registration = transferTask.AddObserver(StorageTaskStatus.Failure, observer);
 
         try {
             var exception = await Assert.ThrowsAsync<CrossPlatformFirebaseStorageException>(
@@ -189,7 +189,7 @@ public sealed partial class StorageFixture
             Assert.Null(snapshot.Metadata);
         }
         finally {
-            transferTask.RemoveObserver(observer);
+            registration.Dispose();
         }
     }
 

@@ -5,50 +5,56 @@ namespace Plugin.Firebase.IntegrationTests.Storage;
 public sealed partial class StorageFixture
 {
     [Fact]
-    public async Task removes_observer_added_for_several_statuses()
+    public async Task disposing_a_registration_keeps_the_other_registration_of_the_observer()
     {
-        await AssertRemovedObserverMissesPauseAsync(
-            "texts/removed_observer_several_statuses.txt",
-            StorageTaskStatus.Pause,
-            StorageTaskStatus.Failure);
+        await AssertPauseCallsAsync("texts/one_disposed_registration.txt", disposedRegistrations: 1, expectedCalls: 1);
     }
 
 
     [Fact]
-    public async Task removes_observer_added_twice_for_the_same_status()
+    public async Task disposing_every_registration_removes_the_observer()
     {
-        await AssertRemovedObserverMissesPauseAsync(
-            "texts/removed_observer_same_status.txt",
-            StorageTaskStatus.Pause,
-            StorageTaskStatus.Pause);
+        await AssertPauseCallsAsync("texts/all_disposed_registrations.txt", disposedRegistrations: 2, expectedCalls: 0);
     }
 
-    // Only the test itself pauses the upload, and it does so after it removed the observer. So no callback can be queued
-    // before the removal, however long the test thread is held up.
-    private static async Task AssertRemovedObserverMissesPauseAsync(string path, params StorageTaskStatus[] statuses)
+
+    [AndroidFact]
+    public void rejects_observing_unknown_status()
+    {
+        var transferTask = DownloadMissingObject();
+
+        Assert.Throws<ArgumentException>(() => transferTask.AddObserver(StorageTaskStatus.Unknown, _ => { }));
+    }
+
+    // Adds one observer twice for Pause and disposes some of the registrations before it pauses the upload. Only the test
+    // itself pauses the upload, so no callback can be queued before that, however long the test thread is held up.
+    private static async Task AssertPauseCallsAsync(string path, int disposedRegistrations, int expectedCalls)
     {
         // Large enough that the upload is still running when it gets paused.
         var transferTask = CrossFirebaseStorage
             .Current
             .GetReferenceFromPath(path)
             .PutBytes(new byte[8 * 1024 * 1024]);
-        var removedObserverCall = new CallbackProbe<IStorageTaskSnapshot>();
-        Action<IStorageTaskSnapshot> removedObserver = snapshot => removedObserverCall.TrySetResult(snapshot);
-        foreach(var status in statuses) {
-            transferTask.AddObserver(status, removedObserver);
+        var calls = 0;
+        Action<IStorageTaskSnapshot> observer = _ => Interlocked.Increment(ref calls);
+        var registrations = new[] {
+            transferTask.AddObserver(StorageTaskStatus.Pause, observer),
+            transferTask.AddObserver(StorageTaskStatus.Pause, observer)
+        };
+        foreach(var registration in registrations.Take(disposedRegistrations)) {
+            registration.Dispose();
         }
-        transferTask.RemoveObserver(removedObserver);
 
         var control = new CallbackProbe<IStorageTaskSnapshot>();
-        Action<IStorageTaskSnapshot> controlObserver = snapshot => control.TrySetResult(snapshot);
+        using var controlRegistration = transferTask.AddObserver(
+            StorageTaskStatus.Pause,
+            snapshot => control.TrySetResult(snapshot));
         // Android fails an upload that is paused before it starts running, so wait until it has sent something.
-        Action<IStorageTaskSnapshot> progressObserver = snapshot => {
+        using var progressRegistration = transferTask.AddObserver(StorageTaskStatus.Progress, snapshot => {
             if(snapshot.TransferredUnitCount > 0) {
                 transferTask.Pause();
             }
-        };
-        transferTask.AddObserver(StorageTaskStatus.Pause, controlObserver);
-        transferTask.AddObserver(StorageTaskStatus.Progress, progressObserver);
+        });
 
         try {
             await control.WaitAsync(
@@ -57,11 +63,12 @@ public sealed partial class StorageFixture
             // iOS notifies observers in any order. All callbacks are queued on the main thread, so let the others run too.
             await MainThread.InvokeOnMainThreadAsync(() => { });
 
-            Assert.False(removedObserverCall.IsCompleted);
+            Assert.Equal(expectedCalls, Volatile.Read(ref calls));
         }
         finally {
-            transferTask.RemoveObserver(progressObserver);
-            transferTask.RemoveObserver(controlObserver);
+            foreach(var registration in registrations) {
+                registration.Dispose();
+            }
             transferTask.Cancel();
         }
     }

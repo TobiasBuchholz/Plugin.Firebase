@@ -18,17 +18,18 @@ public interface IStorageTransferTask
     /// <summary>
     /// Observes changes in the upload status: Progress, Pause, Success, and Failure.
     /// </summary>
-    /// <param name="status">The <c>StorageTaskStatus</c> change to observe.</param>
+    /// <param name="status">
+    /// The <c>StorageTaskStatus</c> change to observe. <see cref="StorageTaskStatus.Unknown"/> can't be observed: Android
+    /// throws an <see cref="ArgumentException"/>, and on iOS the native SDK terminates the process.
+    /// </param>
     /// <param name="observer">
     /// A callback that fires every time the status event occurs, returns a <c>IStorageTaskSnapshot</c> containing the state of the task.
     /// </param>
-    void AddObserver(StorageTaskStatus status, Action<IStorageTaskSnapshot> observer);
-
-    /// <summary>
-    /// Removes the observer action from every status it was added for.
-    /// </summary>
-    /// <param name="observer">The observer action of the task to remove.</param>
-    void RemoveObserver(Action<IStorageTaskSnapshot> observer);
+    /// <returns>
+    /// An <see cref="IDisposable"/> that removes this one registration when it is disposed. Every call adds its own
+    /// registration, also for an observer that was added before.
+    /// </returns>
+    IDisposable AddObserver(StorageTaskStatus status, Action<IStorageTaskSnapshot> observer);
 
     /// <summary>
     /// Attempts to pause the task.

@@ -1,5 +1,5 @@
 using Firebase.Storage;
-using Plugin.Firebase.Storage.Internal;
+using Plugin.Firebase.Core;
 using Plugin.Firebase.Storage.Platforms.iOS.Extensions;
 
 namespace Plugin.Firebase.Storage.Platforms.iOS;
@@ -14,7 +14,6 @@ public sealed class StorageTransferTaskWrapper<TStorageTransferTask, TCompletion
     where TStorageTransferTask : StorageObservableTask, IStorageTaskManagement
 {
     private readonly TaskCompletionSource<TCompletionResult> _tcs;
-    private readonly TransferObserverRegistrations _observerRegistrations;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StorageTransferTaskWrapper{TStorageTransferTask, TCompletionResult}"/> class.
@@ -22,7 +21,6 @@ public sealed class StorageTransferTaskWrapper<TStorageTransferTask, TCompletion
     public StorageTransferTaskWrapper()
     {
         _tcs = new TaskCompletionSource<TCompletionResult>();
-        _observerRegistrations = new TransferObserverRegistrations();
 
         CompletionHandler = (result, error) => {
             if(error == null && result is not null) {
@@ -44,35 +42,19 @@ public sealed class StorageTransferTaskWrapper<TStorageTransferTask, TCompletion
     }
 
     /// <inheritdoc/>
-    public void AddObserver(StorageTaskStatus status, Action<IStorageTaskSnapshot> observer)
+    public IDisposable AddObserver(StorageTaskStatus status, Action<IStorageTaskSnapshot> observer)
     {
+        ArgumentNullException.ThrowIfNull(observer);
+
         var transferTask = GetTransferTask();
-
-        _observerRegistrations.Add(observer, () => Register(transferTask, status, observer));
-    }
-
-    private static Action Register(
-        TStorageTransferTask transferTask,
-        StorageTaskStatus status,
-        Action<IStorageTaskSnapshot> observer)
-    {
-        var handle = transferTask.ObserveStatus(
-            status.ToNative(),
-            x => observer.Invoke(x!.ToAbstract())
-        );
-        return CreateDetachAction(transferTask, handle);
+        var handle = transferTask.ObserveStatus(status.ToNative(), CreateHandler(observer));
+        return new DisposableWithAction(() => transferTask.RemoveObserver(handle));
     }
 
     // Separate method so that the block the native task retains doesn't share a closure that references that task.
-    private static Action CreateDetachAction(TStorageTransferTask transferTask, string handle)
+    private static StorageObservableTaskEventObserverHandler CreateHandler(Action<IStorageTaskSnapshot> observer)
     {
-        return () => transferTask.RemoveObserver(handle);
-    }
-
-    /// <inheritdoc/>
-    public void RemoveObserver(Action<IStorageTaskSnapshot> observer)
-    {
-        _observerRegistrations.Remove(observer);
+        return x => observer.Invoke(x!.ToAbstract());
     }
 
     /// <inheritdoc/>

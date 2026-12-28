@@ -15,11 +15,7 @@ Cloud Functions for Firebase is a serverless framework that lets you automatical
 - [Deploy](https://firebase.google.com/docs/functions/get-started?hl=en) your own function
 - Call `CrossFirebaseFunctions.Initialize(string region)` if your functions are deployed outside the default `us-central1` region
 
-Call `CrossFirebaseFunctions.Initialize(region)` before accessing `Current` or `IsSupported`. In Functions 4.0.0, changing the region leaves an existing wrapper in place. To switch regions after first use, call `CrossFirebaseFunctions.Dispose()`, select the region, then acquire `Current` again.
-
-In the **next Functions release**, changing the region with `Initialize` replaces the wrapper and copies its emulator settings. Reacquire `Current` before creating new callable references. Existing references keep their original instance.
-
-`CrossFirebaseFunctions.Dispose()` keeps the selected region but drops the wrapper's copy of the emulator settings. It does not reset native caches. After disposal, call `UseEmulator` on the new `Current` before creating callable references if you need the emulator.
+Call `CrossFirebaseFunctions.Initialize(string region)` before accessing `CrossFirebaseFunctions.Current` or `CrossFirebaseFunctions.IsSupported`. If you change the region after `Current` has already been created, reacquire `CrossFirebaseFunctions.Current` before creating new callable references. Existing `IFirebaseFunctions` and `IHttpsCallable` references keep using the instance they were created from.
 
 ## Usage
 

@@ -48,7 +48,7 @@ public sealed class CrossFirebaseAuth
     /// Disposes the cached wrapper. The next access to <see cref="Current"/> creates a new one.
     /// State held only by the wrapper is lost. Native Firebase services continue running.
     /// Existing listeners remain registered. Dispose each listener registration separately.
-    /// The new wrapper has no phone verification ID. Disposing the wrapper does not sign the user out.
+    /// Disposing the wrapper does not sign the user out.
     /// </summary>
     public static void Dispose()
     {

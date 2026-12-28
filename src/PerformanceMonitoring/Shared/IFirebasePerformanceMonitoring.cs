@@ -32,10 +32,6 @@ public interface IFirebasePerformanceMonitoring : IDisposable
     /// <summary>
     /// Creates a new custom trace with the given name.
     /// </summary>
-    /// <remarks>
-    /// On iOS, disabled collection or an invalid name produces a permanently inactive trace
-    /// that stores no attributes or metrics. Create a new trace after enabling collection.
-    /// </remarks>
     /// <param name="traceName">The trace name.</param>
     /// <returns>A new custom trace.</returns>
     IFirebasePerformanceTrace NewTrace(string traceName);
@@ -43,12 +39,8 @@ public interface IFirebasePerformanceMonitoring : IDisposable
     /// <summary>
     /// Creates and starts a new custom trace with the given name.
     /// </summary>
-    /// <remarks>
-    /// On iOS, disabled collection or an invalid name produces a permanently inactive trace
-    /// that stores no attributes or metrics. Create a new trace after enabling collection.
-    /// </remarks>
     /// <param name="traceName">The trace name.</param>
-    /// <returns>A started trace or an inactive wrapper on iOS.</returns>
+    /// <returns>A started custom trace.</returns>
     IFirebasePerformanceTrace StartTrace(string traceName);
 
     /// <summary>
@@ -59,7 +51,7 @@ public interface IFirebasePerformanceMonitoring : IDisposable
     /// The request HTTP method. Must be one of GET, PUT, POST, DELETE, HEAD, PATCH, OPTIONS, TRACE or CONNECT
     /// (compared case-insensitively).
     /// </param>
-    /// <returns>A new metric. If collection is off, it stays inactive even after collection is enabled.</returns>
+    /// <returns>A new custom HTTP metric.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="httpMethod"/> is not one of the supported HTTP methods.
     /// </exception>
@@ -76,7 +68,7 @@ public interface IFirebasePerformanceMonitoring : IDisposable
     /// The request HTTP method. Must be one of GET, PUT, POST, DELETE, HEAD, PATCH, OPTIONS, TRACE or CONNECT
     /// (compared case-insensitively).
     /// </param>
-    /// <returns>A new metric. If collection is off, it stays inactive even after collection is enabled.</returns>
+    /// <returns>A new custom HTTP metric.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="httpMethod"/> is not one of the supported HTTP methods.
     /// </exception>

@@ -17,9 +17,7 @@ You can use Firebase Remote Config to define parameters in your app and update t
 
 Take a look at the [documentation](https://github.com/AdamEssenmacher/GoogleApisForiOSComponents/blob/master/docs/Firebase/RemoteConfig/GettingStarted.md) for the AdamE.Firebase.iOS.RemoteConfig packages, because Plugin.Firebase's code is abstracted but still very similar.
 
-In Remote Config 4.0.0, use `FetchAndActivateAsync()` to fetch and apply changes.
-
-The **next Remote Config release** adds `AddOnConfigUpdateListener`. The listener returns the changed keys. Call `ActivateAsync()` when your app is ready to apply the fetched values. Dispose the returned registration when you stop listening, even if you call `CrossFirebaseRemoteConfig.Dispose()`.
+Register a real-time update listener when you want Firebase to notify the app that published Remote Config values changed. The listener returns the changed keys; call `ActivateAsync()` explicitly when your app is ready to apply fetched values. Dispose the returned registration when you stop listening, even if you call `CrossFirebaseRemoteConfig.Dispose()`.
 
 ```csharp
 var registration = CrossFirebaseRemoteConfig.Current.AddOnConfigUpdateListener(

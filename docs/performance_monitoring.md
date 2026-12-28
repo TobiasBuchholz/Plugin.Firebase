@@ -20,10 +20,6 @@ Firebase [Performance Monitoring](https://firebase.google.com/docs/perf-mon) hel
 
 ## Usage
 
-Enable data collection before creating traces or HTTP metrics. On iOS, `NewTrace` and `StartTrace` return an inactive wrapper if collection is off or the native SDK rejects the name. It retains neither attributes nor metrics. Enabling collection later does not activate it. Create a new trace with a valid name. Android checks collection when the trace starts.
-
-On both platforms, a `NewHttpMetric` created while collection is off stays inactive. Create a new metric after enabling collection.
-
 ```c#
 using System.Net.Http;
 using Plugin.Firebase.PerformanceMonitoring;

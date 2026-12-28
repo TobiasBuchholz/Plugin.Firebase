@@ -26,14 +26,55 @@ var registration = CrossFirebaseRemoteConfig.Current.AddOnConfigUpdateListener(
             _ = CrossFirebaseRemoteConfig.Current.ActivateAsync();
         }
     },
-    error => Console.WriteLine(error));
+    error => {
+        if(error is CrossPlatformFirebaseRemoteConfigException e) {
+            Console.WriteLine($"{e.NativeErrorCode}: {e.NativeErrorMessage}");
+        }
+    });
 
 registration.Dispose();
 ```
 
+`onError` receives a `CrossPlatformFirebaseRemoteConfigException` for every error that the native SDK reports to the listener. See [Error handling](#error-handling). After the backend announces an update, the native SDK fetches it. When that fetch fails, iOS passes the fetch error to `onError`, and Android doesn't call the listener.
+
 Since code should be documenting itself you can also take a look at the following classes:
 - [src/.../IFirebaseRemoteConfig.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/RemoteConfig/Shared/RemoteConfig/IFirebaseRemoteConfig.cs)
 - [tests/.../RemoteConfigFixture.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/Plugin.Firebase.IntegrationTests/RemoteConfig/RemoteConfigFixture.cs)
+
+## Error handling
+
+Every Java exception (Android) or `NSError` (iOS) that the native Remote Config SDK throws or reports from the calls below surfaces as `CrossPlatformFirebaseRemoteConfigException` (`Plugin.Firebase.Core.Exceptions`). On Android, that covers the tasks returned by `IFirebaseRemoteConfig`, what the native SDK throws from its synchronous members, and the error passed to the `onError` callback of `AddOnConfigUpdateListener`. On iOS, it covers the tasks returned by `EnsureInitializedAsync`, `FetchAsync` and `FetchAndActivateAsync`, and the `onError` callback. The type derives from `CrossPlatformFirebaseException`, the base that the Auth, Firestore and Storage exceptions share. It keeps the native exception as `InnerException` and passes the native metadata through. The codes are each SDK's own and differ between the platforms:
+
+| Property | Android | iOS |
+| --- | --- | --- |
+| `NativeExceptionTypeName` | Java canonical class name, e.g. `com.google.firebase.remoteconfig.FirebaseRemoteConfigServerException` | `NSError` |
+| `NativeErrorCode` | [`FirebaseRemoteConfigException.Code`](https://firebase.google.com/docs/reference/android/com/google/firebase/remoteconfig/FirebaseRemoteConfigException.Code) name, e.g. `CONFIG_UPDATE_NOT_FETCHED`; `null` for other exceptions | [`RemoteConfigUpdateError`](https://firebase.google.com/docs/reference/ios/firebaseremoteconfig/api/reference/Enums/FIRRemoteConfigUpdateError) name, e.g. `NotFetched`, or [`RemoteConfigError`](https://firebase.google.com/docs/reference/ios/firebaseremoteconfig/api/reference/Enums/FIRRemoteConfigError) name, e.g. `Throttled`, depending on the domain; otherwise the numeric code |
+| `NativeErrorDomain` | `null` | `NSError` domain, e.g. `com.google.remoteconfig.update.ErrorDomain` or `com.google.remoteconfig.ErrorDomain` |
+| `NativeErrorMessage` | The exception message | The `NSError` localized description |
+
+Argument validation by the native Android SDK is wrapped too. For example, a negative `FetchTimeout` passed to `SetRemoteConfigSettingsAsync` fails with a `CrossPlatformFirebaseRemoteConfigException` whose `InnerException` is a `Java.Lang.IllegalArgumentException` and whose `NativeErrorCode` is null. On iOS, an Objective-C exception isn't wrapped. Managed exceptions, such as an `ArgumentException` for a default value of an unsupported type, propagate unchanged.
+
+Android reports failed fetches with the code `UNKNOWN` and distinguishes them by exception class, so match `NativeExceptionTypeName` there. For example, a throttled fetch is a `FirebaseRemoteConfigFetchThrottledException` on Android and has the code `Throttled` on iOS:
+
+```csharp
+try {
+    await CrossFirebaseRemoteConfig.Current.FetchAndActivateAsync();
+} catch(CrossPlatformFirebaseRemoteConfigException e) when(
+    e.NativeErrorCode == "Throttled"
+    || e.NativeExceptionTypeName == "com.google.firebase.remoteconfig.FirebaseRemoteConfigFetchThrottledException") {
+    Console.WriteLine($"Throttled: {e.NativeErrorMessage}");
+}
+```
+
+## Next-release migration notes
+
+Failures that the native Remote Config SDKs report now surface as `CrossPlatformFirebaseRemoteConfigException` on both platforms, with the native exception as `InnerException` (see [Error handling](#error-handling)). These are breaking changes; update `catch` blocks before upgrading:
+
+- On Android, tasks returned by `IFirebaseRemoteConfig`, such as those of `FetchAsync` and `FetchAndActivateAsync`, previously faulted with the native `Firebase.RemoteConfig.FirebaseRemoteConfigException` or one of its subclasses (`FirebaseRemoteConfigClientException`, `FirebaseRemoteConfigServerException`, `FirebaseRemoteConfigFetchThrottledException`), or with another Java exception. A `catch` for these types, or for their native base types `Firebase.FirebaseException` and `Java.Lang.Exception`, no longer matches.
+- On Android, Java exceptions that the native SDK throws directly from a call are wrapped too, including from the synchronous members. `SetRemoteConfigSettingsAsync` with a negative interval or timeout previously threw `Java.Lang.IllegalArgumentException` before the `Task` was returned; it now reports the wrapped exception through the returned `Task`.
+- On iOS, `EnsureInitializedAsync`, `FetchAsync` and `FetchAndActivateAsync` previously faulted with `Foundation.NSErrorException`. A `catch` for that type no longer matches.
+
+`Message` is now the native message on both platforms. On iOS that is the localized description of the `NSError`; `NSErrorException.Message` was its full description, which is still available from `InnerException`.
 
 ## Release notes
 - Version 4.0.0

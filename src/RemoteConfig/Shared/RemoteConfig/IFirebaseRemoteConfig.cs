@@ -1,8 +1,17 @@
+using Plugin.Firebase.Core.Exceptions;
+
 namespace Plugin.Firebase.RemoteConfig;
 
 /// <summary>
 /// Firebase Remote Config class. It can be created and used to fetch, activate and read config results and set default config results.
 /// </summary>
+/// <remarks>
+/// Every Java exception (Android) that the native Remote Config SDK throws or reports from these calls, and every
+/// <c>NSError</c> (iOS) that <see cref="EnsureInitializedAsync"/>, <see cref="FetchAsync"/>,
+/// <see cref="FetchAndActivateAsync"/> and the update listener report, surfaces as a
+/// <see cref="CrossPlatformFirebaseRemoteConfigException"/> that keeps the native exception as
+/// <see cref="Exception.InnerException"/> and passes the native error code through. Managed exceptions propagate unchanged.
+/// </remarks>
 public interface IFirebaseRemoteConfig : IDisposable
 {
     /// <summary>
@@ -54,9 +63,17 @@ public interface IFirebaseRemoteConfig : IDisposable
     /// Registers a listener for real-time Remote Config updates.
     /// </summary>
     /// <param name="onUpdate">Callback invoked with the updated parameter keys.</param>
-    /// <param name="onError">Optional callback invoked when the listener fails.</param>
+    /// <param name="onError">
+    /// Callback invoked with a <see cref="CrossPlatformFirebaseRemoteConfigException"/> when the native SDK reports an error to
+    /// the listener. It carries the native error code, which differs per platform, and the native exception as
+    /// <see cref="Exception.InnerException"/>.
+    /// </param>
     /// <returns>A disposable registration that removes the listener when disposed.</returns>
-    IDisposable AddOnConfigUpdateListener(Action<RemoteConfigUpdate> onUpdate, Action<Exception>? onError = null);
+    /// <remarks>
+    /// After the backend announces an update, the native SDK fetches it. When that fetch fails, iOS passes the fetch error to
+    /// <paramref name="onError"/>, and Android doesn't call the listener.
+    /// </remarks>
+    IDisposable AddOnConfigUpdateListener(Action<RemoteConfigUpdate> onUpdate, Action<Exception> onError);
 
     /// <summary>
     /// Returns the set of parameter keys that start with the given prefix, from the default namespace in the active config.

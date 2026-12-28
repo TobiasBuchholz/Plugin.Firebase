@@ -29,8 +29,6 @@ public interface IFirebaseAnalytics : IDisposable
     /// characters long and must start with an alphabetic character and contain only alphanumeric characters and underscores.
     /// The converter accepts <c>string</c>, <c>long</c>, <c>double</c>, <c>int</c>, <c>short</c>, <c>float</c> and
     /// <c>bool</c> as scalar values. Use <c>string</c>, <c>long</c> or <c>double</c> for portable Firebase support.
-    /// Nested <c>IDictionary&lt;string, object&gt;</c> values and collections of them are converted too. On iOS,
-    /// <c>NSObject</c> values are passed through.
     /// String values can be up to 100 characters long. The “firebase_”, “google_” and “ga_” prefixes are reserved
     /// and should not be used for parameter names.
     /// </param>
@@ -53,8 +51,6 @@ public interface IFirebaseAnalytics : IDisposable
     /// characters long and must start with an alphabetic character and contain only alphanumeric characters and underscores.
     /// The converter accepts <c>string</c>, <c>long</c>, <c>double</c>, <c>int</c>, <c>short</c>, <c>float</c> and
     /// <c>bool</c> as scalar values. Use <c>string</c>, <c>long</c> or <c>double</c> for portable Firebase support.
-    /// Nested <c>IDictionary&lt;string, object&gt;</c> values and collections of them are converted too. On iOS,
-    /// <c>NSObject</c> values are passed through.
     /// String values can be up to 100 characters long. The “firebase_”, “google_” and “ga_” prefixes are reserved
     /// and should not be used for parameter names.
     /// </param>
@@ -70,8 +66,6 @@ public interface IFirebaseAnalytics : IDisposable
     /// alphabetic character and contain only alphanumeric characters and underscores.
     /// The converter accepts <c>string</c>, <c>long</c>, <c>double</c>, <c>int</c>, <c>short</c>, <c>float</c> and
     /// <c>bool</c> as scalar values. Use <c>string</c>, <c>long</c> or <c>double</c> for portable Firebase support.
-    /// Nested <c>IDictionary&lt;string, object&gt;</c> values and collections of them are converted too. On iOS,
-    /// <c>NSObject</c> values are passed through.
     /// String values can be up to 100 characters long. The “firebase_”, “google_” and “ga_” prefixes are reserved
     /// and should not be used for parameter names.
     /// </param>
@@ -87,8 +81,6 @@ public interface IFirebaseAnalytics : IDisposable
     /// character and contain only alphanumeric characters and underscores.
     /// The converter accepts <c>string</c>, <c>long</c>, <c>double</c>, <c>int</c>, <c>short</c>, <c>float</c> and
     /// <c>bool</c> as scalar values. Use <c>string</c>, <c>long</c> or <c>double</c> for portable Firebase support.
-    /// Nested <c>IDictionary&lt;string, object&gt;</c> values and collections of them are converted too. On iOS,
-    /// <c>NSObject</c> values are passed through.
     /// String values can be up to 100 characters long. The “firebase_”, “google_” and “ga_” prefixes are reserved
     /// and should not be used for parameter names.
     /// </param>

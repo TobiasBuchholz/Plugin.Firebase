@@ -20,7 +20,7 @@ public class ProviderInfo
         string? displayName,
         string? email,
         string? phoneNumber,
-        string? photoUrl
+        Uri? photoUrl
     )
     {
         Uid = uid;
@@ -59,5 +59,9 @@ public class ProviderInfo
     /// <summary>
     /// Gets the URL of the user's profile photo from the provider.
     /// </summary>
-    public string? PhotoUrl { get; }
+    /// <remarks>
+    /// A relative value is returned as a relative <see cref="Uri"/>, and a value that <see cref="Uri"/> can't parse as
+    /// <c>null</c>. <see cref="Uri.OriginalString"/> is the text the native SDK returns.
+    /// </remarks>
+    public Uri? PhotoUrl { get; }
 }

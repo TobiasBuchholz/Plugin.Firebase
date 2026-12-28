@@ -46,18 +46,6 @@ public interface IFirebaseUser
     Task UpdateProfileAsync(UserProfileChangeRequest request);
 
     /// <summary>
-    /// Changes the user's profile data.
-    /// </summary>
-    /// <remarks>
-    /// This legacy overload treats <c>""</c> as omitted. Use the <see cref="UserProfileChangeRequest"/>
-    /// to pass <c>""</c> through as a value.
-    /// </remarks>
-    /// <param name="displayName">The user's display name.</param>
-    /// <param name="photoUrl">The user's photo URL.</param>
-    [Obsolete("Use UpdateProfileAsync(UserProfileChangeRequest request) to distinguish omitted, null, and empty string values.")]
-    Task UpdateProfileAsync(string? displayName = "", string? photoUrl = "");
-
-    /// <summary>
     /// Initiates email verification for the user.
     /// </summary>
     /// <param name="actionCodeSettings">An <c>ActionCodeSettings</c> object containing settings related to handling action codes.</param>
@@ -101,7 +89,11 @@ public interface IFirebaseUser
     /// <summary>
     /// Returns the URL of this user's main profile picture, as stored in the Firebase project's user database.
     /// </summary>
-    string? PhotoUrl { get; }
+    /// <remarks>
+    /// A stored relative value is returned as a relative <see cref="Uri"/>, and a value that <see cref="Uri"/> can't
+    /// parse as <c>null</c>. <see cref="Uri.OriginalString"/> is the stored text.
+    /// </remarks>
+    Uri? PhotoUrl { get; }
 
     /// <summary>
     /// Always returns <c>FirebaseAuthProvider.PROVIDER_ID</c>.

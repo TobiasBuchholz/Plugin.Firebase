@@ -1,9 +1,10 @@
 using Android.Gms.Extensions;
 using Android.Runtime;
 using Firebase.Auth;
+using Plugin.Firebase.Auth.Internal;
 using Plugin.Firebase.Auth.Platforms.Android.Extensions;
-using Uri = Android.Net.Uri;
 using NativeProfileChangeRequest = Firebase.Auth.UserProfileChangeRequest;
+using NativeUri = Android.Net.Uri;
 using ProfileChangeRequest = Plugin.Firebase.Auth.UserProfileChangeRequest;
 
 namespace Plugin.Firebase.Auth.Platforms.Android;
@@ -57,25 +58,11 @@ public sealed class FirebaseUserWrapper : IFirebaseUser
             builder.SetDisplayName(request.DisplayName);
         }
         if(request.UpdatesPhotoUrl) {
-            builder.SetPhotoUri(request.PhotoUrl == null ? null : Uri.Parse(request.PhotoUrl));
+            builder.SetPhotoUri(request.PhotoUrl == null ? null : NativeUri.Parse(request.PhotoUrl.OriginalString));
         }
 
         var nativeRequest = builder.Build();
         return FirebaseAuthExceptionFactory.Wrap(() => _wrapped.UpdateProfileAsync(nativeRequest));
-    }
-
-    [Obsolete("Use UpdateProfileAsync(UserProfileChangeRequest request) to distinguish omitted, null, and empty string values.")]
-    public Task UpdateProfileAsync(string? displayName = "", string? photoUrl = "")
-    {
-        var builder = new ProfileChangeRequest.Builder();
-        if(displayName != "") {
-            builder.SetDisplayName(displayName);
-        }
-        if(photoUrl != "") {
-            builder.SetPhotoUrl(photoUrl);
-        }
-
-        return UpdateProfileAsync(builder.Build());
     }
 
     public Task SendEmailVerificationAsync(ActionCodeSettings? actionCodeSettings = null)
@@ -107,7 +94,7 @@ public sealed class FirebaseUserWrapper : IFirebaseUser
     public string Uid => _wrapped.Uid;
     public string? DisplayName => _wrapped.DisplayName;
     public string? Email => _wrapped.Email;
-    public string? PhotoUrl => _wrapped.PhotoUrl?.ToString();
+    public Uri? PhotoUrl => PhotoUrlConverter.ToUri(_wrapped.PhotoUrl?.ToString());
     public string ProviderId => _wrapped.ProviderId;
     public bool IsEmailVerified => _wrapped.IsEmailVerified;
     public bool IsAnonymous => _wrapped.IsAnonymous;

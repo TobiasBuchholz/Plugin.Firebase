@@ -1,4 +1,5 @@
 using Firebase.Auth;
+using Plugin.Firebase.Auth.Internal;
 using Plugin.Firebase.Core.Platforms.iOS.Extensions;
 using NativeActionCodeSettings = Firebase.Auth.ActionCodeSettings;
 using NativeUserMetadata = Firebase.Auth.UserMetadata;
@@ -41,7 +42,7 @@ public static class FirebaseAuthExtensions
             @this.DisplayName,
             @this.Email ?? GetEmailFromAdditionalUserInfo(additionalUserInfo),
             @this.PhoneNumber,
-            @this.PhotoUrl?.AbsoluteString
+            PhotoUrlConverter.ToUri(@this.PhotoUrl?.AbsoluteString)
         );
     }
 

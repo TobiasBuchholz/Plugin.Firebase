@@ -28,15 +28,15 @@ public class UserProfileChangeRequestTests
     }
 
     [Fact]
-    public void set_photo_url_tracks_empty_string_value()
+    public void set_photo_url_tracks_null_value()
     {
         var sut = new UserProfileChangeRequest.Builder()
-            .SetPhotoUrl("")
+            .SetPhotoUrl(null)
             .Build();
 
         Assert.False(sut.UpdatesDisplayName);
         Assert.True(sut.UpdatesPhotoUrl);
-        Assert.Equal("", sut.PhotoUrl);
+        Assert.Null(sut.PhotoUrl);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class UserProfileChangeRequestTests
     {
         var builder = new UserProfileChangeRequest.Builder()
             .SetDisplayName("Ada")
-            .SetPhotoUrl("https://url.to/ada.jpg");
+            .SetPhotoUrl(new Uri("https://url.to/ada.jpg"));
 
         var sut = builder.Build();
         builder.SetDisplayName("Grace").SetPhotoUrl(null);
@@ -52,6 +52,6 @@ public class UserProfileChangeRequestTests
         Assert.True(sut.UpdatesDisplayName);
         Assert.Equal("Ada", sut.DisplayName);
         Assert.True(sut.UpdatesPhotoUrl);
-        Assert.Equal("https://url.to/ada.jpg", sut.PhotoUrl);
+        Assert.Equal(new Uri("https://url.to/ada.jpg"), sut.PhotoUrl);
     }
 }

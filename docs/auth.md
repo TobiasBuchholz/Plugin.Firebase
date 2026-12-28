@@ -93,20 +93,20 @@ Use `LinkWithCredentialAsync(credential)` the same way when linking a provider c
 
 ### Updating profile data
 
-Use `UserProfileChangeRequest.Builder` to select which profile fields to update. Fields omitted from the request remain unchanged, and `""` is passed through to Firebase as an explicit value.
+Use `UserProfileChangeRequest.Builder` to select which profile fields to update. Fields omitted from the request remain unchanged, and an empty display name is passed through to Firebase as an explicit value.
 
 ```csharp
 await CrossFirebaseAuth.Current.CurrentUser.UpdateProfileAsync(
     new UserProfileChangeRequest.Builder()
         .SetDisplayName("Bruce Wayne")
-        .SetPhotoUrl("https://example.com/bruce.jpg")
+        .SetPhotoUrl(new Uri("https://example.com/bruce.jpg"))
         .Build()
 );
 ```
 
-The legacy `UpdateProfileAsync(string? displayName = "", string? photoUrl = "")` overload treats `""` as omitted and is obsolete.
-
 `null` removes the display name or photo URL from the account on Android. On iOS it only clears the value on the local user. The native SDK [leaves it out of the request](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Backend/RPC/SetAccountInfoRequest.swift#L143-L157), so the previous value returns when the user is reloaded with `ReloadAsync()`.
+
+`IFirebaseUser.PhotoUrl` and `ProviderInfo.PhotoUrl` return a relative `Uri` for a relative value, and `null` for a value that `System.Uri` can't parse.
 
 ### Phone number verification
 
@@ -223,6 +223,28 @@ On Android, `VerifyPhoneNumberAsync` now completes once the verification code ha
 
 On iOS, `VerifyPhoneNumberAsync` no longer needs a window when it starts. Auth 5.0.1 threw `InvalidOperationException` at the start if the app had no active window. Now a window is only needed if the native SDK shows a reCAPTCHA challenge, and without one the task stays pending. If you relied on that exception, check for a visible window before the call.
 
+### Profile updates and photo URLs
+
+`IFirebaseUser.UpdateProfileAsync(string displayName = "", string photoUrl = "")` is replaced by `UpdateProfileAsync(UserProfileChangeRequest request)`, and photo URLs are `System.Uri` instead of `string` (#1067).
+
+```csharp
+// Before
+await user.UpdateProfileAsync(displayName, photoUrl);
+
+// After
+await user.UpdateProfileAsync(
+    new UserProfileChangeRequest.Builder()
+        .SetDisplayName(displayName)
+        .SetPhotoUrl(new Uri(photoUrl))
+        .Build()
+);
+```
+
+- The string overload treated `""` as "leave unchanged". Leave the field out of the request instead. `SetDisplayName("")` sets an empty display name.
+- `IFirebaseUser.PhotoUrl`, `ProviderInfo.PhotoUrl` and the `photoUrl` parameter of the `ProviderInfo` constructor are `Uri?`. Use `PhotoUrl?.OriginalString` where you need the stored string. `ToString()` decodes some escaped characters, such as `%20`.
+- Some uses of the string still compile. String interpolation uses `ToString()`, and `PhotoUrl.Equals(someString)` is always `false`.
+- If you implement or mock `IFirebaseUser`, replace the string overload with the new method and change the type of `PhotoUrl`.
+
 ### Typed claim reads
 
 `IAuthTokenResult.GetClaim<T>` now converts numeric claims to the requested type, with the same rules on both platforms:
@@ -254,6 +276,8 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
 ## Release notes
 - Next
   - **Breaking:** Remove the `createsUserAutomatically` parameter from `SignInWithEmailAndPasswordAsync`. It now only signs in; call `CreateUserAsync` to create accounts (#764).
+  - **Breaking:** Replace `IFirebaseUser.UpdateProfileAsync(string, string)` with `UpdateProfileAsync(UserProfileChangeRequest)`, which tells omitted, `null` and empty values apart. See the migration notes above (#1067).
+  - **Breaking:** `IFirebaseUser.PhotoUrl` and `ProviderInfo.PhotoUrl` are `System.Uri` instead of `string` (#1067).
   - Add email/password user reauthentication and user-level reload APIs.
   - Mark `ReloadCurrentUserAsync()` obsolete; use `CurrentUser.ReloadAsync()` after checking `CurrentUser` is not `null`.
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within five minutes. A repeat call for the same number sends a new code. See the migration notes above.

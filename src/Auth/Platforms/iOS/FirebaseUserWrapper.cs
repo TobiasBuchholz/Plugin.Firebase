@@ -1,4 +1,5 @@
 using Firebase.Auth;
+using Plugin.Firebase.Auth.Internal;
 using Plugin.Firebase.Auth.Platforms.iOS.Extensions;
 using ProfileChangeRequest = Plugin.Firebase.Auth.UserProfileChangeRequest;
 
@@ -69,25 +70,10 @@ public sealed class FirebaseUserWrapper : IFirebaseUser
             nativeRequest.DisplayName = request.DisplayName;
         }
         if(request.UpdatesPhotoUrl) {
-            nativeRequest.PhotoUrl = request.PhotoUrl == null ? null : new NSUrl(request.PhotoUrl);
+            nativeRequest.PhotoUrl = request.PhotoUrl == null ? null : new NSUrl(request.PhotoUrl.OriginalString);
         }
 
         return FirebaseAuthExceptionFactory.Wrap(() => nativeRequest.CommitChangesAsync());
-    }
-
-    /// <inheritdoc/>
-    [Obsolete("Use UpdateProfileAsync(UserProfileChangeRequest request) to distinguish omitted, null, and empty string values.")]
-    public Task UpdateProfileAsync(string? displayName = "", string? photoUrl = "")
-    {
-        var builder = new ProfileChangeRequest.Builder();
-        if(displayName != "") {
-            builder.SetDisplayName(displayName);
-        }
-        if(photoUrl != "") {
-            builder.SetPhotoUrl(photoUrl);
-        }
-
-        return UpdateProfileAsync(builder.Build());
     }
 
     /// <inheritdoc/>
@@ -131,7 +117,7 @@ public sealed class FirebaseUserWrapper : IFirebaseUser
     public string? Email => _wrapped.Email;
 
     /// <inheritdoc/>
-    public string? PhotoUrl => _wrapped.PhotoUrl?.AbsoluteString;
+    public Uri? PhotoUrl => PhotoUrlConverter.ToUri(_wrapped.PhotoUrl?.AbsoluteString);
 
     /// <inheritdoc/>
     public string ProviderId => _wrapped.ProviderId;

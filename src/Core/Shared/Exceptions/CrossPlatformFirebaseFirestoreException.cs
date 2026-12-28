@@ -23,6 +23,8 @@ namespace Plugin.Firebase.Core.Exceptions;
 /// the invariant culture when the domain is not the Firestore error domain or the code has no name.
 /// </description></item>
 /// </list>
+/// Shared code can match both spellings of a permission error with
+/// <c>when(e.NativeErrorCode is "PERMISSION_DENIED" or "PermissionDenied")</c>.
 /// </remarks>
 public sealed class CrossPlatformFirebaseFirestoreException : CrossPlatformFirebaseException
 {

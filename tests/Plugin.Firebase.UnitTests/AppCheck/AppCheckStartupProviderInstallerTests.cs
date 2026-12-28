@@ -67,8 +67,8 @@ public class AppCheckStartupProviderInstallerTests
         Assert.Equal(new[] { installed }, _factoriesSet);
     }
 
-    // The native SDK installs a DeviceCheck factory by default, and the app may set one natively, so when the plugin
-    // set none it can't tell which provider is in effect, not even Disabled or DeviceCheck.
+    // If the plugin installed no factory, it cannot tell whether the native default provider
+    // or a provider selected by the app through the native binding is in effect.
     [Theory]
     [InlineData(AppCheckProviderType.Disabled)]
     [InlineData(AppCheckProviderType.Debug)]

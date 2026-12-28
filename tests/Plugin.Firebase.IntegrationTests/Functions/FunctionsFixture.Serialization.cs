@@ -209,4 +209,26 @@ public sealed partial class FunctionsFixture
         Assert.Equal(JsonValueKind.Undefined, (await sut.GetHttpsCallable("returnNullPayload").CallAsync<JsonElement>()).ValueKind);
     }
 
+
+    [Fact]
+    public async Task preserves_explicit_null_properties_in_callable_responses()
+    {
+        var callable = CrossFirebaseFunctions.Current.GetHttpsCallable("echoRequestData");
+        const string json = "{\"a\":null,\"inner\":{\"b\":null},\"items\":[null]}";
+
+        AssertExplicitNulls(await callable.CallAsync<JsonElement>(json));
+
+        using var response = JsonDocument.Parse(await callable.CallAsync<string>(json));
+        AssertExplicitNulls(response.RootElement);
+    }
+
+    private static void AssertExplicitNulls(JsonElement response)
+    {
+        Assert.True(response.TryGetProperty("a", out var a));
+        Assert.Equal(JsonValueKind.Null, a.ValueKind);
+        Assert.True(response.GetProperty("inner").TryGetProperty("b", out var b));
+        Assert.Equal(JsonValueKind.Null, b.ValueKind);
+        Assert.Equal(JsonValueKind.Null, Assert.Single(response.GetProperty("items").EnumerateArray()).ValueKind);
+    }
+
 }

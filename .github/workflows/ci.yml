@@ -5,12 +5,15 @@ on:
     branches: [ master ]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           # global.json selects the .NET 11 SDK. The .NET 10 SDK is installed for its runtime,
           # which the net10.0 unit tests run on.
@@ -18,7 +21,7 @@ jobs:
             10.0.x
             11.0.x
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -58,6 +61,9 @@ jobs:
           dotnet build src/PerformanceMonitoring/PerformanceMonitoring.csproj -c Release
           dotnet build src/RemoteConfig/RemoteConfig.csproj -c Release
           dotnet build src/Storage/Storage.csproj -c Release
+
+      - name: Validate shared implementations
+        run: scripts/validate-shared-implementations.sh
 
       - name: Validate CloudMessaging trimming
         run: scripts/validate-cloudmessaging-trimming.sh

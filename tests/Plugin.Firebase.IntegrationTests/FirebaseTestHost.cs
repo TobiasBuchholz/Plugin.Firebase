@@ -28,9 +28,9 @@ internal static partial class FirebaseTestHost
     private static partial void ConfigureFirebaseLifecycleEvents(ILifecycleBuilder events);
 
     /// <summary>
-    /// Installs the App Check provider the run needs. This has to happen before Firebase configures: on iOS a
-    /// provider factory installed later never takes effect, and the app links App Check, so leaving it unconfigured
-    /// would hand every request to the native DeviceCheck default.
+    /// Selects the App Check provider for this run before Firebase initializes. On iOS, Firebase reads
+    /// the provider factory only during app configuration. Without this call, the test host would use
+    /// the native default provider.
     /// </summary>
     private static void ConfigureAppCheckBeforeInitialize()
     {

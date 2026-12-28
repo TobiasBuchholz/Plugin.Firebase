@@ -11,7 +11,7 @@ public interface IFirebaseFirestore : IDisposable
     /// <param name="collectionId">The collectionId of the collection or subcollection.</param>
     /// <returns></returns>
     IQuery GetCollectionGroup(string collectionId);
-    
+
     /// <summary>
     /// Gets a <c>ICollectionReference</c> object referring to the collection at the specified path within the database.
     /// </summary>
@@ -143,10 +143,9 @@ public interface IFirebaseFirestore : IDisposable
     /// <summary>
     /// Terminates this <c>IFirebaseFirestore</c> instance.
     /// 
-    /// After calling <c>TerminateAsync()</c> only the <c>ClearPersistenceAsync()</c> method may be used. Any other method will throw
-    /// an IllegalStateException.
-    /// 
-    /// To restart after termination, simply call the <c>Restart()</c> method.
+    /// Only <see cref="ClearPersistenceAsync"/> is supported on the terminated native instance.
+    /// Other operations can raise <c>IllegalStateException</c> on Android or an Objective-C exception on iOS.
+    /// See <see cref="Restart"/> to obtain and configure a fresh native instance.
     ///
     /// <c>TerminateAsync()</c> does not cancel any pending writes and any tasks that are awaiting a response from the server will not be resolved.
     /// The next time you start this instance, it will resume attempting to send these writes to the server.
@@ -158,7 +157,9 @@ public interface IFirebaseFirestore : IDisposable
     Task TerminateAsync();
 
     /// <summary>
-    /// Should be used after <c>TerminateAsync()</c> was called to restart the <c>IFirebaseFirestore</c> instance.
+    /// After <see cref="TerminateAsync"/>, switches this wrapper to a new native instance.
+    /// Reapply any custom <see cref="Settings"/> and call <see cref="UseEmulator"/> again if applicable
+    /// before using it. Obtain new document, collection and query references.
     /// </summary>
     void Restart();
 

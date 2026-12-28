@@ -50,11 +50,7 @@ public partial interface IFirebaseAuth : IDisposable
     /// <summary>
     /// Tries to create a new user account with the given email address and password. If successful, it also signs the user in into the app.
     /// </summary>
-    /// <remarks>
-    /// On Android, an empty email or password faults the task with an unwrapped <c>Java.Lang.IllegalArgumentException</c>
-    /// before a request is made. On iOS the task faults with
-    /// <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseAuthException"/>.
-    /// </remarks>
+    /// <remarks>Check that the email and password are not empty before calling.</remarks>
     /// <param name="email">The user’s email address.</param>
     /// <param name="password">The user’s password.</param>
     /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
@@ -83,11 +79,7 @@ public partial interface IFirebaseAuth : IDisposable
     /// <summary>
     /// Signs in using an email address and password.
     /// </summary>
-    /// <remarks>
-    /// On Android, an empty email or password faults the task with an unwrapped <c>Java.Lang.IllegalArgumentException</c>
-    /// before a request is made. On iOS the task faults with
-    /// <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseAuthException"/>.
-    /// </remarks>
+    /// <remarks>Check that the email and password are not empty before calling.</remarks>
     /// <param name="email">The user’s email address.</param>
     /// <param name="password">The user’s password.</param>
     /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
@@ -98,8 +90,7 @@ public partial interface IFirebaseAuth : IDisposable
     /// </summary>
     /// <remarks>
     /// Call only if <see cref="IsSignInWithEmailLink"/> returns true for this link.
-    /// Otherwise iOS terminates the process and Android faults the task with an unwrapped
-    /// <c>Java.Lang.IllegalArgumentException</c>.
+    /// Otherwise iOS terminates the process.
     /// </remarks>
     /// <param name="email">The user’s email address.</param>
     /// <param name="link">The email sign-in link.</param>
@@ -139,8 +130,7 @@ public partial interface IFirebaseAuth : IDisposable
     /// </summary>
     /// <remarks>
     /// Set <see cref="ActionCodeSettings.HandleCodeInApp"/> to true before calling.
-    /// Otherwise iOS terminates the process and Android faults the task with an unwrapped
-    /// <c>Java.Lang.IllegalArgumentException</c>.
+    /// Otherwise iOS terminates the process.
     /// </remarks>
     /// <param name="toEmail">The email address of the user.</param>
     /// <param name="actionCodeSettings">An <c>ActionCodeSettings</c> object containing settings related to handling action codes.</param>
@@ -165,11 +155,7 @@ public partial interface IFirebaseAuth : IDisposable
     /// <summary>
     /// Sends registered user an email with a link to reset his password.
     /// </summary>
-    /// <remarks>
-    /// On Android, an empty email faults the task with an unwrapped <c>Java.Lang.IllegalArgumentException</c>
-    /// before a request is made. On iOS the task faults with
-    /// <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseAuthException"/>.
-    /// </remarks>
+    /// <remarks>Check that the email is not empty before calling.</remarks>
     /// <param name="email">The registered user email.</param>
     Task SendPasswordResetEmailAsync(string email);
 

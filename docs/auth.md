@@ -251,19 +251,10 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
 
 `GetClaim<T>` throws `KeyNotFoundException` on both platforms when the token has no claim with the requested key. Previously iOS threw `NullReferenceException` (#778). Android already threw `KeyNotFoundException`. If you caught `NullReferenceException` for a missing claim on iOS, catch `KeyNotFoundException` instead, or check `Claims.ContainsKey(key)` first.
 
-### Custom interface implementations
-
-Projects that implement or mock the Auth interfaces need these changes to compile:
-
-- `IFirebaseUser`: add `ReauthenticateWithEmailAndPasswordAsync(string email, string password)` and `ReloadAsync()`.
-- `IFirebaseAuth`: remove the `createsUserAutomatically` parameter from `SignInWithEmailAndPasswordAsync`.
-
-Rebuild existing implementations against the new version; older binaries can fail to load with `TypeLoadException`.
-
 ## Release notes
 - Next
   - **Breaking:** Remove the `createsUserAutomatically` parameter from `SignInWithEmailAndPasswordAsync`. It now only signs in; call `CreateUserAsync` to create accounts (#764).
-  - Add email/password user reauthentication and user-level reload APIs. Custom `IFirebaseUser` implementations must add both methods; see the migration notes above.
+  - Add email/password user reauthentication and user-level reload APIs.
   - Mark `ReloadCurrentUserAsync()` obsolete; use `CurrentUser.ReloadAsync()` after checking `CurrentUser` is not `null`.
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within five minutes. A repeat call for the same number sends a new code. See the migration notes above.
   - `GetClaim<T>` converts numeric claims to any requested numeric or enum type on both platforms, truncates fractional values toward zero, throws `OverflowException` for out-of-range values, and throws `InvalidCastException` instead of coercing claims between JSON types (issues #709, #710).

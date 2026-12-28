@@ -50,8 +50,6 @@ Android and iOS still handle a few inputs differently:
 An explicit `null` property in a callable's object response is now passed to the response type on Android, as on iOS. Use a nullable type such as `int?` for any property the function can return as `null`; a non-nullable value type throws `JsonException`.
 
 ## Release notes
-- Version 4.0.0
-  - Fixed typed callable responses for native object, array, scalar, and null payloads
 - Version 3.1.1
   - Using AdamE.Firebase.iOS.* minimum version 11
 - Version 3.1.0

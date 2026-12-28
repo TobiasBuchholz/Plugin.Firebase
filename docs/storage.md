@@ -38,6 +38,20 @@ Since code should be documenting itself you can also take a look at the followin
 - **Symbolic links:** iOS only uploads regular files, so a path that is a symbolic link fails with a native "not reachable" error when awaited. Pass the link's target path instead.
 - **Background session:** on physical iOS devices, the SDK uses a background URL session and the system may defer uploads started while the app is in the background. The iOS simulator uses a foreground session with the current binding.
 
+## Observing transfers
+
+`IStorageTransferTask.AddObserver(status, observer)` registers the observer with the native transfer task and returns an `IDisposable`. Dispose it to remove that registration. Every call adds its own registration, including for an observer that was added before.
+
+```c#
+var transferTask = reference.PutFile(filePath);
+using var registration = transferTask.AddObserver(
+    StorageTaskStatus.Progress,
+    snapshot => Console.WriteLine($"{snapshot.TransferredUnitCount} of {snapshot.TotalUnitCount}"));
+await transferTask.AwaitAsync();
+```
+
+`StorageTaskStatus.Unknown` can't be observed. Android throws an `ArgumentException`; on iOS the native SDK terminates the process.
+
 ## Error handling
 
 Every failure that the native Storage SDK reports as a `com.google.firebase.FirebaseException` (Android, which includes `StorageException`) or an `NSError` (iOS) surfaces as `CrossPlatformFirebaseStorageException` (`Plugin.Firebase.Core.Exceptions`). That covers the tasks returned by `IStorageReference`, `IStorageTransferTask.AwaitAsync()` for uploads and downloads, and `IStorageTaskSnapshot.Error` on failure snapshots. The type derives from `CrossPlatformFirebaseException`, the base that the Auth and Firestore exceptions share, and from `FirebaseException`. It keeps the native exception as `InnerException` and passes the native metadata through:
@@ -94,6 +108,20 @@ reference.DownloadFile(Path.Combine(directory, "report 1.pdf"));
 ```
 
 Android still parses strings that start with `file:/` as URIs and decodes their percent escapes. iOS doesn't, so pass a plain path in shared code.
+
+`IStorageTransferTask.AddObserver` now returns an `IDisposable` that removes that one registration, and `RemoveObserver` is removed. Keep the returned value and dispose it where you called `RemoveObserver`:
+
+```c#
+// Before
+transferTask.AddObserver(StorageTaskStatus.Progress, observer);
+transferTask.RemoveObserver(observer);
+
+// After
+var registration = transferTask.AddObserver(StorageTaskStatus.Progress, observer);
+registration.Dispose();
+```
+
+An observer that is added several times has one registration per call, so dispose each returned value. Previously `RemoveObserver` removed only the registration of the last `AddObserver` call for that delegate. The compiler doesn't report an ignored return value, so check that every `AddObserver` call whose observer has to be removed keeps it. Custom implementations of `IStorageTransferTask` must change the return type. On Android, `AddObserver` now throws `ArgumentException` for `StorageTaskStatus.Unknown`; previously the call did nothing.
 
 Failures that the native Storage SDKs report now surface as `CrossPlatformFirebaseStorageException` on both platforms (see [Error handling](#error-handling)). These are breaking changes; update `catch` blocks and failure observers before upgrading:
 

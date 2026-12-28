@@ -61,7 +61,7 @@ public sealed partial class StorageFixture
                 transferTask.Resume();
             }
         };
-        transferTask.AddObserver(StorageTaskStatus.Failure, observer);
+        var registration = transferTask.AddObserver(StorageTaskStatus.Failure, observer);
 
         try {
             await AssertObjectNotFoundAsync(transferTask.AwaitAsync(), "storage download resumed by observer");
@@ -69,7 +69,7 @@ public sealed partial class StorageFixture
             await AssertObjectNotFoundAsync(transferTask.AwaitAsync(), "second await after observer resume");
         }
         finally {
-            transferTask.RemoveObserver(observer);
+            registration.Dispose();
         }
     }
 
@@ -91,7 +91,7 @@ public sealed partial class StorageFixture
                 secondAwait.SetResult(transfer);
             }
         };
-        transferTask.AddObserver(StorageTaskStatus.Failure, observer);
+        var registration = transferTask.AddObserver(StorageTaskStatus.Failure, observer);
 
         try {
             var transfer = await secondAwait.Task.WaitForTestAsync(
@@ -101,7 +101,7 @@ public sealed partial class StorageFixture
             StorageErrorAssertions.LocalFileNotWritable(exception);
         }
         finally {
-            transferTask.RemoveObserver(observer);
+            registration.Dispose();
         }
     }
 

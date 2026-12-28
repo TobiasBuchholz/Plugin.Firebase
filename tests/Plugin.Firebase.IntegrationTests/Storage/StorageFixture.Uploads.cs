@@ -67,7 +67,7 @@ public sealed partial class StorageFixture
         var transferTask = reference.PutBytes("Observe upload success"u8.ToArray());
         var completion = new CallbackProbe<IStorageTaskSnapshot>();
         Action<IStorageTaskSnapshot> observer = snapshot => completion.TrySetResult(snapshot);
-        transferTask.AddObserver(StorageTaskStatus.Success, observer);
+        var registration = transferTask.AddObserver(StorageTaskStatus.Success, observer);
 
         try {
             await transferTask.AwaitAsync();
@@ -82,7 +82,7 @@ public sealed partial class StorageFixture
             Assert.InRange(snapshot.TransferredFraction, 0.99, 1.01);
         }
         finally {
-            transferTask.RemoveObserver(observer);
+            registration.Dispose();
         }
     }
 

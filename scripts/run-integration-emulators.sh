@@ -46,6 +46,10 @@ case "${platform}" in
 esac
 
 cd "${cloud_functions_dir}"
+if [[ "${results_root}" != /* ]]; then
+  results_root="${PWD}/${results_root}"
+fi
+
 # A previous run's TRX must never satisfy this run's check.
 mkdir -p "${results_root}"
 output_dir="$(mktemp -d "${results_root}/run.XXXXXXXX")"

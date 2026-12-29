@@ -141,7 +141,9 @@ scripts/run-integration-emulators.sh android
 DEVICE_ID=<simulator-udid> scripts/run-integration-emulators.sh ios
 ```
 
-Each invocation writes to a new `run.*` directory under `artifacts/test-results/<platform>/`. Set `ANDROID_TEST_RESULTS_DIR` or `IOS_TEST_RESULTS_DIR` to override the parent directory. The wrapper prints the run directory and fails if that run's `test-results.trx` is missing, unreadable, or reports no passing tests. Run `scripts/tests/run-integration-emulators.sh` to check this behavior without a device.
+Each invocation writes to a new `run.*` directory under `artifacts/test-results/<platform>/`. Set `ANDROID_TEST_RESULTS_DIR` or `IOS_TEST_RESULTS_DIR` to override the parent directory. The wrapper resolves relative paths from `tests/cloud-functions/` and prints the absolute path to the run directory.
+
+The wrapper fails if that run's `test-results.trx` is missing, unreadable, or reports no passing tests. Run `scripts/tests/run-integration-emulators.sh` to check this behavior without a device.
 
 Use `xcrun simctl list devices available` to discover simulator UDIDs and `adb devices` to verify the Android emulator is online. Set `ANDROID_DEVICE_ID=<adb-serial>` for the wrapper when more than one Android target is connected; direct commands use both `-p:Device=<adb-serial>` and `-p:DeviceRunnersDevice=<adb-serial>`. The iOS wrapper maps `DEVICE_ID` to the `DeviceRunnersDevice` property. Keep the explicit `TargetFrameworks` override even with `-f`; it constrains implicit restore to the installed platform workload. The preflight checks required CLIs, Functions build output, emulator ports, and target availability. Set `SKIP_INTEGRATION_PREFLIGHT=1` only when another step already guarantees those conditions.
 

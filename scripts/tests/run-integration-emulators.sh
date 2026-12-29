@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-runner="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/run-integration-emulators.sh"
+scripts_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work_dir="$(mktemp -d)"
 trap 'rm -rf "${work_dir}"' EXIT
+
+# Keep relative results directories inside the temporary project.
+mkdir -p "${work_dir}/scripts" "${work_dir}/tests/cloud-functions"
+cp "${scripts_dir}/run-integration-emulators.sh" "${scripts_dir}/check-integration-results.rb" "${work_dir}/scripts/"
+runner="${work_dir}/scripts/run-integration-emulators.sh"
 
 # Run the wrapper's actual command with stand-ins for Firebase, Auth seeding and the device.
 cat > "${work_dir}/firebase" <<'EOF'
@@ -60,5 +65,12 @@ for platform in android ios; do
   check_run invalid-counter 1 "Invalid passed counter"
   check_run malformed 1 "Invalid TRX"
   check_run failure 37 ""
+
+  (
+    export ANDROID_TEST_RESULTS_DIR="android results" IOS_TEST_RESULTS_DIR="ios results"
+    expected_root="${work_dir}/tests/cloud-functions/${platform} results"
+    check_run passed 0 "Device test results: ${expected_root}/"
+    check_run missing 1 "No TRX file was produced at ${expected_root}/"
+  )
   echo "${platform} result checks passed."
 done

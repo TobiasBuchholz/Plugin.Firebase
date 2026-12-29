@@ -61,6 +61,8 @@ public interface IFirebaseAuth : IDisposable
     /// <para>
     /// With a token, Firebase starts a new verification and sends a new code. If the task of the verification it
     /// replaces is still pending, it is canceled, because Firebase reports nothing further to it.
+    /// Wait for a call with a token to complete before making the next one. If two follow each other at once, Firebase
+    /// can report both codes to the first, and the second then faults with <see cref="TimeoutException"/>.
     /// </para>
     /// <para>
     /// Without a token, a call for a number whose verification hasn't ended gets that verification's task, also if its

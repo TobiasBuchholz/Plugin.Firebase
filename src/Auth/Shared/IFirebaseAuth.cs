@@ -154,11 +154,6 @@ public interface IFirebaseAuth : IDisposable
     bool IsSignInWithEmailLink(string link);
 
     /// <summary>
-    /// Sends authenticated user an email with a link to reset his password.
-    /// </summary>
-    Task SendPasswordResetEmailAsync();
-
-    /// <summary>
     /// Sends registered user an email with a link to reset his password.
     /// </summary>
     /// <param name="email">The registered user email.</param>

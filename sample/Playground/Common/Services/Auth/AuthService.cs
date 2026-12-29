@@ -111,7 +111,7 @@ public sealed class AuthService : IAuthService
 
     public IObservable<Unit> SendPasswordResetEmail()
     {
-        return _firebaseAuth.SendPasswordResetEmailAsync().ToObservable();
+        return _firebaseAuth.SendPasswordResetEmailAsync(_firebaseAuth.CurrentUser.Email).ToObservable();
     }
 
     private void HandleUserSignedOut()

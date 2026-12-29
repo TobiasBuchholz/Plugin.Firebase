@@ -4,7 +4,6 @@ using Plugin.Firebase.Auth.Platforms.Android.Email;
 using Plugin.Firebase.Auth.Platforms.Android.Extensions;
 using Plugin.Firebase.Auth.Platforms.Android.PhoneNumber;
 using Plugin.Firebase.Core;
-using Plugin.Firebase.Core.Exceptions;
 using Plugin.Firebase.Core.Platforms.Android;
 using CrossActionCodeSettings = Plugin.Firebase.Auth.ActionCodeSettings;
 
@@ -132,21 +131,6 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
     public bool IsSignInWithEmailLink(string link)
     {
         return FirebaseAuthExceptionFactory.WrapCall(() => _firebaseAuth.IsSignInWithEmailLink(link));
-    }
-
-    public Task SendPasswordResetEmailAsync()
-    {
-        var currentUser = _firebaseAuth.CurrentUser;
-        if(currentUser is null) {
-            throw new FirebaseException("CurrentUser is null. You need to be logged in to use this feature.");
-        }
-
-        var email = currentUser.Email;
-        if(email is null) {
-            throw new FirebaseException("CurrentUser.Email is null.");
-        }
-
-        return FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.SendPasswordResetEmailAsync(email));
     }
 
     public Task SendPasswordResetEmailAsync(string email)

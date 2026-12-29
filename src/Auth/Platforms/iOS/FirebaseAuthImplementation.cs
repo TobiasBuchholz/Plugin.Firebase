@@ -150,22 +150,6 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
     }
 
     /// <inheritdoc/>
-    public Task SendPasswordResetEmailAsync()
-    {
-        var currentUser = _firebaseAuth.CurrentUser;
-        if(currentUser is null) {
-            throw new FirebaseException(
-                "CurrentUser is null. You need to be logged in to use this feature."
-            );
-        }
-
-        var email = currentUser.Email;
-        return email is null
-            ? throw new FirebaseException("CurrentUser.Email is null.")
-            : FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.SendPasswordResetAsync(email));
-    }
-
-    /// <inheritdoc/>
     public Task SendPasswordResetEmailAsync(string email)
     {
         return FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.SendPasswordResetAsync(email));

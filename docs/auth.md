@@ -275,6 +275,18 @@ If you signed in or linked with a native credential through the native SDK, you 
 
 Apps that implement or mock the interfaces need to add `IFirebaseAuth.SignInWithCredentialAsync`, `IFirebaseUser.LinkWithCredentialAsync` and `IFirebaseUser.ReauthenticateAsync`, and remove the members above.
 
+### Password reset email
+
+`SendPasswordResetEmailAsync()` without an email address is removed. It has no native counterpart, and it threw `FirebaseException` when no user was signed in or the user had no email address:
+
+```csharp
+// Before
+await auth.SendPasswordResetEmailAsync();
+
+// After
+await auth.SendPasswordResetEmailAsync(auth.CurrentUser!.Email!);
+```
+
 ### Phone number verification
 
 `VerifyPhoneNumberAsync` returns the verification ID, and the caller creates the credential, as in the native SDKs. `SignInWithPhoneNumberVerificationCodeAsync` and `LinkWithPhoneNumberVerificationCodeAsync` are removed:
@@ -362,6 +374,7 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
   - **Breaking:** Remove `ReloadCurrentUserAsync()`. Use `CurrentUser.ReloadAsync()` (#1050).
   - **Breaking:** `VerifyPhoneNumberAsync` returns a `PhoneVerificationResult` with the verification ID. Remove `SignInWithPhoneNumberVerificationCodeAsync` and `LinkWithPhoneNumberVerificationCodeAsync`. Create a credential with `PhoneAuthProvider` and pass it to `SignInWithCredentialAsync` or `CurrentUser.LinkWithCredentialAsync` (#896).
   - **Breaking:** `IFirebaseUser.UpdatePhoneNumberAsync` takes an `AuthCredential` instead of a verification ID and code.
+  - **Breaking:** Remove `SendPasswordResetEmailAsync()`. Pass the email address to `SendPasswordResetEmailAsync(email)` (#1083).
   - Add `AuthCredential`, `EmailAuthProvider`, `PhoneAuthProvider`, `IFirebaseAuth.SignInWithCredentialAsync`, `IFirebaseUser.LinkWithCredentialAsync` and `IFirebaseUser.ReauthenticateAsync` (#1050).
   - Add `IFirebaseUser.ReloadAsync()`.
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within 60 seconds. See the migration notes above.

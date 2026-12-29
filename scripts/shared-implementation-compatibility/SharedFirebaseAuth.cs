@@ -19,7 +19,6 @@ public sealed class SharedFirebaseAuth : IFirebaseAuth
     public Task SendSignInLink(string toEmail, ActionCodeSettings actionCodeSettings) => throw new NotImplementedException();
     public Task SignOutAsync() => throw new NotImplementedException();
     public bool IsSignInWithEmailLink(string link) => throw new NotImplementedException();
-    public Task SendPasswordResetEmailAsync() => throw new NotImplementedException();
     public Task SendPasswordResetEmailAsync(string email) => throw new NotImplementedException();
     public string? LanguageCode { set => throw new NotImplementedException(); }
     public void UseAppLanguage() => throw new NotImplementedException();

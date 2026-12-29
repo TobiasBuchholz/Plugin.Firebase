@@ -179,18 +179,6 @@ namespace Plugin.Firebase.IntegrationTests.Auth
 
 
         [Fact]
-        public async Task sends_password_reset_email_for_current_user()
-        {
-            var sut = CrossFirebaseAuth.Current;
-            await using var user = await AuthTestUserScope.CreateWithUniqueEmailAndPasswordAsync(
-                sut,
-                "pw-reset-current");
-
-            await sut.SendPasswordResetEmailAsync();
-        }
-
-
-        [Fact]
         public async Task sends_password_reset_email_for_explicit_email()
         {
             var sut = CrossFirebaseAuth.Current;

@@ -6,7 +6,7 @@ This repo builds Firebase iOS/Android libraries and NuGet packages using .NET.
 
 - .NET 11 SDK (see `global.json`; the packages target both `net10.0` and `net11.0`, and the sample and integration test app target `net11.0`)
 - .NET 10 runtime (for the `net10.0` unit tests; the .NET 11 SDK does not include it)
-- Xcode (for iOS components)
+- Xcode (for iOS components on macOS, and for building or running iOS apps)
 - Android SDK (for Android components)
 
 ## Restore workloads and packages
@@ -18,7 +18,9 @@ dotnet workload restore Plugin.Firebase.sln
 dotnet restore
 ```
 
-The workload set pinned in `global.json` builds the sample and integration test apps with the iOS 27.3 SDK pack, which requires Xcode 27.3. The library projects build with the iOS 26.0 SDK pack for `net10.0-ios` and the iOS 27.2 SDK pack for `net11.0-ios`. CI builds the libraries with Xcode 27.3 as well.
+The workload set pinned in `global.json` builds the sample and integration test apps with the iOS 27.3 SDK pack, which requires Xcode 27.3. The library projects build with the iOS 26.0 SDK pack for `net10.0-ios` and the iOS 27.2 SDK pack for `net11.0-ios`.
+
+CI builds the libraries for `net10.0-ios` and `net11.0-ios` on Windows, which needs the iOS workload but not Xcode. The macOS simulator job builds the integration test app for `net11.0-ios` with Xcode 27.3.
 
 ### Configure GitHub Packages feed (for fork contributors)
 

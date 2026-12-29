@@ -26,8 +26,8 @@ public interface IFirebaseUser
     /// <param name="credential">
     /// The credential, for example from <see cref="EmailAuthProvider"/> or <see cref="PhoneAuthProvider"/>.
     /// </param>
-    /// <returns>The linked user.</returns>
-    Task<IFirebaseUser> LinkWithCredentialAsync(AuthCredential credential);
+    /// <returns>The result with the linked user.</returns>
+    Task<AuthResult> LinkWithCredentialAsync(AuthCredential credential);
 
     /// <summary>
     /// Reauthenticates the user with a fresh credential, for operations that require a recent sign-in.
@@ -40,8 +40,8 @@ public interface IFirebaseUser
     /// <param name="credential">
     /// The credential, for example from <see cref="EmailAuthProvider"/> or <see cref="PhoneAuthProvider"/>.
     /// </param>
-    /// <returns>The reauthenticated user.</returns>
-    Task<IFirebaseUser> ReauthenticateAsync(AuthCredential credential);
+    /// <returns>The result with the reauthenticated user.</returns>
+    Task<AuthResult> ReauthenticateAsync(AuthCredential credential);
 
     /// <summary>
     /// Reloads the user from the backend.

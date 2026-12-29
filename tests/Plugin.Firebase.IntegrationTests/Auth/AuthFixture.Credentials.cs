@@ -27,6 +27,21 @@ namespace Plugin.Firebase.IntegrationTests.Auth
 
 
         [Fact]
+        public async Task reports_created_user_as_new()
+        {
+            var sut = CrossFirebaseAuth.Current;
+            var email = IntegrationTestData.UniqueEmail("new-user");
+
+            var result = await sut.CreateUserAsync(email, IntegrationTestUsers.DefaultPassword);
+            await using var testUser = AuthTestUserScope.TrackCurrentUser(sut);
+
+            Assert.Equal(email, result.User!.Email);
+            Assert.True(result.AdditionalUserInfo!.IsNewUser);
+            Assert.Null(result.Credential);
+        }
+
+
+        [Fact]
         public async Task signs_in_user_via_email_and_password()
         {
             var sut = CrossFirebaseAuth.Current;
@@ -34,11 +49,13 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             await using var createdUser = await AuthTestUserScope.CreateWithEmailAndPasswordAsync(sut, email);
             await sut.SignOutAsync();
 
-            var user = await sut.SignInWithEmailAndPasswordAsync(email, IntegrationTestUsers.DefaultPassword);
+            var result = await sut.SignInWithEmailAndPasswordAsync(email, IntegrationTestUsers.DefaultPassword);
 
-            Assert.Equal(email, user.Email);
-            Assert.Equal(createdUser.User.Uid, user.Uid);
+            Assert.Equal(email, result.User!.Email);
+            Assert.Equal(createdUser.User.Uid, result.User!.Uid);
             Assert.Equal(email, sut.CurrentUser!.Email);
+            Assert.False(result.AdditionalUserInfo!.IsNewUser);
+            Assert.Null(result.Credential);
         }
 
 
@@ -50,10 +67,10 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             await using var createdUser = await AuthTestUserScope.CreateWithEmailAndPasswordAsync(sut, email);
             await sut.SignOutAsync();
 
-            var user = await sut.SignInWithCredentialAsync(
+            var result = await sut.SignInWithCredentialAsync(
                 EmailAuthProvider.GetCredential(email, IntegrationTestUsers.DefaultPassword));
 
-            Assert.Equal(createdUser.User.Uid, user.Uid);
+            Assert.Equal(createdUser.User.Uid, result.User!.Uid);
             Assert.Equal(createdUser.User.Uid, sut.CurrentUser!.Uid);
         }
 
@@ -95,12 +112,12 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             await sut.SignOutAsync();
             var credential = CreateNativeEmailCredential(email, IntegrationTestUsers.DefaultPassword);
 
-            var user = await sut.SignInWithCredentialAsync(credential.ToAbstract());
+            var result = await sut.SignInWithCredentialAsync(credential.ToAbstract());
 
-            Assert.Equal(email, user.Email);
+            Assert.Equal(email, result.User!.Email);
             Assert.NotNull(sut.CurrentUser);
             Assert.Equal(email, sut.CurrentUser!.Email);
-            Assert.Equal(user.Uid, sut.CurrentUser!.Uid);
+            Assert.Equal(result.User!.Uid, sut.CurrentUser!.Uid);
         }
 
 
@@ -209,6 +226,25 @@ namespace Plugin.Firebase.IntegrationTests.Auth
 
 
         [Fact]
+        public async Task returns_current_user_when_signing_in_anonymously_again()
+        {
+            var sut = CrossFirebaseAuth.Current;
+            var first = await sut.SignInAnonymouslyAsync();
+            await using var testUser = AuthTestUserScope.TrackCurrentUser(sut);
+
+            var second = await sut.SignInAnonymouslyAsync();
+
+            Assert.True(first.AdditionalUserInfo!.IsNewUser);
+            Assert.Equal(first.User!.Uid, second.User!.Uid);
+#if ANDROID
+            Assert.False(second.AdditionalUserInfo!.IsNewUser);
+#else
+            Assert.Null(second.AdditionalUserInfo);
+#endif
+        }
+
+
+        [Fact]
         public async Task links_anonymous_user_with_email_credential()
         {
             var sut = CrossFirebaseAuth.Current;
@@ -217,13 +253,13 @@ namespace Plugin.Firebase.IntegrationTests.Auth
 
             var credential = EmailAuthProvider.GetCredential(email, IntegrationTestUsers.DefaultPassword);
 
-            var linkedUser = await sut.CurrentUser!.LinkWithCredentialAsync(credential);
+            var result = await sut.CurrentUser!.LinkWithCredentialAsync(credential);
 
-            Assert.Equal(anonymousUser.User.Uid, linkedUser.Uid);
+            Assert.Equal(anonymousUser.User.Uid, result.User!.Uid);
             Assert.Equal(anonymousUser.User.Uid, sut.CurrentUser!.Uid);
-            Assert.False(linkedUser.IsAnonymous);
+            Assert.False(result.User!.IsAnonymous);
             Assert.False(sut.CurrentUser!.IsAnonymous);
-            Assert.Equal(email, linkedUser.Email);
+            Assert.Equal(email, result.User!.Email);
             Assert.Equal(email, sut.CurrentUser!.Email);
         }
 
@@ -236,14 +272,14 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             var email = IntegrationTestData.UniqueEmail("native-link");
             var credential = CreateNativeEmailCredential(email, IntegrationTestUsers.DefaultPassword);
 
-            var linkedUser = await sut.CurrentUser!.LinkWithCredentialAsync(credential.ToAbstract());
+            var result = await sut.CurrentUser!.LinkWithCredentialAsync(credential.ToAbstract());
 
-            Assert.Equal(anonymousUser.User.Uid, linkedUser.Uid);
+            Assert.Equal(anonymousUser.User.Uid, result.User!.Uid);
             Assert.NotNull(sut.CurrentUser);
             Assert.Equal(anonymousUser.User.Uid, sut.CurrentUser!.Uid);
-            Assert.False(linkedUser.IsAnonymous);
+            Assert.False(result.User!.IsAnonymous);
             Assert.False(sut.CurrentUser!.IsAnonymous);
-            Assert.Equal(email, linkedUser.Email);
+            Assert.Equal(email, result.User!.Email);
             Assert.Equal(email, sut.CurrentUser!.Email);
         }
 
@@ -253,12 +289,12 @@ namespace Plugin.Firebase.IntegrationTests.Auth
         {
             var sut = CrossFirebaseAuth.Current;
             await using var user = await AuthTestUserScope.SignInAnonymouslyAsync(sut);
-            var linkedUser = await sut.CurrentUser!.LinkWithCredentialAsync(EmailAuthProvider.GetCredential(
+            var result = await sut.CurrentUser!.LinkWithCredentialAsync(EmailAuthProvider.GetCredential(
                 IntegrationTestData.UniqueEmail("unlink-provider"),
                 IntegrationTestUsers.DefaultPassword));
 
-            Assert.NotNull(linkedUser.ProviderInfos);
-            Assert.Contains(linkedUser.ProviderInfos, x => x.ProviderId == "password");
+            Assert.NotNull(result.User!.ProviderInfos);
+            Assert.Contains(result.User!.ProviderInfos, x => x.ProviderId == "password");
 
             Assert.NotNull(sut.CurrentUser);
             await sut.CurrentUser!.UnlinkAsync("password");
@@ -274,10 +310,10 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             var email = IntegrationTestData.UniqueEmail("reauth-email");
             await using var user = await AuthTestUserScope.CreateWithEmailAndPasswordAsync(sut, email);
 
-            var reauthenticatedUser = await sut.CurrentUser!.ReauthenticateAsync(
+            var result = await sut.CurrentUser!.ReauthenticateAsync(
                 EmailAuthProvider.GetCredential(email, IntegrationTestUsers.DefaultPassword));
 
-            Assert.Equal(user.User.Uid, reauthenticatedUser.Uid);
+            Assert.Equal(user.User.Uid, result.User!.Uid);
             Assert.Equal(user.User.Uid, sut.CurrentUser!.Uid);
         }
 

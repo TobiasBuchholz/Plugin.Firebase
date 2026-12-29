@@ -93,15 +93,15 @@ public interface IFirebaseAuth : IDisposable
     /// </summary>
     /// <param name="email">The user’s email address.</param>
     /// <param name="password">The user’s password.</param>
-    /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
-    Task<IFirebaseUser> CreateUserAsync(string email, string password);
+    /// <returns>The result with the signed in user.</returns>
+    Task<AuthResult> CreateUserAsync(string email, string password);
 
     /// <summary>
     /// Asynchronously signs in to Firebase with the given Auth token.
     /// </summary>
     /// <param name="token">A self-signed custom auth token.</param>
-    /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
-    Task<IFirebaseUser> SignInWithCustomTokenAsync(string token);
+    /// <returns>The result with the signed in user.</returns>
+    Task<AuthResult> SignInWithCustomTokenAsync(string token);
 
     /// <summary>
     /// Signs in with a credential.
@@ -109,31 +109,31 @@ public interface IFirebaseAuth : IDisposable
     /// <param name="credential">
     /// The credential, for example from <see cref="EmailAuthProvider"/> or <see cref="PhoneAuthProvider"/>.
     /// </param>
-    /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
-    Task<IFirebaseUser> SignInWithCredentialAsync(AuthCredential credential);
+    /// <returns>The result with the signed in user.</returns>
+    Task<AuthResult> SignInWithCredentialAsync(AuthCredential credential);
 
     /// <summary>
     /// Signs in using an email address and password.
     /// </summary>
     /// <param name="email">The user’s email address.</param>
     /// <param name="password">The user’s password.</param>
-    /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
-    Task<IFirebaseUser> SignInWithEmailAndPasswordAsync(string email, string password);
+    /// <returns>The result with the signed in user.</returns>
+    Task<AuthResult> SignInWithEmailAndPasswordAsync(string email, string password);
 
     /// <summary>
     /// Signs in using an email address and email sign-in link.
     /// </summary>
     /// <param name="email">The user’s email address.</param>
     /// <param name="link">The email sign-in link.</param>
-    /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
-    Task<IFirebaseUser> SignInWithEmailLinkAsync(string email, string link);
+    /// <returns>The result with the signed in user.</returns>
+    Task<AuthResult> SignInWithEmailLinkAsync(string email, string link);
 
     /// <summary>
     /// Asynchronously creates and becomes an anonymous user. If there is already an anonymous user signed in, that user will
     /// be returned instead. If there is any other existing user signed in, that user will be signed out.
     /// </summary>
-    /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
-    Task<IFirebaseUser> SignInAnonymouslyAsync();
+    /// <returns>The result with the signed in user.</returns>
+    Task<AuthResult> SignInAnonymouslyAsync();
 
     /// <summary>
     /// Sends a sign in with email link to provided email address.

@@ -27,7 +27,7 @@ namespace Plugin.Firebase.IntegrationTests.Auth
                 .CallAsync<CustomTokenResponseData>(requestJson);
 
             await auth.SignOutAsync();
-            var user = await auth.SignInWithCustomTokenAsync(response.Token);
+            var user = (await auth.SignInWithCustomTokenAsync(response.Token)).User!;
             await using var testUser = AuthTestUserScope.TrackCurrentUser(auth);
             var idTokenResult = await user.GetIdTokenResultAsync(forceRefresh: true);
 
@@ -53,7 +53,7 @@ namespace Plugin.Firebase.IntegrationTests.Auth
                 .CallAsync<CustomTokenResponseData>(requestJson);
 
             await auth.SignOutAsync();
-            var user = await auth.SignInWithCustomTokenAsync(response.Token);
+            var user = (await auth.SignInWithCustomTokenAsync(response.Token)).User!;
             await using var testUser = AuthTestUserScope.TrackCurrentUser(auth);
             var result = await user.GetIdTokenResultAsync(forceRefresh: true);
 
@@ -135,7 +135,7 @@ namespace Plugin.Firebase.IntegrationTests.Auth
                 .CallAsync<CustomTokenResponseData>(requestJson);
 
             await auth.SignOutAsync();
-            var user = await auth.SignInWithCustomTokenAsync(response.Token);
+            var user = (await auth.SignInWithCustomTokenAsync(response.Token)).User!;
             await using var testUser = AuthTestUserScope.TrackCurrentUser(auth);
             var result = await user.GetIdTokenResultAsync(forceRefresh: true);
 

@@ -1,4 +1,5 @@
 using Firebase.Auth;
+using Plugin.Firebase.Auth.Platforms.iOS.Extensions;
 using FirebaseAuth = Firebase.Auth.Auth;
 
 namespace Plugin.Firebase.Auth.Platforms.iOS.Email
@@ -13,11 +14,11 @@ namespace Plugin.Firebase.Auth.Platforms.iOS.Email
         /// </summary>
         /// <param name="email">The email address for the new user.</param>
         /// <param name="password">The password for the new user.</param>
-        /// <returns>A task containing the created Firebase user.</returns>
-        public async Task<IFirebaseUser> CreateUserAsync(string email, string password)
+        /// <returns>A task containing the result with the created Firebase user.</returns>
+        public async Task<AuthResult> CreateUserAsync(string email, string password)
         {
             var result = await FirebaseAuth.DefaultInstance!.CreateUserAsync(email, password);
-            return new FirebaseUserWrapper(result.User!);
+            return result.ToAbstract();
         }
     }
 }

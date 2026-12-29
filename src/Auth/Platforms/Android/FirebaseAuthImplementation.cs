@@ -52,65 +52,50 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
         return activityLocator() ?? throw new InvalidOperationException("Activity is null.");
     }
 
-    public async Task<IFirebaseUser> SignInWithCustomTokenAsync(string token)
+    public async Task<AuthResult> SignInWithCustomTokenAsync(string token)
     {
         var authResult = await FirebaseAuthExceptionFactory.Wrap(
             () => _firebaseAuth.SignInWithCustomTokenAsync(token)
         );
-        return FirebaseAuthInvariant.EnsureNotNull(
-            authResult.User,
-            "Firebase Auth returned a null user after sign-in with a custom token."
-        ).ToAbstract(authResult.AdditionalUserInfo);
+        return authResult.ToAbstract();
     }
 
     /// <inheritdoc/>
-    public async Task<IFirebaseUser> SignInWithCredentialAsync(AuthCredential credential)
+    public async Task<AuthResult> SignInWithCredentialAsync(AuthCredential credential)
     {
         var authResult = await FirebaseAuthExceptionFactory.Wrap(
             () => _firebaseAuth.SignInWithCredentialAsync(credential.ToNative())
         );
-        return FirebaseAuthInvariant.EnsureNotNull(
-            authResult.User,
-            "Firebase Auth returned a null user after sign-in with a credential."
-        ).ToAbstract(authResult.AdditionalUserInfo);
+        return authResult.ToAbstract();
     }
 
-    public async Task<IFirebaseUser> SignInWithEmailAndPasswordAsync(string email, string password)
+    public async Task<AuthResult> SignInWithEmailAndPasswordAsync(string email, string password)
     {
         var authResult = await FirebaseAuthExceptionFactory.Wrap(
             () => _firebaseAuth.SignInWithEmailAndPasswordAsync(email, password)
         );
-        return FirebaseAuthInvariant.EnsureNotNull(
-            authResult.User,
-            "Firebase Auth returned a null user after sign-in with email and password."
-        ).ToAbstract(authResult.AdditionalUserInfo);
+        return authResult.ToAbstract();
     }
 
-    public Task<IFirebaseUser> CreateUserAsync(string email, string password)
+    public Task<AuthResult> CreateUserAsync(string email, string password)
     {
         return FirebaseAuthExceptionFactory.Wrap(() => _emailAuth.CreateUserAsync(email, password));
     }
 
-    public async Task<IFirebaseUser> SignInWithEmailLinkAsync(string email, string link)
+    public async Task<AuthResult> SignInWithEmailLinkAsync(string email, string link)
     {
         var authResult = await FirebaseAuthExceptionFactory.Wrap(
             () => _firebaseAuth.SignInWithEmailLink(email, link).AsAsync<IAuthResult>()
         );
-        return FirebaseAuthInvariant.EnsureNotNull(
-            authResult.User,
-            "Firebase Auth returned a null user after email-link sign-in."
-        ).ToAbstract(authResult.AdditionalUserInfo);
+        return authResult.ToAbstract();
     }
 
-    public async Task<IFirebaseUser> SignInAnonymouslyAsync()
+    public async Task<AuthResult> SignInAnonymouslyAsync()
     {
         var authResult = await FirebaseAuthExceptionFactory.Wrap(
             () => _firebaseAuth.SignInAnonymouslyAsync()
         );
-        return FirebaseAuthInvariant.EnsureNotNull(
-            authResult.User,
-            "Firebase Auth returned a null user after anonymous sign-in."
-        ).ToAbstract(authResult.AdditionalUserInfo);
+        return authResult.ToAbstract();
     }
 
     public async Task SendSignInLink(string toEmail, CrossActionCodeSettings actionCodeSettings)

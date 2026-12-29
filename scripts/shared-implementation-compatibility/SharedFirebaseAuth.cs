@@ -10,12 +10,12 @@ public sealed class SharedFirebaseAuth : IFirebaseAuth
 {
     public Task<PhoneVerificationResult> VerifyPhoneNumberAsync(string phoneNumber, TimeSpan timeout, PhoneAuthResendToken? resendToken = null) => throw new NotImplementedException();
     public Task<PhoneVerificationResult> VerifyPhoneNumberAsync(string phoneNumber) => throw new NotImplementedException();
-    public Task<IFirebaseUser> CreateUserAsync(string email, string password) => throw new NotImplementedException();
-    public Task<IFirebaseUser> SignInWithCustomTokenAsync(string token) => throw new NotImplementedException();
-    public Task<IFirebaseUser> SignInWithCredentialAsync(AuthCredential credential) => throw new NotImplementedException();
-    public Task<IFirebaseUser> SignInWithEmailAndPasswordAsync(string email, string password) => throw new NotImplementedException();
-    public Task<IFirebaseUser> SignInWithEmailLinkAsync(string email, string link) => throw new NotImplementedException();
-    public Task<IFirebaseUser> SignInAnonymouslyAsync() => throw new NotImplementedException();
+    public Task<AuthResult> CreateUserAsync(string email, string password) => throw new NotImplementedException();
+    public Task<AuthResult> SignInWithCustomTokenAsync(string token) => throw new NotImplementedException();
+    public Task<AuthResult> SignInWithCredentialAsync(AuthCredential credential) => throw new NotImplementedException();
+    public Task<AuthResult> SignInWithEmailAndPasswordAsync(string email, string password) => throw new NotImplementedException();
+    public Task<AuthResult> SignInWithEmailLinkAsync(string email, string link) => throw new NotImplementedException();
+    public Task<AuthResult> SignInAnonymouslyAsync() => throw new NotImplementedException();
     public Task SendSignInLink(string toEmail, ActionCodeSettings actionCodeSettings) => throw new NotImplementedException();
     public Task SignOutAsync() => throw new NotImplementedException();
     public bool IsSignInWithEmailLink(string link) => throw new NotImplementedException();

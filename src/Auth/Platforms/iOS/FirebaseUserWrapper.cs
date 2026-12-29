@@ -39,27 +39,21 @@ public sealed class FirebaseUserWrapper : IFirebaseUser, IUserProfileChangeReque
     }
 
     /// <inheritdoc/>
-    public async Task<IFirebaseUser> LinkWithCredentialAsync(AuthCredential credential)
+    public async Task<AuthResult> LinkWithCredentialAsync(AuthCredential credential)
     {
         var authResult = await FirebaseAuthExceptionFactory.Wrap(
             () => _wrapped.LinkAsync(credential.ToNative())
         );
-        return FirebaseAuthInvariant.EnsureNotNull(
-            authResult.User,
-            "Firebase Auth returned a null user after linking a credential."
-        ).ToAbstract(authResult.AdditionalUserInfo);
+        return authResult.ToAbstract();
     }
 
     /// <inheritdoc/>
-    public async Task<IFirebaseUser> ReauthenticateAsync(AuthCredential credential)
+    public async Task<AuthResult> ReauthenticateAsync(AuthCredential credential)
     {
         var authResult = await FirebaseAuthExceptionFactory.Wrap(
             () => _wrapped.ReauthenticateAsync(credential.ToNative())
         );
-        return FirebaseAuthInvariant.EnsureNotNull(
-            authResult.User,
-            "Firebase Auth returned a null user after reauthentication."
-        ).ToAbstract(authResult.AdditionalUserInfo);
+        return authResult.ToAbstract();
     }
 
     /// <inheritdoc/>

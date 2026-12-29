@@ -65,6 +65,22 @@ Since code should be documenting itself you can also take a look at the followin
 - [tests/.../AuthFixture.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/Plugin.Firebase.IntegrationTests/Auth/AuthFixture.cs)
 - [sample/.../AuthService.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/sample/Playground/Common/Services/Auth/AuthService.cs)
 
+### Sign-in results
+
+The sign-in members, `CreateUserAsync`, `LinkWithCredentialAsync` and `ReauthenticateAsync` return an `AuthResult`, like the native [`AuthResult`](https://firebase.google.com/docs/reference/android/com/google/firebase/auth/AuthResult) on Android and [`AuthDataResult`](https://firebase.google.com/docs/reference/swift/firebaseauth/api/reference/Classes/AuthDataResult) on iOS.
+
+```csharp
+var result = await CrossFirebaseAuth.Current.SignInAnonymouslyAsync();
+var user = result.User;
+var isNewUser = result.AdditionalUserInfo?.IsNewUser;
+```
+
+The platforms differ in these ways:
+- `User` is nullable because the Android SDK declares it so. On iOS it is never `null`.
+- `AdditionalUserInfo` is `null` on iOS after linking an email or phone credential, and after an anonymous sign-in that returns the anonymous user who is already signed in.
+- `AdditionalUserInfo.ProviderId` is `null` on Android when there is no data from an identity provider, for example after a sign-in with an email address and password. iOS returns the ID of the sign-in provider, such as `password`, and an empty string after an anonymous or custom token sign-in.
+- The values in `AdditionalUserInfo.Profile` are converted like `IAuthTokenResult.Claims`. The .NET type of a number depends on the platform.
+
 ### Credentials
 
 Signing in, linking and reauthenticating with a credential takes two steps, as in the native SDKs: create the credential, then pass it to `SignInWithCredentialAsync` on `IFirebaseAuth`, or to `LinkWithCredentialAsync` or `ReauthenticateAsync` on `IFirebaseUser`. `UpdatePhoneNumberAsync` takes a phone credential, and throws `ArgumentException` for one of another provider.
@@ -98,10 +114,10 @@ using Plugin.Firebase.Auth.Platforms.Android.Extensions;
 using Plugin.Firebase.Auth.Platforms.iOS.Extensions;
 #endif
 
-var user = await CrossFirebaseAuth.Current.SignInWithCredentialAsync(nativeCredential.ToAbstract());
+var result = await CrossFirebaseAuth.Current.SignInWithCredentialAsync(nativeCredential.ToAbstract());
 ```
 
-`AuthCredential`, `EmailAuthProvider` and `PhoneAuthProvider` exist in both the `Plugin.Firebase.Auth` and the native `Firebase.Auth` namespace. A file that imports both needs an alias, such as `using NativeAuthCredential = Firebase.Auth.AuthCredential;`.
+`AuthCredential`, `EmailAuthProvider` and `PhoneAuthProvider`, and on iOS `AdditionalUserInfo`, exist in both the `Plugin.Firebase.Auth` and the native `Firebase.Auth` namespace. A file that imports both needs an alias, such as `using NativeAuthCredential = Firebase.Auth.AuthCredential;`.
 
 ### Updating profile data
 
@@ -126,7 +142,7 @@ The legacy `UpdateProfileAsync(string? displayName = "", string? photoUrl = "")`
 var result = await CrossFirebaseAuth.Current.VerifyPhoneNumberAsync("+15555550100");
 // ask the user for the code from the SMS
 var credential = PhoneAuthProvider.GetCredential(result.VerificationId!, code);
-var user = await CrossFirebaseAuth.Current.SignInWithCredentialAsync(credential);
+var authResult = await CrossFirebaseAuth.Current.SignInWithCredentialAsync(credential);
 ```
 
 Android differs from iOS in these ways:
@@ -277,6 +293,24 @@ If you signed in or linked with a native credential through the native SDK, you 
 
 Apps that implement or mock the interfaces need to add `IFirebaseAuth.SignInWithCredentialAsync`, `IFirebaseUser.LinkWithCredentialAsync` and `IFirebaseUser.ReauthenticateAsync`, and remove the members above.
 
+### Sign-in results
+
+The sign-in members and `CreateUserAsync` return an [`AuthResult`](#sign-in-results) instead of the user:
+
+```csharp
+// Before
+var user = await auth.SignInWithEmailAndPasswordAsync(email, password);
+
+// After
+var result = await auth.SignInWithEmailAndPasswordAsync(email, password);
+var user = result.User;
+```
+
+- `User` can be `null` on Android if the native result has no user. The plugin no longer throws `FirebaseException` in that case.
+- `CreateUserAsync` of the `EmailAuth` platform classes returns an `AuthResult` too.
+- The platform extensions `ToAbstract` for a native user and for a native `IUserInfo` no longer have the `additionalUserInfo` parameter. The one for `IUserInfo` used the profile's `email` entry when the provider had no email address. Read it from `AdditionalUserInfo.Profile` instead.
+- Apps that implement or mock `IFirebaseAuth` need to change the return types. `AuthResult` and `AdditionalUserInfo` have public constructors.
+
 ### Password reset email
 
 `SendPasswordResetEmailAsync()` without an email address is removed. It has no native counterpart, and it threw `FirebaseException` when no user was signed in or the user had no email address:
@@ -377,6 +411,7 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
   - **Breaking:** `VerifyPhoneNumberAsync` returns a `PhoneVerificationResult` with the verification ID. Remove `SignInWithPhoneNumberVerificationCodeAsync` and `LinkWithPhoneNumberVerificationCodeAsync`. Create a credential with `PhoneAuthProvider` and pass it to `SignInWithCredentialAsync` or `CurrentUser.LinkWithCredentialAsync` (#896).
   - **Breaking:** `IFirebaseUser.UpdatePhoneNumberAsync` takes an `AuthCredential` instead of a verification ID and code.
   - **Breaking:** Remove `SendPasswordResetEmailAsync()`. Pass the email address to `SendPasswordResetEmailAsync(email)` (#1083).
+  - **Breaking:** The sign-in members and `CreateUserAsync` return an `AuthResult` with the user, the additional user info and the credential of the native result. Remove the `additionalUserInfo` parameters of the `ToAbstract` platform extensions (#1086).
   - Add `AuthCredential`, `EmailAuthProvider`, `PhoneAuthProvider`, `IFirebaseAuth.SignInWithCredentialAsync`, `IFirebaseUser.LinkWithCredentialAsync` and `IFirebaseUser.ReauthenticateAsync` (#1050).
   - Add `IFirebaseUser.ReloadAsync()`.
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within 60 seconds. See the migration notes above.

@@ -91,10 +91,10 @@ public class UserProfileChangeRequestTests
 
         public Task UpdatePasswordAsync(string password) => Task.CompletedTask;
 
-        public Task<IFirebaseUser> LinkWithCredentialAsync(AuthCredential credential) =>
+        public Task<AuthResult> LinkWithCredentialAsync(AuthCredential credential) =>
             throw new NotImplementedException();
 
-        public Task<IFirebaseUser> ReauthenticateAsync(AuthCredential credential) =>
+        public Task<AuthResult> ReauthenticateAsync(AuthCredential credential) =>
             throw new NotImplementedException();
 
         public Task ReloadAsync() => Task.CompletedTask;

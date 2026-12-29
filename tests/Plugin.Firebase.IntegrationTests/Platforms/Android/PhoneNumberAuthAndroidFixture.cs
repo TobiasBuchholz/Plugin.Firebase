@@ -232,9 +232,9 @@ public sealed class PhoneNumberAuthAndroidFixture
 
     private static async Task AssertSignsInAsync(IFirebaseAuth sut, PhoneVerificationResult result, string code)
     {
-        var user = await sut.SignInWithCredentialAsync(PhoneAuthProvider.GetCredential(result.VerificationId!, code));
+        var authResult = await sut.SignInWithCredentialAsync(PhoneAuthProvider.GetCredential(result.VerificationId!, code));
         await using var testUser = AuthTestUserScope.TrackCurrentUser(sut);
-        Assert.Equal(user.Uid, sut.CurrentUser!.Uid);
+        Assert.Equal(authResult.User!.Uid, sut.CurrentUser!.Uid);
     }
 
     private static async Task<IReadOnlyList<string>> GetAuthEmulatorCodesAsync(string phoneNumber)

@@ -27,6 +27,13 @@ public sealed class AuthService : IAuthService
         return RunAuthTask(_firebaseAuth.SignInAnonymouslyAsync(), signOutWhenFailed: true);
     }
 
+    private IObservable<Unit> RunAuthTask(Task<AuthResult> task, bool signOutWhenFailed = false)
+    {
+        return RunAuthTask(GetUserAsync(task), signOutWhenFailed);
+
+        static async Task<IFirebaseUser> GetUserAsync(Task<AuthResult> task) => (await task).User;
+    }
+
     private IObservable<Unit> RunAuthTask(Task<IFirebaseUser> task, bool signOutWhenFailed = false)
     {
         _isSignInRunningSubject.OnNext(true);

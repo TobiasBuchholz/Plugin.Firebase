@@ -22,10 +22,10 @@ namespace Plugin.Firebase.IntegrationTests.Auth
 
             Assert.True(sut.IsSignInWithEmailLink(emailLink));
 
-            var user = await sut.SignInWithEmailLinkAsync(email, emailLink);
+            var result = await sut.SignInWithEmailLinkAsync(email, emailLink);
             await using var testUser = AuthTestUserScope.TrackCurrentUser(sut);
 
-            Assert.Equal(email, user.Email);
+            Assert.Equal(email, result.User!.Email);
             Assert.Equal(email, sut.CurrentUser!.Email);
         }
 
@@ -39,10 +39,10 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             await sut.SendSignInLink(email, CreateActionCodeSettings());
             var emailLink = await GetLatestAuthEmulatorEmailLinkAsync(email, "EMAIL_SIGNIN");
 
-            var linkedUser = await sut.CurrentUser!.LinkWithCredentialAsync(
+            var result = await sut.CurrentUser!.LinkWithCredentialAsync(
                 EmailAuthProvider.GetCredentialWithLink(email, emailLink));
 
-            Assert.Equal(user.User.Uid, linkedUser.Uid);
+            Assert.Equal(user.User.Uid, result.User!.Uid);
             Assert.Equal(email, sut.CurrentUser!.Email);
         }
 
@@ -56,11 +56,11 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             await sut.SignOutAsync();
             var credential = await VerifyConfiguredPhoneNumberAsync(sut);
 
-            var user = await sut.SignInWithCredentialAsync(credential);
+            var result = await sut.SignInWithCredentialAsync(credential);
             await using var testUser = AuthTestUserScope.TrackCurrentUser(sut, deleteOnDispose: false);
 
-            Assert.NotNull(user);
-            Assert.Equal(user.Uid, sut.CurrentUser!.Uid);
+            Assert.NotNull(result.User);
+            Assert.Equal(result.User!.Uid, sut.CurrentUser!.Uid);
         }
 
 
@@ -90,9 +90,9 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             await using var user = await AuthTestUserScope.SignInAnonymouslyAsync(sut);
             var credential = await VerifyConfiguredPhoneNumberAsync(sut);
 
-            var linkedUser = await sut.CurrentUser!.LinkWithCredentialAsync(credential);
+            var result = await sut.CurrentUser!.LinkWithCredentialAsync(credential);
 
-            Assert.Equal(sut.CurrentUser!.Uid, linkedUser.Uid);
+            Assert.Equal(sut.CurrentUser!.Uid, result.User!.Uid);
             Assert.Contains(sut.CurrentUser!.ProviderInfos ?? Array.Empty<ProviderInfo>(), x => x.ProviderId == "phone");
         }
 

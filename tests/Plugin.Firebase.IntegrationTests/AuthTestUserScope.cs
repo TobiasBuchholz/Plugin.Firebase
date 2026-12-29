@@ -51,10 +51,10 @@ internal sealed class AuthTestUserScope : IAsyncDisposable
     {
         IFirebaseUser user;
         try {
-            user = await auth.SignInWithEmailAndPasswordAsync(email, password);
+            user = (await auth.SignInWithEmailAndPasswordAsync(email, password)).User!;
         } catch(CrossPlatformFirebaseAuthException signInException) {
             try {
-                user = await auth.CreateUserAsync(email, password);
+                user = (await auth.CreateUserAsync(email, password)).User!;
             } catch(CrossPlatformFirebaseAuthException createException) {
                 throw new AggregateException(
                     $"Sign-in and account creation both failed for {email}.",
@@ -82,8 +82,8 @@ internal sealed class AuthTestUserScope : IAsyncDisposable
         IFirebaseAuth auth,
         bool deleteOnDispose = true)
     {
-        var user = await auth.SignInAnonymouslyAsync();
-        return new AuthTestUserScope(auth, user, null, null, deleteOnDispose);
+        var result = await auth.SignInAnonymouslyAsync();
+        return new AuthTestUserScope(auth, result.User!, null, null, deleteOnDispose);
     }
 
     public static AuthTestUserScope TrackCurrentUser(
@@ -121,7 +121,7 @@ internal sealed class AuthTestUserScope : IAsyncDisposable
         }
 
         if(!string.IsNullOrWhiteSpace(_email) && !string.IsNullOrWhiteSpace(_password)) {
-            _user = await _auth.SignInWithEmailAndPasswordAsync(_email, _password);
+            _user = (await _auth.SignInWithEmailAndPasswordAsync(_email, _password)).User;
         }
     }
 }

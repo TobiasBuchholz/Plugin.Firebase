@@ -1,15 +1,16 @@
 using Firebase.Auth;
+using Plugin.Firebase.Auth.Platforms.Android.Extensions;
 
 namespace Plugin.Firebase.Auth.Platforms.Android.Email;
 
 public sealed class EmailAuth
 {
-    public async Task<IFirebaseUser> CreateUserAsync(string email, string password)
+    public async Task<AuthResult> CreateUserAsync(string email, string password)
     {
         var result = await FirebaseAuth.Instance.CreateUserWithEmailAndPasswordAsync(
             email,
             password
         );
-        return new FirebaseUserWrapper(result.User!);
+        return result.ToAbstract();
     }
 }

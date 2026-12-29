@@ -7,36 +7,40 @@ namespace Plugin.Firebase.Auth.Platforms.Android.Extensions;
 
 public static class FirebaseAuthExtensions
 {
-    public static FirebaseUserWrapper ToAbstract(
-        this FirebaseUser @this,
-        IAdditionalUserInfo? additionalUserInfo = null
-    )
+    public static FirebaseUserWrapper ToAbstract(this FirebaseUser @this)
     {
         return new FirebaseUserWrapper(@this);
     }
 
-    public static ProviderInfo ToAbstract(
-        this IUserInfo @this,
-        IAdditionalUserInfo? additionalUserInfo = null
-    )
+    public static AuthResult ToAbstract(this IAuthResult @this)
+    {
+        return new AuthResult(
+            @this.User?.ToAbstract(),
+            @this.AdditionalUserInfo?.ToAbstract(),
+            @this.Credential?.ToAbstract()
+        );
+    }
+
+    public static AdditionalUserInfo ToAbstract(this IAdditionalUserInfo @this)
+    {
+        return new AdditionalUserInfo(
+            @this.IsNewUser,
+            @this.ProviderId,
+            @this.Profile?.ToDictionary()!,
+            @this.Username
+        );
+    }
+
+    public static ProviderInfo ToAbstract(this IUserInfo @this)
     {
         return new ProviderInfo(
             @this.Uid,
             @this.ProviderId,
             @this.DisplayName,
-            @this.Email ?? GetEmailFromAdditionalUserInfo(additionalUserInfo),
+            @this.Email,
             @this.PhoneNumber,
             @this.PhotoUrl?.ToString()
         );
-    }
-
-    private static string? GetEmailFromAdditionalUserInfo(IAdditionalUserInfo? additionalUserInfo)
-    {
-        var profile = additionalUserInfo?.Profile;
-        if(profile != null && profile.ContainsKey("email")) {
-            return profile["email"]?.ToString();
-        }
-        return null;
     }
 
     public static NativeActionCodeSettings? ToNative(this ActionCodeSettings @this)

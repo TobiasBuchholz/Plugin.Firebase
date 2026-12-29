@@ -1,8 +1,8 @@
 # CI/CD Guidance
 
 This repo targets multiple TFMs (`net10.0`, `net10.0-android`, `net10.0-ios` and the matching `net11.0`
-frameworks). CI can be kept lightweight by building `net10.0` only, and optionally adding Android/iOS
-builds on macOS.
+frameworks). CI can be kept lightweight by building `net10.0` only, and optionally adding Android and
+iOS builds.
 
 ## Suggested CI stages
 1) **Restore + build (net10.0 only)**
@@ -14,8 +14,9 @@ builds on macOS.
 3) **Android build (optional)**  
    Requires Android SDK, JDK 21, and `dotnet workload restore`.
 
-4) **iOS build (optional, macOS)**  
-   Requires Xcode + iOS workload.
+4) **iOS build (optional)**  
+   Class libraries compile on Windows or macOS with the iOS workload. Building or running an app requires macOS and
+   Xcode.
 
 5) **Integration tests (manual/device)**  
    Run on real devices using local Firebase configs.
@@ -61,6 +62,8 @@ npm audit fix --package-lock-only
 Then run `npm ci` and `npm run build` in the same folder before committing.
 
 ## Repository workflows
-- CI (build + unit tests): `.github/workflows/ci.yml`
+- CI: `.github/workflows/ci.yml`
+  - `build` (Windows): all packages for every target framework, and the shared implementation check
+  - `test` (Linux): unit tests, CloudMessaging trimming and Crashlytics compatibility
 - Emulator integration tests (pull requests and manual): `.github/workflows/integration-emulators.yml`
 - Sample app builds (manual): `.github/workflows/sample-android.yml`, `.github/workflows/sample-ios.yml`

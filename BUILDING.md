@@ -152,8 +152,4 @@ Harness notes:
 If you have multiple Xcode versions installed, make sure the selected Xcode matches the installed .NET iOS workload. The workload set pinned in `global.json` builds the sample and integration test apps with the iOS 27.3 SDK pack, which requires Xcode 27.3. You can either switch globally with `xcode-select --switch ...` or scope a single command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 
 ## Formatting
-```
-dotnet format Plugin.Firebase.sln
-```
-
-For more options (e.g., formatting only modified files), see [CONTRIBUTING.md / Formatting modified files](CONTRIBUTING.md#formatting-modified-files).
+Follow [Formatting modified files](CONTRIBUTING.md#formatting-modified-files) to run `dotnet format` on the files changed relative to the PR target.

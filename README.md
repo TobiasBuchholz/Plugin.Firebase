@@ -234,7 +234,7 @@ As of .NET 10 and the AdamE Firebase iOS bindings 12.x, Native AOT needs the tri
 
 ## Contributions
 
-You are welcome to contribute to this project by creating a [Pull Request](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests). See `CONTRIBUTING.md` and `BUILDING.md` for contribution and build guidance. The project contains an .editorconfig file that handles the code formatting, so please apply the formatting rules by running `dotnet format Plugin.Firebase.sln` in the console before creating a Pull Request (see [dotnet-format docs](https://github.com/dotnet/format) or [this video](https://www.youtube.com/watch?v=lGvP9SZ98vM&t) for more information).
+Pull requests are welcome. See the [contribution guide](CONTRIBUTING.md) to [choose the PR target](CONTRIBUTING.md#choose-the-pr-target) and [format the changed files](CONTRIBUTING.md#formatting-modified-files). See [BUILDING.md](BUILDING.md) for build and test instructions.
 
 ## License
 

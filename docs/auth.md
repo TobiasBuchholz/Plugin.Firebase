@@ -379,6 +379,7 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
   - Add `IFirebaseUser.ReloadAsync()`.
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within 60 seconds. See the migration notes above.
   - Android: add a `VerifyPhoneNumberAsync` overload that takes the timeout and a resend token, to request a new SMS, and hand out the credential that Android retrieves itself (#896, #1066).
+  - Android: `SignInWithEmailLinkAsync` returns the user of the native result instead of `CurrentUser` (#1085).
   - `GetClaim<T>` converts numeric claims to any requested numeric or enum type on both platforms, truncates fractional values toward zero, throws `OverflowException` for out-of-range values, and throws `InvalidCastException` instead of coercing claims between JSON types (issues #709, #710).
   - iOS: `GetClaim<T>` throws `KeyNotFoundException` for a missing claim, as on Android, instead of `NullReferenceException` (#778).
   - iOS: a JSON `null` inside a list claim is kept, or throws `ArgumentNullException` for a non-nullable element type, instead of always throwing `NullReferenceException` (#777).

@@ -90,13 +90,13 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
 
     public async Task<IFirebaseUser> SignInWithEmailLinkAsync(string email, string link)
     {
-        await FirebaseAuthExceptionFactory.Wrap(async () => {
-            await _firebaseAuth.SignInWithEmailLink(email, link);
-        });
+        var authResult = await FirebaseAuthExceptionFactory.Wrap(
+            () => _firebaseAuth.SignInWithEmailLink(email, link).AsAsync<IAuthResult>()
+        );
         return FirebaseAuthInvariant.EnsureNotNull(
-            _firebaseAuth.CurrentUser,
-            "Firebase Auth returned a null current user after email-link sign-in."
-        ).ToAbstract();
+            authResult.User,
+            "Firebase Auth returned a null user after email-link sign-in."
+        ).ToAbstract(authResult.AdditionalUserInfo);
     }
 
     public async Task<IFirebaseUser> SignInAnonymouslyAsync()

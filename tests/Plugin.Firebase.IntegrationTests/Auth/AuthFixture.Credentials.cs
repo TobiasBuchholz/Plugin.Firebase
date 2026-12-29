@@ -55,6 +55,11 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             Assert.Equal(createdUser.User.Uid, result.User!.Uid);
             Assert.Equal(email, sut.CurrentUser!.Email);
             Assert.False(result.AdditionalUserInfo!.IsNewUser);
+#if ANDROID
+            Assert.Null(result.AdditionalUserInfo!.ProviderId);
+#elif IOS
+            Assert.Equal("password", result.AdditionalUserInfo!.ProviderId);
+#endif
             Assert.Null(result.Credential);
         }
 
@@ -134,6 +139,14 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             );
 
             AuthAssertions.NativeAuthExceptionCaptured(ex);
+            // a real backend with email enumeration protection reports another code
+            if(IntegrationTestEnvironment.ShouldUseAuthEmulator) {
+#if ANDROID
+                Assert.Equal("ERROR_WRONG_PASSWORD", ex.NativeErrorCode);
+#elif IOS
+                Assert.Equal("WrongPassword", ex.NativeErrorCode);
+#endif
+            }
         }
 
 
@@ -148,6 +161,14 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             );
 
             AuthAssertions.NativeAuthExceptionCaptured(ex);
+            // a real backend with email enumeration protection reports another code
+            if(IntegrationTestEnvironment.ShouldUseAuthEmulator) {
+#if ANDROID
+                Assert.Equal("ERROR_USER_NOT_FOUND", ex.NativeErrorCode);
+#elif IOS
+                Assert.Equal("UserNotFound", ex.NativeErrorCode);
+#endif
+            }
             Assert.Null(sut.CurrentUser);
         }
 
@@ -235,6 +256,11 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             var second = await sut.SignInAnonymouslyAsync();
 
             Assert.True(first.AdditionalUserInfo!.IsNewUser);
+#if ANDROID
+            Assert.Null(first.AdditionalUserInfo!.ProviderId);
+#elif IOS
+            Assert.Equal("", first.AdditionalUserInfo!.ProviderId);
+#endif
             Assert.Equal(first.User!.Uid, second.User!.Uid);
 #if ANDROID
             Assert.False(second.AdditionalUserInfo!.IsNewUser);

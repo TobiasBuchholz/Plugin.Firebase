@@ -13,6 +13,8 @@ Do **not** include private app details, proprietary business context, or secrets
 
 ## Key guardrails
 - **Thin wrapper philosophy**: Favor 1:1 mappings of native APIs. See [Design Philosophy](CONTRIBUTING.md#design-philosophy-thin-wrapper).
+- **No invented behavior**: no plugin state, guards, fallbacks, constructed errors or workarounds for native SDK defects. The only state allowed is what a task needs in order to complete. See [API design principles](CONTRIBUTING.md#api-design-principles).
+- **Breaking changes**: prefer the right shape to compatibility and don't stage a break. See [Breaking changes](CONTRIBUTING.md#breaking-changes).
 - Follow `.editorconfig` formatting rules; run `dotnet format Plugin.Firebase.sln` before PRs.
 - Never commit secrets (Firebase config files, signing keys, tokens).
 - Keep changes minimal and scoped; avoid app-specific assumptions.
@@ -29,8 +31,9 @@ Do **not** include private app details, proprietary business context, or secrets
 ## AI workflow
 1) **Understand the scope**: Read the relevant docs in `docs/` plus the target feature area in `src/`.
 2) **Reference design principles**: Review [Design Philosophy](CONTRIBUTING.md#design-philosophy-thin-wrapper) and [API design principles](CONTRIBUTING.md#api-design-principles).
-3) **Propose change set**: Design a small, verifiable change before editing code.
-4) **Keep it documented**: Ensure public API changes are explicit and documented per [Documentation](CONTRIBUTING.md#documentation).
+3) **Check native first**: Establish what each native SDK does from its reference or source, and say how you verified it (source reading, device run, or not verified). When a behavior looks wrong, check whether it sits on a concept the plugin invented before proposing a fix for the symptom.
+4) **Propose change set**: Design a small, verifiable change before editing code.
+5) **Keep it documented**: Ensure public API changes are explicit and documented per [Documentation](CONTRIBUTING.md#documentation).
 
 ## Integration test workflow
 - Before changing `tests/Plugin.Firebase.IntegrationTests`, read `tests/Plugin.Firebase.IntegrationTests/README.md` and `tests/Plugin.Firebase.IntegrationTests/ACCEPTANCE_COVERAGE.md`.

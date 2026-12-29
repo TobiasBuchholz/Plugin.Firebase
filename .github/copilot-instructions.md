@@ -4,8 +4,9 @@ This repository is public open source. Keep contributions generic and reusable.
 Do **not** include app-specific business context, private data, secrets, or tokens.
 
 ## Scope
-- Prefer small, reviewable, non-breaking changes.
-- Avoid changing public APIs unless explicitly required and documented.
+- Prefer small, reviewable changes.
+- Follow the [API design principles](../CONTRIBUTING.md#api-design-principles): mirror the native APIs and don't invent behavior.
+- For public API changes, follow [Breaking changes](../CONTRIBUTING.md#breaking-changes): prefer the right shape to compatibility, don't stage a break, and write a migration note.
 - If you change behavior or APIs, update the relevant docs in `docs/` and/or `README.md`.
 
 ## Build & test

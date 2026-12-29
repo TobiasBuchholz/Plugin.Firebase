@@ -77,10 +77,13 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
 
     public async Task<IFirebaseUser> SignInWithEmailAndPasswordAsync(string email, string password)
     {
-        var credential = await FirebaseAuthExceptionFactory.Wrap(
-            () => _emailAuth.GetCredentialAsync(email, password)
+        var authResult = await FirebaseAuthExceptionFactory.Wrap(
+            () => _firebaseAuth.SignInWithEmailAndPasswordAsync(email, password)
         );
-        return await SignInWithCredentialAsync(credential.ToAbstract());
+        return FirebaseAuthInvariant.EnsureNotNull(
+            authResult.User,
+            "Firebase Auth returned a null user after sign-in with email and password."
+        ).ToAbstract(authResult.AdditionalUserInfo);
     }
 
     public Task<IFirebaseUser> CreateUserAsync(string email, string password)

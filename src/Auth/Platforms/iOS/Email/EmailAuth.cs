@@ -1,7 +1,5 @@
 using Firebase.Auth;
 using FirebaseAuth = Firebase.Auth.Auth;
-using NativeAuthCredential = Firebase.Auth.AuthCredential;
-using NativeEmailAuthProvider = Firebase.Auth.EmailAuthProvider;
 
 namespace Plugin.Firebase.Auth.Platforms.iOS.Email
 {
@@ -10,17 +8,6 @@ namespace Plugin.Firebase.Auth.Platforms.iOS.Email
     /// </summary>
     public sealed class EmailAuth
     {
-        /// <summary>
-        /// Gets a Firebase credential for email/password authentication.
-        /// </summary>
-        /// <param name="email">The user's email address.</param>
-        /// <param name="password">The user's password.</param>
-        /// <returns>A task containing the authentication credential.</returns>
-        public Task<NativeAuthCredential> GetCredentialAsync(string email, string password)
-        {
-            return Task.FromResult(NativeEmailAuthProvider.GetCredentialFromPassword(email, password));
-        }
-
         /// <summary>
         /// Creates a new user account with the specified email and password.
         /// </summary>

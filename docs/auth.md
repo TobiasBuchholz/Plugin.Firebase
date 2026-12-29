@@ -271,6 +271,8 @@ await auth.ReloadCurrentUserAsync();
 await auth.CurrentUser!.ReloadAsync();
 ```
 
+The platform classes `EmailAuth` no longer have `GetCredentialAsync`. Use `EmailAuthProvider.GetCredential(email, password)`.
+
 If you signed in or linked with a native credential through the native SDK, you can wrap it with `ToAbstract()` and pass it to the plugin instead. See [Native provider credentials](#native-provider-credentials). In files that import both `Firebase.Auth` and `Plugin.Firebase.Auth`, the names `AuthCredential`, `EmailAuthProvider` and `PhoneAuthProvider` are now ambiguous and need an alias.
 
 Apps that implement or mock the interfaces need to add `IFirebaseAuth.SignInWithCredentialAsync`, `IFirebaseUser.LinkWithCredentialAsync` and `IFirebaseUser.ReauthenticateAsync`, and remove the members above.
@@ -379,6 +381,7 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
   - Add `IFirebaseUser.ReloadAsync()`.
   - Android: `VerifyPhoneNumberAsync` completes when the code is sent and faults on verification failure, or with `TimeoutException` if the native SDK reports nothing within 60 seconds. See the migration notes above.
   - Android: add a `VerifyPhoneNumberAsync` overload that takes the timeout and a resend token, to request a new SMS, and hand out the credential that Android retrieves itself (#896, #1066).
+  - `SignInWithEmailAndPasswordAsync` calls the native sign-in with email and password instead of signing in with a credential. Remove `GetCredentialAsync` from the `EmailAuth` platform classes (#1084).
   - Android: `SignInWithEmailLinkAsync` returns the user of the native result instead of `CurrentUser` (#1085).
   - `GetClaim<T>` converts numeric claims to any requested numeric or enum type on both platforms, truncates fractional values toward zero, throws `OverflowException` for out-of-range values, and throws `InvalidCastException` instead of coercing claims between JSON types (issues #709, #710).
   - iOS: `GetClaim<T>` throws `KeyNotFoundException` for a missing claim, as on Android, instead of `NullReferenceException` (#778).

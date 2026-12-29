@@ -140,7 +140,6 @@ namespace Plugin.Firebase.IntegrationTests.Auth
         {
             var sut = CrossFirebaseAuth.Current;
 
-            // sign-in rejects the email while it creates the credential, sign-up in the native call itself
             await AssertEmptyEmailAsync(
                 () => sut.SignInWithEmailAndPasswordAsync("", IntegrationTestUsers.DefaultPassword));
             await AssertEmptyEmailAsync(

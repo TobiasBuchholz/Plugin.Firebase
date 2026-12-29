@@ -118,6 +118,8 @@ dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTe
 
 The emulator wrapper runs those commands inside `firebase emulators:exec` and seeds Auth. It allows 120 seconds for Functions discovery by default (override with `FUNCTIONS_DISCOVERY_TIMEOUT`) and uses ten-minute DeviceRunners connection and data timeouts.
 
+The wrapper prints a fresh results directory under `artifacts/test-results/<platform>/` for each run. It uses Ruby with the `rexml` gem to read that run's `test-results.trx`. If the file is missing, invalid, or shows zero passing tests, the wrapper fails even when `dotnet test` exits successfully.
+
 ```
 scripts/run-integration-emulators.sh android
 DEVICE_ID=<simulator-udid> scripts/run-integration-emulators.sh ios

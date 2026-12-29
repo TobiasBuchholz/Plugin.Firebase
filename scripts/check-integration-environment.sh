@@ -88,6 +88,10 @@ check_common_environment() {
   require_command node
   require_command npm
   require_command firebase
+  require_command ruby
+  if command -v ruby >/dev/null 2>&1 && ! ruby -rrexml/document -e '' 2>/dev/null; then
+    add_error "Ruby needs the rexml gem to validate DeviceRunners TRX results."
+  fi
 
   require_file "${project_path}"
   require_file "${functions_dir}/package.json"

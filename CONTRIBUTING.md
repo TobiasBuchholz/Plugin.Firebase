@@ -102,7 +102,7 @@ Maintainers may prefer to handle version bumps as part of the release process. I
 At minimum, validate compilation for the relevant targets:
 
 ```sh
-dotnet build src/Auth/Auth.csproj -f net10.0 -p:TargetFrameworks=net10.0
+dotnet build src/Auth/Auth.csproj -f net10.0 -p:TargetFrameworks=net10.0 -p:MSBuildEnableWorkloadResolver=false
 dotnet build src/Auth/Auth.csproj -f net10.0-android -p:TargetFrameworks=net10.0-android
 dotnet build src/Auth/Auth.csproj -f net10.0-ios -p:TargetFrameworks=net10.0-ios
 ```

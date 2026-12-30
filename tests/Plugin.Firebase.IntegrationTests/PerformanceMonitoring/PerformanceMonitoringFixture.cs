@@ -75,6 +75,7 @@ public sealed class PerformanceMonitoringFixture
     public void records_custom_trace_attributes_and_metrics()
     {
         var trace = CrossFirebasePerformanceMonitoring.Current.NewTrace("test_custom_trace_contract");
+        Assert.NotNull(trace);
         var started = false;
 
         try {
@@ -104,6 +105,7 @@ public sealed class PerformanceMonitoringFixture
     public void records_started_custom_trace_metrics()
     {
         var trace = CrossFirebasePerformanceMonitoring.Current.StartTrace("test_started_trace_contract");
+        Assert.NotNull(trace);
 
         try {
             PerformanceAssertions.TraceName(trace, "test_started_trace_contract");
@@ -162,6 +164,21 @@ public sealed class PerformanceMonitoringFixture
 
             PerformanceAssertions.InactiveHttpMetricContract(sut.NewHttpMetric(url, HttpMethod.Get));
             PerformanceAssertions.InactiveHttpMetricContract(sut.NewHttpMetric(new Uri(url), HttpMethod.Get));
+
+#if IOS
+            // With this runtime setting off, the binding constructor returns an object with a zero handle and does
+            // not throw.
+            var throwOnInitFailure = ObjCRuntime.Class.ThrowOnInitFailure;
+            try {
+                ObjCRuntime.Class.ThrowOnInitFailure = false;
+
+                PerformanceAssertions.InactiveHttpMetricContract(sut.NewHttpMetric(url, HttpMethod.Get));
+                PerformanceAssertions.InactiveHttpMetricContract(sut.NewHttpMetric(new Uri(url), HttpMethod.Get));
+            }
+            finally {
+                ObjCRuntime.Class.ThrowOnInitFailure = throwOnInitFailure;
+            }
+#endif
 
             // Invalid arguments are still rejected.
             PerformanceAssertions.NullHttpMetricUriThrows(sut);
@@ -224,6 +241,7 @@ public sealed class PerformanceMonitoringFixture
     public void real_backend_accepts_custom_trace()
     {
         var trace = CrossFirebasePerformanceMonitoring.Current.NewTrace("test_real_backend_trace");
+        Assert.NotNull(trace);
         var started = false;
 
         try {

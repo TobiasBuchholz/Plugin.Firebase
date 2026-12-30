@@ -24,7 +24,7 @@ uses emulator-safe dummy Firebase options by default.
 ### Build without mobile workloads
 If you want to validate core code without Android/iOS toolchains:
 ```
-dotnet build src/Auth/Auth.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0
+dotnet build src/Auth/Auth.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0 -p:MSBuildEnableWorkloadResolver=false
 ```
 
 ## Unit tests

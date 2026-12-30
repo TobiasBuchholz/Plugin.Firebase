@@ -2,7 +2,7 @@
 
 ## Prerequisites
 - .NET 11 SDK version matching `global.json` (the packages target both `net10.0` and `net11.0`; the sample and integration test app target `net11.0`)
-- .NET 10 runtime (for the `net10.0` unit tests; the .NET 11 SDK does not include it)
+- .NET 10 runtime alongside the .NET 11 runtime included with the SDK. Unit tests run on both.
 - Android workload (for `net10.0-android` and `net11.0-android`)
 - iOS workload + Xcode (for `net10.0-ios` and `net11.0-ios`, macOS only)
 
@@ -25,6 +25,14 @@ uses emulator-safe dummy Firebase options by default.
 If you want to validate core code without Android/iOS toolchains:
 ```
 dotnet build src/Auth/Auth.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0
+```
+
+## Unit tests
+
+Run the shared unit tests on both `net10.0` and `net11.0` with the matching plugin assemblies.
+
+```sh
+dotnet test tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj
 ```
 
 ## Tests (integration)

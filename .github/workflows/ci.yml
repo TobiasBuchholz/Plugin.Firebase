@@ -67,8 +67,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          # global.json selects the .NET 11 SDK. The .NET 10 SDK is installed for its runtime,
-          # which the net10.0 unit tests run on.
+          # global.json selects the .NET 11 SDK. The unit tests need both runtimes.
           dotnet-version: |
             10.0.x
             11.0.x
@@ -83,11 +82,11 @@ jobs:
           dotnet workload install maui-android --source https://api.nuget.org/v3/index.json
           dotnet workload list
 
-      # TargetFrameworks also applies to the referenced plugin projects, whose iOS targets can't be restored on Linux.
-      - name: Run unit tests
+      # Limit referenced projects to desktop targets. Preserve the inner quotes so MSBuild reads one list.
+      - name: Run unit tests on .NET 10 and .NET 11
         run: |
-          dotnet restore tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj -p:TargetFrameworks=net10.0
-          dotnet test tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0 --no-restore
+          dotnet restore tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj '-p:TargetFrameworks="net10.0;net11.0"'
+          dotnet test tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj -c Release '-p:TargetFrameworks="net10.0;net11.0"' --no-restore
 
       - name: Validate CloudMessaging trimming
         run: scripts/validate-cloudmessaging-trimming.sh

@@ -5,7 +5,7 @@ This repo builds Firebase iOS/Android libraries and NuGet packages using .NET.
 ## Prerequisites
 
 - .NET 11 SDK (see `global.json`; the packages target both `net10.0` and `net11.0`, and the sample and integration test app target `net11.0`)
-- .NET 10 runtime (for the `net10.0` unit tests; the .NET 11 SDK does not include it)
+- .NET 10 runtime alongside the .NET 11 runtime included with the SDK. Unit tests run on both.
 - Xcode (for iOS components on macOS, and for building or running iOS apps)
 - Android SDK (for Android components)
 
@@ -102,7 +102,8 @@ dotnet build Plugin.Firebase.sln
 
 ## Run tests
 
-Unit tests:
+The unit tests run on `net10.0` and `net11.0` by default. Each run uses the matching plugin assemblies.
+Append `-f net10.0` or `-f net11.0` to run just one target.
 
 ```sh
 dotnet test tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj

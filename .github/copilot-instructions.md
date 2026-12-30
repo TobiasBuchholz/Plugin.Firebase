@@ -22,7 +22,7 @@ Do **not** include app-specific business context, private data, secrets, or toke
 
 ## Platform notes
 Most projects are multi-targeted (`net10.0`, `net10.0-android`, `net10.0-ios` and the matching `net11.0` frameworks).
-Prefer validating `net10.0` in CI unless platform-specific changes require more.
+Run the shared unit tests on both `net10.0` and `net11.0` in CI.
 
 ## Integration tests
 - Before editing `tests/Plugin.Firebase.IntegrationTests`, read `tests/Plugin.Firebase.IntegrationTests/README.md`.

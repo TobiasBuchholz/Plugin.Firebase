@@ -11,13 +11,13 @@ internal static class CallbackThreadStart
     /// without waiting for it, and returns a task that ends like the one <paramref name="start"/> returns, or faults
     /// with what it throws.
     /// </summary>
-    public static Task Run(bool isOnCallbackThread, Func<Action, bool> post, Func<Task> start)
+    public static Task<T> Run<T>(bool isOnCallbackThread, Func<Action, bool> post, Func<Task<T>> start)
     {
         if(isOnCallbackThread) {
             return start();
         }
         // asynchronous continuations: nothing of the caller's runs on the callback thread
-        var started = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource<Task<T>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var posted = post(() => {
             try {
                 started.TrySetResult(start());

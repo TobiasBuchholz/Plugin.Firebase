@@ -64,8 +64,13 @@ npm audit fix --package-lock-only
 Then run `npm ci` and `npm run build` in the same folder before committing.
 
 ## Repository workflows
-- CI: `.github/workflows/ci.yml`
+- CI (`.github/workflows/ci.yml`) runs on pull requests, on pushes to `master` and `development` (including merges), and on demand.
   - `build` (Windows): all packages for every target framework, and the shared implementation check
   - `test` (Linux): unit tests, CloudMessaging trimming and Crashlytics compatibility
 - Emulator integration tests (pull requests and manual): `.github/workflows/integration-emulators.yml`
 - Sample app builds (manual): `.github/workflows/sample-android.yml`, `.github/workflows/sample-ios.yml`
+
+To validate the tip of `development` manually, run `gh workflow run ci.yml --ref development`.
+For a release, replace `development` with the branch or tag pointing to the release commit.
+Run `integration-emulators.yml` separately with the same `--ref` for device coverage.
+Check that each run's commit SHA matches the intended commit.

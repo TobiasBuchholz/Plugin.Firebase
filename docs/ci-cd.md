@@ -23,6 +23,8 @@ iOS builds.
 
 ## Example GitHub Actions steps (snippet)
 Set `TargetFrameworks` on both restore and test to limit the referenced plugin projects to `net10.0` and avoid requiring mobile workloads.
+The standalone Auth commands also disable workload resolution so they can run without the workload set pinned in the root `global.json`.
+Keep workload resolution enabled for Android and iOS builds.
 
 ```
 - uses: actions/setup-dotnet@v5
@@ -32,8 +34,8 @@ Set `TargetFrameworks` on both restore and test to limit the referenced plugin p
       10.x
       11.x
 - run: dotnet restore tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj -p:TargetFrameworks=net10.0
-- run: dotnet restore src/Auth/Auth.csproj -p:TargetFrameworks=net10.0
-- run: dotnet build src/Auth/Auth.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0 --no-restore
+- run: dotnet restore src/Auth/Auth.csproj -p:TargetFrameworks=net10.0 -p:MSBuildEnableWorkloadResolver=false
+- run: dotnet build src/Auth/Auth.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0 -p:MSBuildEnableWorkloadResolver=false --no-restore
 - run: dotnet test tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0 --no-restore
 ```
 

@@ -132,17 +132,28 @@ git ls-files --others --exclude-standard # Untracked
 
 If staging already contains A and your branch adds B, only B belongs in the issue PR, its formatting scope and its summary. Stage individual new files that belong to B with `git add -- <path>`.
 
-**If the worktree contains unrelated edits**, pass only the intended paths explicitly to `dotnet format Plugin.Firebase.sln --include`. Use a separate worktree if edits share a file.
+Formatting `Plugin.Firebase.sln` only covers files in the solution. C# files under `scripts/shared-implementation-compatibility/` belong to the standalone `SharedImplementationCompatibility.csproj`. Run the applicable commands below from the repository root.
 
-Otherwise, use Bash to collect the C# files that differ from the merge base, including staged and unstaged edits. This skips deletions and preserves spaces in paths. Skip the command when the list is empty because an empty `--include` formats the whole solution.
+**If the worktree contains unrelated edits**, pass only the intended paths explicitly after `--include` for each applicable command below. Use a separate worktree if edits share a file.
+
+Otherwise, use Bash to collect the C# files that differ from the merge base, including staged and unstaged edits. This skips deletions and preserves spaces in paths. Skip each command when its list is empty because an empty `--include` formats the entire solution or project.
 
 ```bash
-files=()
+compat_dir=scripts/shared-implementation-compatibility
+solution_files=()
+compat_files=()
 while IFS= read -r -d '' file; do
-  files+=("$file")
+  if [[ "$file" == "$compat_dir/"* ]]; then
+    compat_files+=("$file")
+  else
+    solution_files+=("$file")
+  fi
 done < <(git diff --name-only -z --diff-filter=ACMR "$start" -- '*.cs')
-if (( ${#files[@]} )); then
-  dotnet format Plugin.Firebase.sln --include "${files[@]}"
+if (( ${#solution_files[@]} )); then
+  dotnet format Plugin.Firebase.sln --include "${solution_files[@]}"
+fi
+if (( ${#compat_files[@]} )); then
+  dotnet format "$compat_dir/SharedImplementationCompatibility.csproj" --include "${compat_files[@]}"
 fi
 ```
 

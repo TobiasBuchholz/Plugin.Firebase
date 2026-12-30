@@ -22,6 +22,8 @@ iOS builds.
    Run on real devices using local Firebase configs.
 
 ## Example GitHub Actions steps (snippet)
+Set `TargetFrameworks` on both restore and test to limit the referenced plugin projects to `net10.0` and avoid requiring mobile workloads.
+
 ```
 - uses: actions/setup-dotnet@v5
   with:
@@ -29,10 +31,10 @@ iOS builds.
     dotnet-version: |
       10.x
       11.x
-- run: dotnet restore tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj
+- run: dotnet restore tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj -p:TargetFrameworks=net10.0
 - run: dotnet restore src/Auth/Auth.csproj -p:TargetFrameworks=net10.0
 - run: dotnet build src/Auth/Auth.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0 --no-restore
-- run: dotnet test tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj -c Release --no-restore
+- run: dotnet test tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0 --no-restore
 ```
 
 ## Publishing

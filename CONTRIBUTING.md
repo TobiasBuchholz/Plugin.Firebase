@@ -12,18 +12,45 @@ Plugin.Firebase aims to be a thin, cross-platform wrapper around the native Fire
 - Maintenance and testing costs stay low by avoiding additional business logic ownership.
 
 ## Quick start
-1) Fork the repo and create a feature branch.
-2) Make focused, scoped changes aligned with the design philosophy.
-3) Run formatting and relevant builds (see [Local Validation](#local-validation)).
-4) Update docs if APIs change.
-5) Add/adjust tests for behavior changes.
-6) Open a PR with a clear description.
+1. [Identify the PR target](#choose-the-pr-target) before editing. Fork the repository if needed and branch from the fetched target.
+2. Make one focused change, update the docs and add tests for behavior changes.
+3. [Format the changed files](#formatting-modified-files) and run [local validation](#local-validation).
+4. [Open the PR](#pr-expectations) against the selected target and report the results.
+
+## Choose the PR target
+
+For new work, use the branch designated by the issue or release tracker. If the target is unclear, confirm it with the maintainer before editing.
+
+| Change | Example source branch | Target |
+| --- | --- | --- |
+| Shared tooling or guidance for staging | `fix/device-test-reporting` | `staging/shared` |
+| One issue in a staged package | `fix/installation-token` | The designated package branch, e.g. `staging/installations-1` |
+| Consolidated shared or package work | `staging/shared` or `staging/installations-1` | `development` |
+| Direct contribution outside staging | `fix/standalone-issue` | `development` |
+
+For an **existing PR**, use its current base repository and branch. Look at the base on GitHub or run this with the repository and number from the PR URL.
+
+```sh
+gh api repos/TobiasBuchholz/Plugin.Firebase/pulls/1080 --jq '.base | [.repo.full_name, .ref] | @tsv'
+git remote -v
+```
+
+Match the fetch URL to that repository. In a fork, `origin` often points to your fork and `upstream` to the base repository. Set the values below for your PR and run the examples from the repository root in one Bash session.
+
+```sh
+repo=TobiasBuchholz/Plugin.Firebase
+remote=upstream
+target=staging/shared
+git fetch "$remote" "refs/heads/$target" && base=$(git rev-parse FETCH_HEAD)
+```
+
+Stop if the fetch fails. For new work, use `git switch -c my-change "$base"`. For an existing PR, check out its head branch. Repeat the fetch and `base` assignment before the final comparison or whenever the target changes.
 
 ## Development guidelines
 
 ### Code style & format
 - Follow `.editorconfig` rules.
-- Format code before PRs: `dotnet format Plugin.Firebase.sln`
+- [Format only the files in your change](#formatting-modified-files) before opening a PR.
 - Never commit secrets (Firebase configs, signing keys, tokens).
 - Avoid app-specific or proprietary context in code and docs.
 
@@ -94,19 +121,53 @@ Use the [Playground](sample/Playground) sample app for manual integration testin
 
 ## Formatting modified files
 
-Format all files changed on the current branch (compared to `origin/development`):
+Use the [fetched target](#choose-the-pr-target) to find the merge base with `HEAD`. The first diff shows the committed PR changes. Inspect local work separately. If Git cannot find a merge base, check the target and fetch any missing history before proceeding.
+
 ```sh
-dotnet format Plugin.Firebase.sln --include $(git diff --name-only origin/development...HEAD)
+start=$(git merge-base "$base" HEAD) && git diff "$start" HEAD
+git diff --cached                        # Staged
+git diff                                 # Unstaged
+git ls-files --others --exclude-standard # Untracked
 ```
 
-Format only staged files (not yet committed):
-```sh
-dotnet format Plugin.Firebase.sln --include $(git diff --name-only --cached)
+If staging already contains A and your branch adds B, only B belongs in the issue PR, its formatting scope and its summary. Stage individual new files that belong to B with `git add -- <path>`.
+
+**If the worktree contains unrelated edits**, pass only the intended paths explicitly to `dotnet format Plugin.Firebase.sln --include`. Use a separate worktree if edits share a file.
+
+Otherwise, use Bash to collect the C# files that differ from the merge base, including staged and unstaged edits. This skips deletions and preserves spaces in paths. Skip the command when the list is empty because an empty `--include` formats the whole solution.
+
+```bash
+files=()
+while IFS= read -r -d '' file; do
+  files+=("$file")
+done < <(git diff --name-only -z --diff-filter=ACMR "$start" -- '*.cs')
+if (( ${#files[@]} )); then
+  dotnet format Plugin.Firebase.sln --include "${files[@]}"
+fi
 ```
+
+Formatting changes files on disk. Check the diff again and stage only the intended edits.
 
 ## PR Expectations
 
-- **Keep PRs focused**: one feature or fix per PR.
+**Focused PRs.** Link the issue and any tracker, describe the change and its prerequisites, and list the checks run, results and gaps. Push your branch and select the base explicitly, for example `gh pr create --repo "$repo" --base "$target" --head my-change`. For a fork, use `--head your-login:my-change`.
+
+For staged work, the staging maintainer manages reviews and squash-merges each focused PR with its PR number and issue reference. Agents prepare the change, tests and documentation, report validation results and leave review requests and merges to the maintainer.
+
+**Consolidated PRs.** Compare the shared or package staging branch with the latest `development` using the same steps. Link the tracker and pair each component issue with its original PR so reviewers can follow the discussions and test results. Summarize the combined behavior, breaking changes, migration steps and dependencies. Repeat validation on the combined tree and record the tested commit and results.
+
+If validation produces warnings, run the same checks on the fetched target in a clean worktree with the same SDK and configuration. Report inherited warnings separately from new ones. Flag anything you could not verify.
+
+### Refresh a dependent branch
+
+Suppose your branch contains prerequisite A followed by B. The consolidated diff against `development` shows both. If A lands separately by squash merge, its new commit ID leaves the original A in the branch history.
+
+1. [Fetch the updated target](#choose-the-pr-target) and identify the last original commit of A on your branch.
+2. On a clean private branch, set `old_tip` to that original commit ID and run `git rebase --onto "$base" "$old_tip"` to replay only B. For a shared branch, coordinate with its owner or start a fresh branch at `"$base"` and cherry-pick only B's commits.
+3. Rerun the [merge-base comparison](#formatting-modified-files) and verify that only B remains. Repeat formatting and validation on the combined tree and update the PR summary.
+
+### Checklist
+
 - **Update docs** when public API changes (XML docs and `docs/*.md`).
 - **Add/adjust tests** for behavior changes:
   - Unit tests for app-logic or adapters.

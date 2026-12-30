@@ -89,7 +89,8 @@ public class FirestoreNumericConversionTests
         // Decimal targets.
         { 12345L, typeof(decimal), 12345m },
         { 12.5, typeof(decimal), 12.5m },
-        { -2.7, typeof(decimal), -2.7m },
+        // .NET 10 and .NET 11 convert this double to different decimal values.
+        { -2.7, typeof(decimal), Convert.ToDecimal(-2.7) },
         { ulong.MaxValue, typeof(decimal), 18446744073709551615m },
 
         // Enums convert through their underlying type, keeping in-range values that aren't members.

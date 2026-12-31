@@ -13,7 +13,7 @@ frameworks). The repository runs the shared unit tests on both .NET 10 and .NET 
 3) **Android build (optional)**  
    Requires Android SDK, JDK 21, and `dotnet workload restore`.
 
-4) **iOS build (optional)**  
+4) **iOS build (optional)**\
    Class libraries compile on Windows or macOS with the iOS workload. Building or running an app requires macOS and
    Xcode.
 

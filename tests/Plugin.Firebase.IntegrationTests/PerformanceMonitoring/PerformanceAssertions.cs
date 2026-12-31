@@ -66,6 +66,7 @@ internal static class PerformanceAssertions
             metric.SetRequestPayloadSize(10);
             metric.SetResponsePayloadSize(20);
             metric.SetResponseContentType("text/plain");
+            metric.SetResponseContentType(null);
 
             metric.RemoveAttribute(AttributeName);
             HttpMetricAttributeRemoved(metric);

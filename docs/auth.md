@@ -12,7 +12,7 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
 
 - Follow the instructions for the [basic setup](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/README.md#basic-setup)
 - Enable Authentication at your project in the [Firebase Console](https://console.firebase.google.com/).
-- For Google or Facebook sign-in, follow the [native credential instructions for your Auth version](#native-provider-credentials). The discontinued v3 packages `Plugin.Firebase.Auth.Google` and `Plugin.Firebase.Auth.Facebook` are incompatible with `Plugin.Firebase.Auth` 5.0 and later.
+- For Google or Facebook sign-in, follow the [native credential instructions](#native-provider-credentials). The discontinued v3 packages `Plugin.Firebase.Auth.Google` and `Plugin.Firebase.Auth.Facebook` are incompatible with `Plugin.Firebase.Auth` 5.0 and later.
 
 ### iOS specifics
 - Enable keychain entitlement in Entitlements.plist:
@@ -43,7 +43,7 @@ You can use [Firebase Authentication](https://firebase.google.com/docs/auth) to 
 
 - Make sure you have added the SHA-1 fingerprint matching the keystore you've used for signing the app bundle to the android project settings in the firebase console: 
 
-![firestore_poco.png](../art/project_settings_sha1.png)
+![SHA-1 certificate fingerprints in the Android app settings in Firebase Console](https://raw.githubusercontent.com/TobiasBuchholz/Plugin.Firebase/58f3b92cfb580ce3a7536619e202bffafc113abc/art/project_settings_sha1.png)
 
 - On Android, .NET MAUI 11 resolves `Xamarin.AndroidX.Credentials` 1.6.x, while `Xamarin.Firebase.Auth` 123.0.0 pulls in the 1.2.x Play Services provider. To avoid `NU1608`, reference a provider version that matches the Credentials version in your app. For example, with Credentials 1.6.0.1, add this to your `.csproj`:
 
@@ -65,13 +65,17 @@ Since code should be documenting itself you can also take a look at the followin
 - [tests/.../AuthFixture.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/Plugin.Firebase.IntegrationTests/Auth/AuthFixture.cs)
 - [sample/.../AuthService.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/sample/Playground/Common/Services/Auth/AuthService.cs)
 
+### Email-link sign-in
+
+Set `ActionCodeSettings.HandleCodeInApp` to `true` before calling `SendSignInLink`. Call `SignInWithEmailLinkAsync` only if `IsSignInWithEmailLink(link)` returns true. On iOS, violating either precondition terminates the app during [sending](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Auth/Auth.swift#L1224-L1227) or [sign-in](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Auth/Auth.swift#L2195-L2205).
+
 ### Native provider credentials
 
 Obtain a `Firebase.Auth.AuthCredential` in platform-specific code using the [provider SDK](https://firebase.google.com/docs/auth).
 
-**Plugin.Firebase.Auth 5.0.1 and earlier** — Use the native default Auth instance (`Firebase.Auth.FirebaseAuth.Instance` on Android or `Firebase.Auth.Auth.DefaultInstance` on iOS) to sign in. To link a credential, use that instance’s current user. The plugin reads the same auth state through `CrossFirebaseAuth.Current.CurrentUser`.
+You can use the native default Auth instance (`Firebase.Auth.FirebaseAuth.Instance` on Android or `Firebase.Auth.Auth.DefaultInstance` on iOS) to sign in, and that instance’s current user to link a credential. The plugin reads the same auth state through `CrossFirebaseAuth.Current.CurrentUser`.
 
-**Next Auth release** — The Android and iOS versions of `IFirebaseAuth` add `SignInWithCredentialAsync` and `LinkWithCredentialAsync`. Use these methods in platform-specific code for the plugin’s exception handling and user conversion.
+The Android and iOS versions of `IFirebaseAuth` also have `SignInWithCredentialAsync` and `LinkWithCredentialAsync`. Use these methods in platform-specific code for the plugin’s exception handling and user conversion.
 
 ```csharp
 using Plugin.Firebase.Auth;
@@ -91,18 +95,20 @@ If you use your own `IFirebaseAuth` implementation, these two methods throw `Not
 
 ### Updating profile data
 
-Use `UserProfileChangeRequest.Builder` when updating profile fields. Fields omitted from the request remain unchanged, `null` clears a field, and `""` is passed through to Firebase as an explicit value.
+Use `UserProfileChangeRequest.Builder` to select which profile fields to update. Fields omitted from the request remain unchanged, and `""` is passed through to Firebase as an explicit value.
 
 ```csharp
 await CrossFirebaseAuth.Current.CurrentUser.UpdateProfileAsync(
     new UserProfileChangeRequest.Builder()
         .SetDisplayName("Bruce Wayne")
-        .SetPhotoUrl(null)
+        .SetPhotoUrl("https://example.com/bruce.jpg")
         .Build()
 );
 ```
 
 The legacy `UpdateProfileAsync(string? displayName = "", string? photoUrl = "")` overload treats `""` as omitted and is obsolete.
+
+`null` removes the display name or photo URL from the account on Android. On iOS it only clears the value on the local user. The native SDK [leaves it out of the request](https://github.com/firebase/firebase-ios-sdk/blob/12.19.3/FirebaseAuth/Sources/Swift/Backend/RPC/SetAccountInfoRequest.swift#L143-L157), so the previous value returns when the user is reloaded with `ReloadAsync()`.
 
 ### Phone number verification
 
@@ -150,9 +156,15 @@ Native Firebase Auth failures are wrapped in `CrossPlatformFirebaseAuthException
 
 `FirebaseAuthErrorClassifier.TryClassify(...)` is an optional, best-effort helper for common failures such as invalid credentials, missing users, user collisions, weak passwords, recent-login requirements, and throttling. Call it explicitly in your app code when you want a simple cross-platform branch. When classification returns `null`, fall back to `NativeExceptionTypeName`, `NativeErrorDomain`, `NativeErrorCode`, `NativeErrorMessage`, or `InnerException`.
 
+Check for empty email and password inputs before calling Auth, as in this example.
+
 ```csharp
 public async Task<string?> SignInAsync(string email, string password)
 {
+    if(string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password)) {
+        return "Enter an email address and password.";
+    }
+
     try {
         await CrossFirebaseAuth.Current.SignInWithEmailAndPasswordAsync(email, password);
         return null;

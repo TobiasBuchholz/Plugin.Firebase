@@ -8,10 +8,10 @@ public interface IAuthService
     IObservable<Unit> SignInWithEmailAndPassword(string email, string password);
     IObservable<Unit> SendSignInLink(string toEmail);
     IObservable<Unit> SignInWithEmailLink(string email, string link);
-    IObservable<Unit> VerifyPhoneNumber(string phoneNumber);
-    IObservable<Unit> SignInWithPhoneNumberVerificationCode(string verificationCode);
+    IObservable<PhoneVerificationResult> VerifyPhoneNumber(string phoneNumber);
+    IObservable<Unit> SignInWithCredential(AuthCredential credential);
     IObservable<Unit> LinkWithEmailAndPassword(string email, string password);
-    IObservable<Unit> LinkWithPhoneNumberVerificationCode(string verificationCode);
+    IObservable<Unit> LinkWithCredential(AuthCredential credential);
     IObservable<Unit> UnlinkProvider(string providerId);
     IObservable<Unit> SignOut();
     IObservable<Unit> SendPasswordResetEmail();

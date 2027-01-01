@@ -91,12 +91,15 @@ public class UserProfileChangeRequestTests
 
         public Task UpdatePasswordAsync(string password) => Task.CompletedTask;
 
-        public Task ReauthenticateWithEmailAndPasswordAsync(string email, string password) =>
-            Task.CompletedTask;
+        public Task<AuthResult> LinkWithCredentialAsync(AuthCredential credential) =>
+            throw new NotImplementedException();
+
+        public Task<AuthResult> ReauthenticateAsync(AuthCredential credential) =>
+            throw new NotImplementedException();
 
         public Task ReloadAsync() => Task.CompletedTask;
 
-        public Task UpdatePhoneNumberAsync(string verificationId, string smsCode) => Task.CompletedTask;
+        public Task UpdatePhoneNumberAsync(AuthCredential credential) => Task.CompletedTask;
 
 #pragma warning disable CS0618
         public Task UpdateProfileAsync(string? displayName = "", string? photoUrl = "")

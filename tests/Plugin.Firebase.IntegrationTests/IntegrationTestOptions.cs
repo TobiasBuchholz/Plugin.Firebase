@@ -20,10 +20,6 @@ internal static class IntegrationTestOptions
     public const string PhoneAuthNumberAndroidSystemPropertyName = "debug.pluginfirebase.phone.number";
     public const string PhoneAuthCodeEnvironmentVariableName = "PLUGIN_FIREBASE_PHONE_AUTH_CODE";
     public const string PhoneAuthCodeAndroidSystemPropertyName = "debug.pluginfirebase.phone.code";
-    public const string PhoneAuthVerificationIdEnvironmentVariableName =
-        "PLUGIN_FIREBASE_PHONE_AUTH_VERIFICATION_ID";
-    public const string PhoneAuthVerificationIdAndroidSystemPropertyName =
-        "debug.pluginfirebase.phone.verification_id";
 
     public const string UseAuthEmulatorEnvironmentVariableName = "PLUGIN_FIREBASE_USE_AUTH_EMULATOR";
     public const string UseAuthEmulatorAndroidSystemPropertyName = "debug.pluginfirebase.auth.use";

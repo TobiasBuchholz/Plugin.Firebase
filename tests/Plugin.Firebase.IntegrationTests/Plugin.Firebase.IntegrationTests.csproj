@@ -155,7 +155,6 @@
         <_GeneratedAndroidEnvironment Include="$([MSBuild]::Escape('PLUGIN_FIREBASE_RUN_PHONE_AUTH_TESTS=$(PLUGIN_FIREBASE_RUN_PHONE_AUTH_TESTS)'))" Condition="'$(PLUGIN_FIREBASE_RUN_PHONE_AUTH_TESTS)' != ''" />
         <_GeneratedAndroidEnvironment Include="$([MSBuild]::Escape('PLUGIN_FIREBASE_PHONE_AUTH_NUMBER=$(PLUGIN_FIREBASE_PHONE_AUTH_NUMBER)'))" Condition="'$(PLUGIN_FIREBASE_PHONE_AUTH_NUMBER)' != ''" />
         <_GeneratedAndroidEnvironment Include="$([MSBuild]::Escape('PLUGIN_FIREBASE_PHONE_AUTH_CODE=$(PLUGIN_FIREBASE_PHONE_AUTH_CODE)'))" Condition="'$(PLUGIN_FIREBASE_PHONE_AUTH_CODE)' != ''" />
-        <_GeneratedAndroidEnvironment Include="$([MSBuild]::Escape('PLUGIN_FIREBASE_PHONE_AUTH_VERIFICATION_ID=$(PLUGIN_FIREBASE_PHONE_AUTH_VERIFICATION_ID)'))" Condition="'$(PLUGIN_FIREBASE_PHONE_AUTH_VERIFICATION_ID)' != ''" />
 
         <_GeneratedAndroidEnvironment Include="$([MSBuild]::Escape('PLUGIN_FIREBASE_USE_AUTH_EMULATOR=$(PLUGIN_FIREBASE_USE_AUTH_EMULATOR)'))" Condition="'$(PLUGIN_FIREBASE_USE_AUTH_EMULATOR)' != ''" />
         <_GeneratedAndroidEnvironment Include="$([MSBuild]::Escape('PLUGIN_FIREBASE_AUTH_EMULATOR_HOST=$(PLUGIN_FIREBASE_AUTH_EMULATOR_HOST)'))" Condition="'$(PLUGIN_FIREBASE_AUTH_EMULATOR_HOST)' != ''" />

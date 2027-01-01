@@ -1,6 +1,8 @@
 using Firebase.Auth;
 using Plugin.Firebase.Core.Platforms.iOS.Extensions;
 using NativeActionCodeSettings = Firebase.Auth.ActionCodeSettings;
+using NativeAdditionalUserInfo = Firebase.Auth.AdditionalUserInfo;
+using NativeAuthCredential = Firebase.Auth.AuthCredential;
 using NativeUserMetadata = Firebase.Auth.UserMetadata;
 
 namespace Plugin.Firebase.Auth.Platforms.iOS.Extensions;
@@ -14,44 +16,56 @@ public static class FirebaseAuthExtensions
     /// Converts a native iOS Firebase User to a cross-platform FirebaseUserWrapper.
     /// </summary>
     /// <param name="this">The native iOS Firebase User to convert.</param>
-    /// <param name="additionalUserInfo">Optional additional user info from the authentication result.</param>
     /// <returns>A cross-platform FirebaseUserWrapper instance.</returns>
-    public static FirebaseUserWrapper ToAbstract(
-        this User @this,
-        AdditionalUserInfo? additionalUserInfo = null
-    )
+    public static FirebaseUserWrapper ToAbstract(this User @this)
     {
         return new FirebaseUserWrapper(@this);
+    }
+
+    /// <summary>
+    /// Converts a native iOS AuthDataResult to a cross-platform AuthResult.
+    /// </summary>
+    /// <param name="this">The native iOS auth data result to convert.</param>
+    /// <returns>A cross-platform AuthResult instance.</returns>
+    public static AuthResult ToAbstract(this AuthDataResult @this)
+    {
+        return new AuthResult(
+            @this.User.ToAbstract(),
+            @this.AdditionalUserInfo?.ToAbstract(),
+            @this.Credential?.ToAbstract()
+        );
+    }
+
+    /// <summary>
+    /// Converts native iOS additional user info to a cross-platform AdditionalUserInfo.
+    /// </summary>
+    /// <param name="this">The native iOS additional user info to convert.</param>
+    /// <returns>A cross-platform AdditionalUserInfo instance.</returns>
+    public static AdditionalUserInfo ToAbstract(this NativeAdditionalUserInfo @this)
+    {
+        return new AdditionalUserInfo(
+            @this.IsNewUser,
+            @this.ProviderId,
+            @this.Profile?.ToDictionary()!,
+            @this.Username
+        );
     }
 
     /// <summary>
     /// Converts a native iOS Firebase IUserInfo to a cross-platform ProviderInfo.
     /// </summary>
     /// <param name="this">The native iOS Firebase user info to convert.</param>
-    /// <param name="additionalUserInfo">Optional additional user info that may contain the email.</param>
     /// <returns>A cross-platform ProviderInfo instance.</returns>
-    public static ProviderInfo ToAbstract(
-        this IUserInfo @this,
-        AdditionalUserInfo? additionalUserInfo = null
-    )
+    public static ProviderInfo ToAbstract(this IUserInfo @this)
     {
         return new ProviderInfo(
             @this.Uid,
             @this.ProviderId,
             @this.DisplayName,
-            @this.Email ?? GetEmailFromAdditionalUserInfo(additionalUserInfo),
+            @this.Email,
             @this.PhoneNumber,
             @this.PhotoUrl?.AbsoluteString
         );
-    }
-
-    private static string? GetEmailFromAdditionalUserInfo(AdditionalUserInfo? additionalUserInfo)
-    {
-        var profile = additionalUserInfo?.Profile;
-        if(profile != null && profile.ContainsKey(new NSString("email"))) {
-            return profile["email"]?.ToString();
-        }
-        return null;
     }
 
     /// <summary>
@@ -77,6 +91,26 @@ public static class FirebaseAuthExtensions
             );
         }
         return settings;
+    }
+
+    /// <summary>
+    /// Wraps a native iOS credential for shared code.
+    /// </summary>
+    /// <param name="this">The native credential, for example one built with a token from another sign-in SDK.</param>
+    /// <returns>A credential that holds the native one.</returns>
+    public static AuthCredential ToAbstract(this NativeAuthCredential @this)
+    {
+        return new AuthCredential(@this, @this.Provider);
+    }
+
+    /// <summary>
+    /// Returns the native iOS credential that <paramref name="this"/> holds.
+    /// </summary>
+    /// <param name="this">The credential to unwrap.</param>
+    /// <returns>The native iOS credential.</returns>
+    public static NativeAuthCredential ToNative(this AuthCredential @this)
+    {
+        return (NativeAuthCredential) @this.Native;
     }
 
     /// <summary>

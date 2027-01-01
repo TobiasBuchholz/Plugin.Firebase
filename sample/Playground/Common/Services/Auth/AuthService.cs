@@ -27,6 +27,13 @@ public sealed class AuthService : IAuthService
         return RunAuthTask(_firebaseAuth.SignInAnonymouslyAsync(), signOutWhenFailed: true);
     }
 
+    private IObservable<Unit> RunAuthTask(Task<AuthResult> task, bool signOutWhenFailed = false)
+    {
+        return RunAuthTask(GetUserAsync(task), signOutWhenFailed);
+
+        static async Task<IFirebaseUser> GetUserAsync(Task<AuthResult> task) => (await task).User;
+    }
+
     private IObservable<Unit> RunAuthTask(Task<IFirebaseUser> task, bool signOutWhenFailed = false)
     {
         _isSignInRunningSubject.OnNext(true);
@@ -52,26 +59,26 @@ public sealed class AuthService : IAuthService
             signOutWhenFailed: true);
     }
 
-    public IObservable<Unit> VerifyPhoneNumber(string phoneNumber)
+    public IObservable<PhoneVerificationResult> VerifyPhoneNumber(string phoneNumber)
     {
         return _firebaseAuth.VerifyPhoneNumberAsync(phoneNumber).ToObservable();
     }
 
-    public IObservable<Unit> SignInWithPhoneNumberVerificationCode(string verificationCode)
+    public IObservable<Unit> SignInWithCredential(AuthCredential credential)
     {
         return RunAuthTask(
-            _firebaseAuth.SignInWithPhoneNumberVerificationCodeAsync(verificationCode),
+            _firebaseAuth.SignInWithCredentialAsync(credential),
             signOutWhenFailed: true);
     }
 
     public IObservable<Unit> LinkWithEmailAndPassword(string email, string password)
     {
-        return RunAuthTask(_firebaseAuth.LinkWithEmailAndPasswordAsync(email, password));
+        return LinkWithCredential(EmailAuthProvider.GetCredential(email, password));
     }
 
-    public IObservable<Unit> LinkWithPhoneNumberVerificationCode(string verificationCode)
+    public IObservable<Unit> LinkWithCredential(AuthCredential credential)
     {
-        return RunAuthTask(_firebaseAuth.LinkWithPhoneNumberVerificationCodeAsync(verificationCode));
+        return RunAuthTask(_firebaseAuth.CurrentUser.LinkWithCredentialAsync(credential));
     }
 
     public IObservable<Unit> UnlinkProvider(string providerId)
@@ -111,7 +118,7 @@ public sealed class AuthService : IAuthService
 
     public IObservable<Unit> SendPasswordResetEmail()
     {
-        return _firebaseAuth.SendPasswordResetEmailAsync().ToObservable();
+        return _firebaseAuth.SendPasswordResetEmailAsync(_firebaseAuth.CurrentUser.Email).ToObservable();
     }
 
     private void HandleUserSignedOut()

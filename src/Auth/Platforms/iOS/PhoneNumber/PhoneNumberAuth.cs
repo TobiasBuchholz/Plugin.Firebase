@@ -1,4 +1,5 @@
 using Firebase.Auth;
+using NativePhoneAuthProvider = Firebase.Auth.PhoneAuthProvider;
 
 namespace Plugin.Firebase.Auth.Platforms.iOS.PhoneNumber;
 
@@ -9,15 +10,14 @@ namespace Plugin.Firebase.Auth.Platforms.iOS.PhoneNumber;
 public sealed class PhoneNumberAuth : NSObject, IAuthUIDelegate
 {
     private UIViewController? _viewController;
-    private string? _verificationId;
 
     /// <summary>
     /// Initiates phone number verification by sending an SMS code to the specified phone number.
     /// </summary>
     /// <param name="viewController">A view controller in the window that should present the reCAPTCHA UI.</param>
     /// <param name="phoneNumber">The phone number to verify in E.164 format.</param>
-    /// <returns>A task that completes when the verification SMS has been sent.</returns>
-    public Task VerifyPhoneNumberAsync(UIViewController viewController, string phoneNumber)
+    /// <returns>The verification ID, once the verification SMS has been sent.</returns>
+    public Task<string> VerifyPhoneNumberAsync(UIViewController viewController, string phoneNumber)
     {
         return VerifyPhoneNumberAsync(
             phoneNumber,
@@ -25,37 +25,16 @@ public sealed class PhoneNumberAuth : NSObject, IAuthUIDelegate
         );
     }
 
-    internal Task VerifyPhoneNumberAsync(string phoneNumber)
+    internal Task<string> VerifyPhoneNumberAsync(string phoneNumber)
     {
         return VerifyPhoneNumberAsync(phoneNumber, new PhoneNumberAuth());
     }
 
     // Each verification gets its own UI delegate, which the native SDK releases when it is done, so
     // this long-lived instance never holds on to a view controller.
-    private async Task VerifyPhoneNumberAsync(string phoneNumber, PhoneNumberAuth uiDelegate)
+    private static Task<string> VerifyPhoneNumberAsync(string phoneNumber, PhoneNumberAuth uiDelegate)
     {
-        _verificationId = await PhoneAuthProvider.DefaultInstance.VerifyPhoneNumberAsync(
-            phoneNumber,
-            uiDelegate
-        );
-    }
-
-    /// <summary>
-    /// Gets a Firebase credential using the verification code received via SMS.
-    /// </summary>
-    /// <param name="verificationCode">The SMS verification code entered by the user.</param>
-    /// <returns>A task containing the phone authentication credential.</returns>
-    /// <exception cref="InvalidOperationException">Thrown when VerifyPhoneNumberAsync has not been called first.</exception>
-    public Task<PhoneAuthCredential> GetCredentialAsync(string verificationCode)
-    {
-        if(_verificationId is null) {
-            throw new InvalidOperationException(
-                "VerifyPhoneNumberAsync must be called before GetCredentialAsync."
-            );
-        }
-        return Task.FromResult(
-            PhoneAuthProvider.DefaultInstance.GetCredential(_verificationId, verificationCode)
-        );
+        return NativePhoneAuthProvider.DefaultInstance.VerifyPhoneNumberAsync(phoneNumber, uiDelegate);
     }
 
     /// <summary>

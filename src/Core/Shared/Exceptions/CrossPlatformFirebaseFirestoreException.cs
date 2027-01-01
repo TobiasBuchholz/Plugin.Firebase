@@ -4,15 +4,17 @@ namespace Plugin.Firebase.Core.Exceptions;
 /// Cross-platform wrapper for native Firebase Firestore failures.
 /// </summary>
 /// <remarks>
-/// Plugin.Firebase.Firestore surfaces every failure the native SDK reports as a Firebase exception
-/// (Android) or an <c>NSError</c> (iOS) as this type, with the native exception as
-/// <see cref="Exception.InnerException"/>. The native metadata is passed through:
+/// Plugin.Firebase.Firestore surfaces every Java exception (Android) or <c>NSError</c> (iOS) that the native SDK
+/// throws or reports from a wrapped call as this type, with the native exception as
+/// <see cref="Exception.InnerException"/>. On Android that includes exceptions that aren't Firebase ones, for example
+/// a <c>java.lang.IllegalArgumentException</c> for an invalid field path. The native metadata is passed through:
 /// <list type="bullet">
 /// <item><description>
 /// Android: <see cref="CrossPlatformFirebaseException.NativeExceptionTypeName"/> is the Java canonical
 /// class name, for example <c>com.google.firebase.firestore.FirebaseFirestoreException</c>;
 /// <see cref="CrossPlatformFirebaseException.NativeErrorCode"/> is the
-/// <c>FirebaseFirestoreException.Code</c> name, for example <c>INVALID_ARGUMENT</c>; and
+/// <c>FirebaseFirestoreException.Code</c> name, for example <c>INVALID_ARGUMENT</c>, or <see langword="null"/>
+/// for an exception that isn't a <c>FirebaseFirestoreException</c>; and
 /// <see cref="CrossPlatformFirebaseException.NativeErrorDomain"/> is <see langword="null"/>.
 /// </description></item>
 /// <item><description>

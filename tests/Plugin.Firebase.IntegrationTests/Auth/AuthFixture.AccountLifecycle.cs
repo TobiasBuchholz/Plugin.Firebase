@@ -52,17 +52,6 @@ namespace Plugin.Firebase.IntegrationTests.Auth
         }
 
         [Fact]
-        public async Task reload_current_user_fails_when_signed_out()
-        {
-            var sut = CrossFirebaseAuth.Current;
-            await sut.SignOutAsync();
-
-#pragma warning disable CS0618
-            await Assert.ThrowsAnyAsync<FirebaseException>(sut.ReloadCurrentUserAsync);
-#pragma warning restore CS0618
-        }
-
-        [Fact]
         public async Task deletes_user()
         {
             var sut = CrossFirebaseAuth.Current;

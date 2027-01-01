@@ -53,7 +53,8 @@ public interface IFirebaseFirestore : IDisposable
     /// <see cref="Exception.InnerException"/>: an exception of your own that wraps a failed read aborts the transaction
     /// without a retry, like any other exception. A
     /// <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseFirestoreException"/> that doesn't carry a native
-    /// Firestore error, for example one you construct yourself, also aborts the transaction without a retry, and the
+    /// Firestore error, for example one you construct yourself or, on Android, one whose
+    /// <see cref="Exception.InnerException"/> is a Java exception other than <c>FirebaseFirestoreException</c>, also aborts the transaction without a retry, and the
     /// returned task faults with it unchanged.
     /// </para>
     /// <para>

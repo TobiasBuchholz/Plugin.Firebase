@@ -79,6 +79,27 @@ public sealed partial class StorageFixture
         }
     }
 
+    [AndroidFact]
+    public async Task wraps_java_argument_exception_for_unsupported_list_max_results()
+    {
+        var reference = CrossFirebaseStorage.Current.GetReferenceFromPath("files_to_keep");
+
+        var exception = await Assert.ThrowsAsync<CrossPlatformFirebaseStorageException>(() => reference.ListAsync(0));
+
+        NativeExceptionAssertions.JavaIllegalArgument(exception);
+        Assert.Null(exception.NativeHttpResultCode);
+    }
+
+    [AndroidFact]
+    public void wraps_java_argument_exception_for_url_of_another_bucket()
+    {
+        var exception = Assert.Throws<CrossPlatformFirebaseStorageException>(
+            () => CrossFirebaseStorage.Current.GetReferenceFromUrl("gs://another-bucket.example.com/file.txt"));
+
+        NativeExceptionAssertions.JavaIllegalArgument(exception);
+        Assert.Null(exception.NativeHttpResultCode);
+    }
+
     private static IStorageReference MissingObjectReference()
     {
         return CrossFirebaseStorage

@@ -26,12 +26,21 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
         _firebaseAuth.UseAppLanguage();
     }
 
-    public async Task VerifyPhoneNumberAsync(string phoneNumber)
+    /// <inheritdoc/>
+    public Task<PhoneVerificationResult> VerifyPhoneNumberAsync(string phoneNumber)
     {
-        // The activity is looked up on the main thread when the verification starts. It isn't captured here: this await
-        // lasts until the verification ends, which can be minutes after the activity stopped.
-        await FirebaseAuthExceptionFactory.Wrap(
-            () => _phoneNumberAuth.VerifyPhoneNumberAsync(GetActivity, phoneNumber)
+        return VerifyPhoneNumberAsync(phoneNumber, PhoneNumberAuth.DefaultTimeout);
+    }
+
+    /// <inheritdoc/>
+    public Task<PhoneVerificationResult> VerifyPhoneNumberAsync(
+        string phoneNumber,
+        TimeSpan timeout,
+        PhoneAuthResendToken? resendToken = null)
+    {
+        // The activity is looked up on the main thread when the verification starts.
+        return FirebaseAuthExceptionFactory.Wrap(
+            () => _phoneNumberAuth.VerifyPhoneNumberAsync(GetActivity, phoneNumber, timeout, resendToken)
         );
     }
 
@@ -55,17 +64,11 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
         ).ToAbstract(authResult.AdditionalUserInfo);
     }
 
-    public async Task<IFirebaseUser> SignInWithPhoneNumberVerificationCodeAsync(string verificationCode)
-    {
-        var credential = await _phoneNumberAuth.GetCredentialAsync(verificationCode);
-        return await SignInWithCredentialAsync(credential);
-    }
-
     /// <inheritdoc/>
     public async Task<IFirebaseUser> SignInWithCredentialAsync(AuthCredential credential)
     {
         var authResult = await FirebaseAuthExceptionFactory.Wrap(
-            () => _firebaseAuth.SignInWithCredentialAsync(credential)
+            () => _firebaseAuth.SignInWithCredentialAsync(credential.ToNative())
         );
         return FirebaseAuthInvariant.EnsureNotNull(
             authResult.User,
@@ -75,8 +78,10 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
 
     public async Task<IFirebaseUser> SignInWithEmailAndPasswordAsync(string email, string password)
     {
-        var credential = await _emailAuth.GetCredentialAsync(email, password);
-        return await SignInWithCredentialAsync(credential);
+        var credential = await FirebaseAuthExceptionFactory.Wrap(
+            () => _emailAuth.GetCredentialAsync(email, password)
+        );
+        return await SignInWithCredentialAsync(credential.ToAbstract());
     }
 
     public Task<IFirebaseUser> CreateUserAsync(string email, string password)
@@ -106,64 +111,27 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
         ).ToAbstract(authResult.AdditionalUserInfo);
     }
 
-    public async Task<IFirebaseUser> LinkWithPhoneNumberVerificationCodeAsync(string verificationCode)
-    {
-        var credential = await _phoneNumberAuth.GetCredentialAsync(verificationCode);
-        return await LinkWithCredentialAsync(credential);
-    }
-
-    /// <inheritdoc/>
-    public async Task<IFirebaseUser> LinkWithCredentialAsync(AuthCredential credential)
-    {
-        var currentUser = _firebaseAuth.CurrentUser;
-        if(currentUser is null) {
-            throw new FirebaseException("CurrentUser is null. You need to be logged in to use this feature.");
-        }
-
-        var authResult = await FirebaseAuthExceptionFactory.Wrap(
-            () => currentUser.LinkWithCredentialAsync(credential)
-        );
-        return FirebaseAuthInvariant.EnsureNotNull(
-            authResult.User,
-            "Firebase Auth returned a null user after linking a credential."
-        ).ToAbstract(authResult.AdditionalUserInfo);
-    }
-
-    public async Task<IFirebaseUser> LinkWithEmailAndPasswordAsync(string email, string password)
-    {
-        var credential = await _emailAuth.GetCredentialAsync(email, password);
-        return await LinkWithCredentialAsync(credential);
-    }
-
     public async Task SendSignInLink(string toEmail, CrossActionCodeSettings actionCodeSettings)
     {
-        var nativeActionCodeSettings = actionCodeSettings.ToNative();
-        if(nativeActionCodeSettings is null) {
-            throw new InvalidOperationException("ActionCodeSettings.ToNative() returned null.");
-        }
-
         await FirebaseAuthExceptionFactory.Wrap(async () => {
+            var nativeActionCodeSettings = actionCodeSettings.ToNative();
+            if(nativeActionCodeSettings is null) {
+                throw new InvalidOperationException("ActionCodeSettings.ToNative() returned null.");
+            }
+
             await _firebaseAuth.SendSignInLinkToEmail(toEmail, nativeActionCodeSettings);
         });
     }
 
     public Task SignOutAsync()
     {
-        try {
-            _firebaseAuth.SignOut();
-            return Task.CompletedTask;
-        } catch(Exception e) when(FirebaseAuthExceptionFactory.IsNativeAuthException(e)) {
-            throw FirebaseAuthExceptionFactory.Create(e);
-        }
+        FirebaseAuthExceptionFactory.WrapCall(() => _firebaseAuth.SignOut());
+        return Task.CompletedTask;
     }
 
     public bool IsSignInWithEmailLink(string link)
     {
-        try {
-            return _firebaseAuth.IsSignInWithEmailLink(link);
-        } catch(Exception e) when(FirebaseAuthExceptionFactory.IsNativeAuthException(e)) {
-            throw FirebaseAuthExceptionFactory.Create(e);
-        }
+        return FirebaseAuthExceptionFactory.WrapCall(() => _firebaseAuth.IsSignInWithEmailLink(link));
     }
 
     public Task SendPasswordResetEmailAsync()
@@ -186,37 +154,24 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
         return FirebaseAuthExceptionFactory.Wrap(() => _firebaseAuth.SendPasswordResetEmailAsync(email));
     }
 
-    [Obsolete("Use CurrentUser.ReloadAsync() after checking CurrentUser is not null.")]
-    public async Task ReloadCurrentUserAsync()
-    {
-        var currentUser = _firebaseAuth.CurrentUser;
-        if(currentUser is null) {
-            throw new FirebaseException(
-                "CurrentUser is null. You need to be logged in to use this feature."
-            );
-        }
-
-        await FirebaseAuthExceptionFactory.Wrap(() => currentUser.ReloadAsync());
-    }
-
     public string? LanguageCode {
-        set => _firebaseAuth.LanguageCode = value;
+        set => FirebaseAuthExceptionFactory.WrapCall(() => { _firebaseAuth.LanguageCode = value; });
     }
 
     public void UseAppLanguage()
     {
-        _firebaseAuth.UseAppLanguage();
+        FirebaseAuthExceptionFactory.WrapCall(() => _firebaseAuth.UseAppLanguage());
     }
 
     public void UseEmulator(string host, int port)
     {
-        _firebaseAuth.UseEmulator(host, port);
+        FirebaseAuthExceptionFactory.WrapCall(() => _firebaseAuth.UseEmulator(host, port));
     }
 
     public IDisposable AddAuthStateListener(Action<IFirebaseAuth> listener)
     {
         var authStateListener = new AuthStateListener(_ => listener.Invoke(this));
-        _firebaseAuth.AddAuthStateListener(authStateListener);
+        FirebaseAuthExceptionFactory.WrapCall(() => _firebaseAuth.AddAuthStateListener(authStateListener));
         return new DisposableWithAction(() => _firebaseAuth.RemoveAuthStateListener(authStateListener));
     }
 

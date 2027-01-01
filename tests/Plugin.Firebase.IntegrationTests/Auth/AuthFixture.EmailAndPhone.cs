@@ -8,6 +8,8 @@ namespace Plugin.Firebase.IntegrationTests.Auth
 {
     public sealed partial class AuthFixture
     {
+        private static PhoneAuthResendToken? _phoneAuthResendToken;
+
         [EmulatorBackendFact]
         public async Task signs_in_user_via_email_link_on_auth_emulator()
         {
@@ -28,25 +30,33 @@ namespace Plugin.Firebase.IntegrationTests.Auth
         }
 
 
+        [EmulatorBackendFact]
+        public async Task links_anonymous_user_with_email_link_credential_on_auth_emulator()
+        {
+            var sut = CrossFirebaseAuth.Current;
+            await using var user = await AuthTestUserScope.SignInAnonymouslyAsync(sut);
+            var email = IntegrationTestData.UniqueEmail("email-link-credential");
+            await sut.SendSignInLink(email, CreateActionCodeSettings());
+            var emailLink = await GetLatestAuthEmulatorEmailLinkAsync(email, "EMAIL_SIGNIN");
+
+            var linkedUser = await sut.CurrentUser!.LinkWithCredentialAsync(
+                EmailAuthProvider.GetCredentialWithLink(email, emailLink));
+
+            Assert.Equal(user.User.Uid, linkedUser.Uid);
+            Assert.Equal(email, sut.CurrentUser!.Email);
+        }
+
+
         [OptInFact(
             IntegrationTestOptions.RunPhoneAuthTestsEnvironmentVariableName,
             IntegrationTestOptions.RunPhoneAuthTestsAndroidSystemPropertyName)]
         public async Task signs_in_user_via_phone_number_when_enabled()
         {
             var sut = CrossFirebaseAuth.Current;
-            var phoneNumber = IntegrationTestData.GetRequiredConfigurationValue(
-                IntegrationTestOptions.PhoneAuthNumberEnvironmentVariableName,
-                IntegrationTestOptions.PhoneAuthNumberAndroidSystemPropertyName);
-            var verificationCode = IntegrationTestData.GetRequiredConfigurationValue(
-                IntegrationTestOptions.PhoneAuthCodeEnvironmentVariableName,
-                IntegrationTestOptions.PhoneAuthCodeAndroidSystemPropertyName);
-
             await sut.SignOutAsync();
-            await sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
-                IntegrationTestTimeouts.PhoneVerification,
-                "phone number verification before sign-in");
+            var credential = await VerifyConfiguredPhoneNumberAsync(sut);
 
-            var user = await sut.SignInWithPhoneNumberVerificationCodeAsync(verificationCode);
+            var user = await sut.SignInWithCredentialAsync(credential);
             await using var testUser = AuthTestUserScope.TrackCurrentUser(sut, deleteOnDispose: false);
 
             Assert.NotNull(user);
@@ -77,19 +87,10 @@ namespace Plugin.Firebase.IntegrationTests.Auth
         public async Task links_signed_in_user_with_phone_number_when_enabled()
         {
             var sut = CrossFirebaseAuth.Current;
-            var phoneNumber = IntegrationTestData.GetRequiredConfigurationValue(
-                IntegrationTestOptions.PhoneAuthNumberEnvironmentVariableName,
-                IntegrationTestOptions.PhoneAuthNumberAndroidSystemPropertyName);
-            var verificationCode = IntegrationTestData.GetRequiredConfigurationValue(
-                IntegrationTestOptions.PhoneAuthCodeEnvironmentVariableName,
-                IntegrationTestOptions.PhoneAuthCodeAndroidSystemPropertyName);
-
             await using var user = await AuthTestUserScope.SignInAnonymouslyAsync(sut);
-            await sut.VerifyPhoneNumberAsync(phoneNumber).WaitForTestAsync(
-                IntegrationTestTimeouts.PhoneVerification,
-                "phone number verification before linking");
+            var credential = await VerifyConfiguredPhoneNumberAsync(sut);
 
-            var linkedUser = await sut.LinkWithPhoneNumberVerificationCodeAsync(verificationCode);
+            var linkedUser = await sut.CurrentUser!.LinkWithCredentialAsync(credential);
 
             Assert.Equal(sut.CurrentUser!.Uid, linkedUser.Uid);
             Assert.Contains(sut.CurrentUser!.ProviderInfos ?? Array.Empty<ProviderInfo>(), x => x.ProviderId == "phone");
@@ -102,20 +103,51 @@ namespace Plugin.Firebase.IntegrationTests.Auth
         public async Task updates_user_phone_number_when_enabled()
         {
             var sut = CrossFirebaseAuth.Current;
-            var verificationId = IntegrationTestData.GetRequiredConfigurationValue(
-                IntegrationTestOptions.PhoneAuthVerificationIdEnvironmentVariableName,
-                IntegrationTestOptions.PhoneAuthVerificationIdAndroidSystemPropertyName);
-            var verificationCode = IntegrationTestData.GetRequiredConfigurationValue(
-                IntegrationTestOptions.PhoneAuthCodeEnvironmentVariableName,
-                IntegrationTestOptions.PhoneAuthCodeAndroidSystemPropertyName);
-
             await using var user = await AuthTestUserScope.CreateWithUniqueEmailAndPasswordAsync(
                 sut,
                 "update-phone");
             Assert.NotNull(sut.CurrentUser);
-            await sut.CurrentUser!.UpdatePhoneNumberAsync(verificationId, verificationCode);
+            var credential = await VerifyConfiguredPhoneNumberAsync(sut);
+
+            await sut.CurrentUser!.UpdatePhoneNumberAsync(credential);
 
             Assert.Contains(sut.CurrentUser!.ProviderInfos ?? Array.Empty<ProviderInfo>(), x => x.ProviderId == "phone");
+        }
+
+
+        [Fact]
+        public async Task update_phone_number_rejects_credential_of_other_provider()
+        {
+            var sut = CrossFirebaseAuth.Current;
+            await using var user = await AuthTestUserScope.SignInAnonymouslyAsync(sut);
+            var credential = EmailAuthProvider.GetCredential("user@example.com", "password");
+
+            await Assert.ThrowsAsync<ArgumentException>(
+                () => sut.CurrentUser!.UpdatePhoneNumberAsync(credential));
+        }
+
+
+        private static async Task<AuthCredential> VerifyConfiguredPhoneNumberAsync(IFirebaseAuth sut)
+        {
+            var phoneNumber = IntegrationTestData.GetRequiredConfigurationValue(
+                IntegrationTestOptions.PhoneAuthNumberEnvironmentVariableName,
+                IntegrationTestOptions.PhoneAuthNumberAndroidSystemPropertyName);
+            var verificationCode = IntegrationTestData.GetRequiredConfigurationValue(
+                IntegrationTestOptions.PhoneAuthCodeEnvironmentVariableName,
+                IntegrationTestOptions.PhoneAuthCodeAndroidSystemPropertyName);
+
+            // on Android a repeat call returns the ID that an earlier test has used, so ask for a new code
+            var verification = OperatingSystem.IsAndroid() && _phoneAuthResendToken is { } resendToken
+                ? sut.VerifyPhoneNumberAsync(phoneNumber, TimeSpan.FromSeconds(60), resendToken)
+                : sut.VerifyPhoneNumberAsync(phoneNumber);
+            var result = await verification.WaitForTestAsync(
+                IntegrationTestTimeouts.PhoneVerification,
+                "phone number verification");
+            if(OperatingSystem.IsAndroid()) {
+                _phoneAuthResendToken = result.ResendToken;
+            }
+
+            return PhoneAuthProvider.GetCredential(result.VerificationId!, verificationCode);
         }
 
 

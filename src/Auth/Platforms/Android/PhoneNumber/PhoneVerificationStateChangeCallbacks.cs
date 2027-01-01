@@ -1,12 +1,13 @@
 using Firebase;
 using Firebase.Auth;
+using NativePhoneAuthProvider = Firebase.Auth.PhoneAuthProvider;
 
 namespace Plugin.Firebase.Auth.Platforms.Android.PhoneNumber;
 
 public sealed class PhoneVerificationStateChangeCallbacks
-    : PhoneAuthProvider.OnVerificationStateChangedCallbacks
+    : NativePhoneAuthProvider.OnVerificationStateChangedCallbacks
 {
-    private readonly Action<(string, PhoneAuthProvider.ForceResendingToken)>? _onCodeSent;
+    private readonly Action<(string, NativePhoneAuthProvider.ForceResendingToken)>? _onCodeSent;
     private readonly Action<PhoneAuthCredential>? _onVerificationCompleted;
     private readonly Action<FirebaseException>? _onVerificationFailed;
     private readonly Action<string>? _onCodeAutoRetrievalTimeOut;
@@ -14,7 +15,7 @@ public sealed class PhoneVerificationStateChangeCallbacks
     public PhoneVerificationStateChangeCallbacks(
         Action<(
             string VerificationId,
-            PhoneAuthProvider.ForceResendingToken forceResendingToken
+            NativePhoneAuthProvider.ForceResendingToken forceResendingToken
         )>? onCodeSent = null,
         Action<PhoneAuthCredential>? onVerificationCompleted = null,
         Action<FirebaseException>? onVerificationFailed = null,
@@ -39,7 +40,7 @@ public sealed class PhoneVerificationStateChangeCallbacks
 
     public override void OnCodeSent(
         string verificationId,
-        PhoneAuthProvider.ForceResendingToken forceResendingToken
+        NativePhoneAuthProvider.ForceResendingToken forceResendingToken
     )
     {
         base.OnCodeSent(verificationId, forceResendingToken);

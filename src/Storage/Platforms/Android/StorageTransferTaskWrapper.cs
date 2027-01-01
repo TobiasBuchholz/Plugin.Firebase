@@ -48,28 +48,28 @@ public sealed class StorageTransferTaskWrapper : IStorageTransferTask
     {
         var listener = new OnPausedListener(x => observer.Invoke(x.ToAbstract()));
         _observerDict[observer] = listener;
-        _transferTask.AddOnPausedListener(listener);
+        StorageExceptionFactory.WrapCall(() => { _transferTask.AddOnPausedListener(listener); });
     }
 
     private void ObserveStatusProgress(Action<IStorageTaskSnapshot> observer)
     {
         var listener = new OnProgressListener(x => observer.Invoke(x.ToAbstract()));
         _observerDict[observer] = listener;
-        _transferTask.AddOnProgressListener(listener);
+        StorageExceptionFactory.WrapCall(() => { _transferTask.AddOnProgressListener(listener); });
     }
 
     private void ObserveStatusSuccess(Action<IStorageTaskSnapshot> observer)
     {
         var listener = new OnSuccessListener(x => observer.Invoke(x.ToAbstract()));
         _observerDict[observer] = listener;
-        _transferTask.AddOnSuccessListener(listener);
+        StorageExceptionFactory.WrapCall(() => { _transferTask.AddOnSuccessListener(listener); });
     }
 
     private void ObserveStatusFailure(Action<IStorageTaskSnapshot> observer)
     {
         var listener = new OnFailureListener(x => observer.Invoke(StorageTaskTaskSnapshotWrapper.FromError(x)));
         _observerDict[observer] = listener;
-        _transferTask.AddOnFailureListener(listener);
+        StorageExceptionFactory.WrapCall(() => { _transferTask.AddOnFailureListener(listener); });
     }
 
     public void RemoveObserver(Action<IStorageTaskSnapshot> observer)
@@ -77,16 +77,16 @@ public sealed class StorageTransferTaskWrapper : IStorageTransferTask
         if(_observerDict.ContainsKey(observer)) {
             switch(_observerDict[observer]) {
                 case OnPausedListener x:
-                    _transferTask.RemoveOnPausedListener(x);
+                    StorageExceptionFactory.WrapCall(() => { _transferTask.RemoveOnPausedListener(x); });
                     break;
                 case OnProgressListener x:
-                    _transferTask.RemoveOnProgressListener(x);
+                    StorageExceptionFactory.WrapCall(() => { _transferTask.RemoveOnProgressListener(x); });
                     break;
                 case OnSuccessListener x:
-                    _transferTask.RemoveOnSuccessListener(x);
+                    StorageExceptionFactory.WrapCall(() => { _transferTask.RemoveOnSuccessListener(x); });
                     break;
                 case OnFailureListener x:
-                    _transferTask.RemoveOnFailureListener(x);
+                    StorageExceptionFactory.WrapCall(() => { _transferTask.RemoveOnFailureListener(x); });
                     break;
             }
             _observerDict.Remove(observer);
@@ -95,16 +95,16 @@ public sealed class StorageTransferTaskWrapper : IStorageTransferTask
 
     public void Pause()
     {
-        _transferTask.Pause();
+        StorageExceptionFactory.WrapCall(() => { _transferTask.Pause(); });
     }
 
     public void Resume()
     {
-        _transferTask.Resume();
+        StorageExceptionFactory.WrapCall(() => { _transferTask.Resume(); });
     }
 
     public void Cancel()
     {
-        _transferTask.Cancel();
+        StorageExceptionFactory.WrapCall(() => { _transferTask.Cancel(); });
     }
 }

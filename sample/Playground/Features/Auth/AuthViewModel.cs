@@ -129,8 +129,19 @@ public sealed class AuthViewModel : ViewModelBase
         return Observable
             .Defer(() => _authService.VerifyPhoneNumber(phoneNumber))
             .SubscribeOn(_schedulerService.Main)
-            .SelectMany(_ => AskForVerificationCodeAsync())
-            .SelectMany(x => string.IsNullOrEmpty(x) ? Observables.Unit : _authService.SignInWithPhoneNumberVerificationCode(x));
+            .SelectMany(GetPhoneCredentialAsync)
+            .SelectMany(x => x is null ? Observables.Unit : _authService.SignInWithCredential(x));
+    }
+
+    private async Task<AuthCredential> GetPhoneCredentialAsync(PhoneVerificationResult result)
+    {
+        // Android can verify the number without sending a code
+        if(OperatingSystem.IsAndroid() && result.VerificationId is null) {
+            return await result.RetrievedCredential;
+        }
+
+        var code = await AskForVerificationCodeAsync();
+        return string.IsNullOrEmpty(code) ? null : PhoneAuthProvider.GetCredential(result.VerificationId, code);
     }
 
     private Task<string> AskForVerificationCodeAsync()
@@ -170,8 +181,8 @@ public sealed class AuthViewModel : ViewModelBase
         return Observable
             .Defer(() => _authService.VerifyPhoneNumber(phoneNumber))
             .SubscribeOn(_schedulerService.Main)
-            .SelectMany(_ => AskForVerificationCodeAsync())
-            .SelectMany(x => string.IsNullOrEmpty(x) ? null : _authService.LinkWithPhoneNumberVerificationCode(x));
+            .SelectMany(GetPhoneCredentialAsync)
+            .SelectMany(x => x is null ? Observables.Unit : _authService.LinkWithCredential(x));
     }
 
     private IObservable<Unit> UnlinkProvider()

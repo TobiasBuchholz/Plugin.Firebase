@@ -79,8 +79,32 @@ public class CrossPlatformFirebaseExceptionTests
             () => new CrossPlatformFirebaseFirestoreException("type", nativeErrorMessage: null, null!)
         );
         Assert.Throws<ArgumentNullException>(
+            () => new CrossPlatformFirebaseInstallationsException("type", nativeErrorMessage: null, null!)
+        );
+        Assert.Throws<ArgumentNullException>(
             () => new CrossPlatformFirebaseStorageException("type", nativeErrorMessage: null, null!)
         );
+    }
+
+    [Fact]
+    public void InstallationsCtor_PassesNativeMetadataThrough()
+    {
+        var inner = new InvalidOperationException("inner");
+
+        CrossPlatformFirebaseException ex = new CrossPlatformFirebaseInstallationsException(
+            "NSError",
+            "native message",
+            inner,
+            nativeErrorDomain: "com.firebase.installations",
+            nativeErrorCode: "ServerUnreachable"
+        );
+
+        Assert.Equal("NSError", ex.NativeExceptionTypeName);
+        Assert.Equal("com.firebase.installations", ex.NativeErrorDomain);
+        Assert.Equal("ServerUnreachable", ex.NativeErrorCode);
+        Assert.Equal("native message", ex.NativeErrorMessage);
+        Assert.Equal("native message", ex.Message);
+        Assert.Same(inner, ex.InnerException);
     }
 
     [Fact]

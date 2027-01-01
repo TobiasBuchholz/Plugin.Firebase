@@ -1,22 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <!-- Declare xUnit's executable output before the first restore so it resolves each framework's app host. -->
+    <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Core\Core.csproj" SetTargetFramework="TargetFramework=net10.0" />
-    <ProjectReference Include="..\..\src\AppCheck\AppCheck.csproj" SetTargetFramework="TargetFramework=net10.0" />
-    <ProjectReference Include="..\..\src\Auth\Auth.csproj" SetTargetFramework="TargetFramework=net10.0" />
-    <ProjectReference Include="..\..\src\CloudMessaging\CloudMessaging.csproj" SetTargetFramework="TargetFramework=net10.0" />
-    <ProjectReference Include="..\..\src\Crashlytics\Crashlytics.csproj" SetTargetFramework="TargetFramework=net10.0" />
-    <ProjectReference Include="..\..\src\Firestore\Firestore.csproj" SetTargetFramework="TargetFramework=net10.0" />
-    <ProjectReference Include="..\..\src\Installations\Installations.csproj" SetTargetFramework="TargetFramework=net10.0" />
-    <ProjectReference Include="..\..\src\PerformanceMonitoring\PerformanceMonitoring.csproj" SetTargetFramework="TargetFramework=net10.0" />
-    <ProjectReference Include="..\..\src\Storage\Storage.csproj" SetTargetFramework="TargetFramework=net10.0" />
+    <ProjectReference Include="..\..\src\Core\Core.csproj" SetTargetFramework="TargetFramework=$(TargetFramework)" />
+    <ProjectReference Include="..\..\src\AppCheck\AppCheck.csproj" SetTargetFramework="TargetFramework=$(TargetFramework)" />
+    <ProjectReference Include="..\..\src\Auth\Auth.csproj" SetTargetFramework="TargetFramework=$(TargetFramework)" />
+    <ProjectReference Include="..\..\src\CloudMessaging\CloudMessaging.csproj" SetTargetFramework="TargetFramework=$(TargetFramework)" />
+    <ProjectReference Include="..\..\src\Crashlytics\Crashlytics.csproj" SetTargetFramework="TargetFramework=$(TargetFramework)" />
+    <ProjectReference Include="..\..\src\Firestore\Firestore.csproj" SetTargetFramework="TargetFramework=$(TargetFramework)" />
+    <ProjectReference Include="..\..\src\Installations\Installations.csproj" SetTargetFramework="TargetFramework=$(TargetFramework)" />
+    <ProjectReference Include="..\..\src\PerformanceMonitoring\PerformanceMonitoring.csproj" SetTargetFramework="TargetFramework=$(TargetFramework)" />
+    <ProjectReference Include="..\..\src\Storage\Storage.csproj" SetTargetFramework="TargetFramework=$(TargetFramework)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -27,6 +27,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test Android and iOS result validation
+        run: scripts/tests/run-integration-emulators.sh
+
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'

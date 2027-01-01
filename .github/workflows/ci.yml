@@ -2,21 +2,32 @@ name: ci
 
 on:
   push:
-    branches: [ master ]
+    branches: [ master, development ]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# Neither job uses a macOS runner: those are scarce, and compiling the iOS class libraries doesn't need Xcode.
+# integration-emulators.yml builds and runs the iOS app on macOS.
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     steps:
+      # The bash scripts don't run with the CRLF line endings that Git for Windows checks out by default.
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v7
+
       - uses: actions/setup-dotnet@v6
         with:
           # global.json selects the .NET 11 SDK. The .NET 10 SDK is installed for its runtime,
-          # which the net10.0 unit tests run on.
+          # which the shared implementation check runs on.
           dotnet-version: |
             10.0.x
             11.0.x
@@ -26,25 +37,9 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Select Xcode for .NET iOS workload
+      - name: Install .NET workloads
         run: |
-          for xcode in \
-            /Applications/Xcode_27.3.app \
-            /Applications/Xcode_27.3.0.app; do
-            if [ -d "$xcode" ]; then
-              sudo xcode-select -s "$xcode/Contents/Developer"
-              xcodebuild -version
-              exit 0
-            fi
-          done
-
-          echo "No compatible Xcode 27.3 installation found." >&2
-          ls -1 /Applications/Xcode*.app >&2
-          exit 1
-
-      - name: Install .NET MAUI workloads
-        run: |
-          dotnet workload install maui --source https://api.nuget.org/v3/index.json
+          dotnet workload install android ios --source https://api.nuget.org/v3/index.json
           dotnet workload list
 
       - name: Build packages
@@ -65,13 +60,36 @@ jobs:
       - name: Validate shared implementations
         run: scripts/validate-shared-implementations.sh
 
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          # global.json selects the .NET 11 SDK. The unit tests need both runtimes.
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install .NET workloads
+        run: |
+          dotnet workload install maui-android --source https://api.nuget.org/v3/index.json
+          dotnet workload list
+
+      # Limit referenced projects to desktop targets. Preserve the inner quotes so MSBuild reads one list.
+      - name: Run unit tests on .NET 10 and .NET 11
+        run: |
+          dotnet restore tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj '-p:TargetFrameworks="net10.0;net11.0"'
+          dotnet test tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj -c Release '-p:TargetFrameworks="net10.0;net11.0"' --no-restore
+
       - name: Validate CloudMessaging trimming
         run: scripts/validate-cloudmessaging-trimming.sh
 
       - name: Validate Crashlytics compatibility
         run: scripts/validate-crashlytics-compatibility.sh
-
-      - name: Run unit tests
-        run: |
-          dotnet restore tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj
-          dotnet test tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj -c Release -f net10.0 --no-restore

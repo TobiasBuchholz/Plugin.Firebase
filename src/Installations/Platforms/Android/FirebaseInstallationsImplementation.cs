@@ -14,12 +14,12 @@ public sealed class FirebaseInstallationsImplementation : DisposableBase, IFireb
         return id.ToString();
     }
 
-    public async Task<string> GetTokenAsync(bool forceRefresh = false)
+    public async Task<IInstallationTokenResult> GetTokenAsync(bool forceRefresh)
     {
         var tokenResult = await _installations
             .GetToken(forceRefresh)
             .AsAsync<InstallationTokenResult>();
-        return tokenResult.Token;
+        return new InstallationTokenResultWrapper(tokenResult);
     }
 
     public Task DeleteAsync()

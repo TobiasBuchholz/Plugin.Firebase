@@ -145,7 +145,10 @@ public interface IFirebaseFirestore : IDisposable
     /// Terminates this <c>IFirebaseFirestore</c> instance.
     /// 
     /// Only <see cref="ClearPersistenceAsync"/> is supported on the terminated native instance.
-    /// Other operations can raise <c>IllegalStateException</c> on Android or an Objective-C exception on iOS.
+    /// On Android, calls such as <c>GetDocumentSnapshotAsync</c> on existing references can fail with
+    /// <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseFirestoreException"/> whose
+    /// <c>InnerException</c> is the native <c>Java.Lang.IllegalStateException</c>.
+    /// On iOS, other operations can raise an Objective-C exception.
     /// See <see cref="Restart"/> to obtain and configure a fresh native instance.
     ///
     /// <c>TerminateAsync()</c> does not cancel any pending writes and any tasks that are awaiting a response from the server will not be resolved.

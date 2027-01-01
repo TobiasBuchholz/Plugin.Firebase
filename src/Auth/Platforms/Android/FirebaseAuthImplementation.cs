@@ -30,9 +30,7 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
     {
         // The activity is looked up on the main thread when the verification starts. It isn't captured here: this await
         // lasts until the verification ends, which can be minutes after the activity stopped.
-        await FirebaseAuthExceptionFactory.Wrap(
-            () => _phoneNumberAuth.VerifyPhoneNumberAsync(GetActivity, phoneNumber)
-        );
+        await _phoneNumberAuth.VerifyPhoneNumberAsync(GetActivity, phoneNumber);
     }
 
     private static Activity GetActivity()

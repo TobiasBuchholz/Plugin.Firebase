@@ -88,6 +88,9 @@ analytics.SetDefaultEventParameters((IDictionary<string, object>) null);
 Passing a typed null to the dictionary overload clears all default event parameters.
 
 ## Release notes
+- Next
+  - Custom `IFirebaseAnalytics` implementations, such as decorators and test fakes, must add `SetConsent(IDictionary<ConsentType, ConsentStatus>)` and `SetDefaultEventParameters(IDictionary<string, object>?)`, then be rebuilt.
+  - The interface now has nullable annotations: `GetAppInstanceIdAsync` returns `Task<string?>`, and the `parameters` of `LogEvent(string, IDictionary<string, object>)`, the `id` of `SetUserId` and the `value` of `SetUserProperty` accept null. Implementations with nullable enabled can get warnings until their signatures match.
 - Version 3.1.2
   - Add collections support for Analytics (PR #432)
 - Version 3.1.1

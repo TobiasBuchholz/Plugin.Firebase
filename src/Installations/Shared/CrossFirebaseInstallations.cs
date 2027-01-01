@@ -36,33 +36,6 @@ public sealed class CrossFirebaseInstallations
         }
     }
 
-    /// <summary>
-    /// Gets the Firebase installation ID for the current app instance.
-    /// </summary>
-    /// <returns>The Firebase installation ID.</returns>
-    public static Task<string> GetIdAsync()
-    {
-        return Current.GetIdAsync();
-    }
-
-    /// <summary>
-    /// Gets a Firebase Installations auth token for the current app instance.
-    /// </summary>
-    /// <param name="forceRefresh">If true, bypasses cached tokens when possible.</param>
-    /// <returns>The Firebase Installations auth token string.</returns>
-    public static Task<string> GetTokenAsync(bool forceRefresh = false)
-    {
-        return Current.GetTokenAsync(forceRefresh);
-    }
-
-    /// <summary>
-    /// Deletes the current Firebase installation data from the client and Firebase backend.
-    /// </summary>
-    public static Task DeleteAsync()
-    {
-        return Current.DeleteAsync();
-    }
-
     private static Exception NotImplementedInReferenceAssembly() =>
         new NotImplementedException("This functionality is not implemented in the portable version of this assembly. You should reference the NuGet package from your main application project in order to reference the platform-specific implementation.");
 

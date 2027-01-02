@@ -105,7 +105,9 @@ public interface IStorageReference
     /// Firebase Storage does not support unsupported object paths that end with “/” or contain two consecutive “/"s. All invalid objects
     /// in GCS will be filtered. <c>ListAsync(maxResults)</c> is only available for projects using Firebase Rules Version 2.
     /// </summary>
-    /// <param name="maxResults">The maximum number of results to return in a single page. The native SDK enforces its supported page-size range.</param>
+    /// <param name="maxResults">The maximum number of results to return in a single page. See the native page-size requirements for
+    /// <see href="https://firebase.google.com/docs/reference/android/com/google/firebase/storage/StorageReference#list(int)">Android</see>
+    /// and <see href="https://github.com/firebase/firebase-ios-sdk/blob/12.19.0/FirebaseStorage/Sources/StorageReference.swift#L387-L391">iOS</see>.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// On Android, <paramref name="maxResults"/> cannot be represented as a 32-bit integer. The exception is thrown
     /// synchronously, before the native SDK is called.

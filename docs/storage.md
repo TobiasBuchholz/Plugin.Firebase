@@ -28,6 +28,8 @@ Since code should be documenting itself you can also take a look at the followin
 - [IStorageTaskSnapshot.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/src/Storage/Shared/IStorageTaskSnapshot.cs)
 - [Storage integration tests](https://github.com/TobiasBuchholz/Plugin.Firebase/tree/development/tests/Plugin.Firebase.IntegrationTests/Storage)
 
+Before passing an external URL to `GetReferenceFromUrl`, verify that it is a valid Storage URL for this instance's bucket. An invalid URL or a different bucket [terminates the iOS process](https://github.com/firebase/firebase-ios-sdk/blob/12.19.0/FirebaseStorage/Sources/Storage.swift#L130-L194). A managed exception handler cannot recover from it.
+
 ## Uploading files
 
 `PutFile(filePath, metadata)` hands the path to the native file upload API on both platforms (`putFile(Uri, ...)` on Android, `putFile(_:metadata:completion:)` on iOS), which reads the file from disk instead of buffering it in memory. Read-only files can be uploaded. The platforms differ in these ways:
@@ -62,7 +64,15 @@ try {
 }
 ```
 
+## Transfer completion
+
+Use `AwaitAsync()` to observe cancellation. Cancelling an active transfer faults its task on both platforms. Only iOS also calls `Failure` observers. On Android, relying on success and failure observers alone can leave the UI waiting after cancellation.
+
+Use `Resume()` for paused transfers. On iOS, `AwaitAsync()` keeps reporting the first outcome, and `Resume()` and `Cancel()` do nothing after failure. Android can cancel or reschedule a failed transfer, but a resumed download can immediately report the previous error. Start a new transfer to retry in shared code.
+
 ## Next-release migration notes
+
+The next release adds `IFirebaseStorage.UseEmulator(host, port)`. Custom implementations must add this method. Storage 4.0.0 has no plugin API for connecting to the emulator.
 
 The .NET 10 release enables nullable-reference analysis for Storage and aligns the shared contracts with values that the native SDKs can omit:
 

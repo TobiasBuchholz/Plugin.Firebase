@@ -22,9 +22,14 @@ public sealed class CrossFirebaseFirestore
     }
 
     /// <summary>
-    /// Gets if the plugin is supported on the current platform.
+    /// Returns <see langword="true"/> on Android and iOS and <see langword="false"/> in the portable build.
+    /// Safe to read before Firebase initialization. Reading this property does not create the service.
     /// </summary>
-    public static bool IsSupported => _implementation.Value != null;
+#if IOS || ANDROID
+    public static bool IsSupported => true;
+#else
+    public static bool IsSupported => false;
+#endif
 
     /// <summary>
     /// Current plugin implementation to use

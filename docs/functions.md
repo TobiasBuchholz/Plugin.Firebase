@@ -15,7 +15,7 @@ Cloud Functions for Firebase is a serverless framework that lets you automatical
 - [Deploy](https://firebase.google.com/docs/functions/get-started?hl=en) your own function
 - Call `CrossFirebaseFunctions.Initialize(string region)` if your functions are deployed outside the default `us-central1` region
 
-Call `CrossFirebaseFunctions.Initialize(string region)` before accessing `CrossFirebaseFunctions.Current` or `CrossFirebaseFunctions.IsSupported`. If you change the region after `Current` has already been created, reacquire `CrossFirebaseFunctions.Current` before creating new callable references. Existing `IFirebaseFunctions` and `IHttpsCallable` references keep using the instance they were created from.
+Call `CrossFirebaseFunctions.Initialize(string region)` before accessing `CrossFirebaseFunctions.Current`. You can read `CrossFirebaseFunctions.IsSupported` at any time without creating the service. If you change the region after `Current` has already been created, reacquire `CrossFirebaseFunctions.Current` before creating new callable references. Existing `IFirebaseFunctions` and `IHttpsCallable` references keep using the instance they were created from.
 
 ## Usage
 
@@ -28,6 +28,8 @@ Since code should be documenting itself you can also take a look at the followin
 - [tests/cloud-functions/.../index.ts](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/cloud-functions/functions/src/index.ts)
 
 ## Next-release migration notes
+
+Reading `CrossFirebaseFunctions.IsSupported` could previously create the Functions instance. If you relied on that side effect, read `CrossFirebaseFunctions.Current` after configuring the region instead.
 
 `IHttpsCallable.CallAsync(dataJson)` now sends any JSON value as the request data, as the callable protocol allows: an object, array, string, number, boolean or `null`. Previously Android rejected top-level strings, numbers, booleans and most arrays; it sent an empty array as `{}` and an array of pairs, such as `[["id",1]]`, as an object. iOS rejected top-level strings, numbers, booleans and `null`.
 

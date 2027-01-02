@@ -3,6 +3,7 @@ using Android.Runtime;
 using AndroidX.Collection;
 using Java.Util;
 using Plugin.Firebase.Auth.Internal;
+using Plugin.Firebase.Core.Platforms.Android;
 using IList = System.Collections.IList;
 
 namespace Plugin.Firebase.Auth.Platforms.Android.Extensions;
@@ -11,19 +12,11 @@ public static class JavaObjectExtensions
 {
     public static object? ToObject(this Java.Lang.Object @this, Type? targetType = null)
     {
+        if(JavaPrimitive.TryRead(@this, out var primitive)) {
+            return ClaimValueConverter.ToRequestedType(primitive, targetType);
+        }
+
         switch(@this) {
-            case Java.Lang.ICharSequence x:
-                return ClaimValueConverter.ToRequestedType(x.ToString(), targetType);
-            case Java.Lang.Boolean x:
-                return ClaimValueConverter.ToRequestedType(x.BooleanValue(), targetType);
-            case Java.Lang.Integer x:
-                return ClaimValueConverter.ToRequestedType(x.IntValue(), targetType);
-            case Java.Lang.Double x:
-                return ClaimValueConverter.ToRequestedType(x.DoubleValue(), targetType);
-            case Java.Lang.Float x:
-                return ClaimValueConverter.ToRequestedType(x.FloatValue(), targetType);
-            case Java.Lang.Long x:
-                return ClaimValueConverter.ToRequestedType(x.LongValue(), targetType);
             case Date x:
                 return x.ToDateTimeOffset();
             case ArrayMap x:

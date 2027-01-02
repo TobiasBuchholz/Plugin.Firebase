@@ -4,6 +4,7 @@ using Java.Util;
 using Android.Runtime;
 using AndroidX.Collection;
 using Firebase.Firestore;
+using Plugin.Firebase.Core.Platforms.Android;
 using Plugin.Firebase.Firestore.Internal;
 using IList = System.Collections.IList;
 using NativeFirebase = Firebase;
@@ -124,21 +125,13 @@ public static class JavaObjectExtensions
 
     private static object? Unwrap(this Java.Lang.Object? @this, Type? targetType, string? field)
     {
+        if(JavaPrimitive.TryRead(@this, out var primitive)) {
+            return primitive;
+        }
+
         switch(@this) {
             case null:
                 return null;
-            case Java.Lang.ICharSequence x:
-                return x.ToString();
-            case Java.Lang.Boolean x:
-                return x.BooleanValue();
-            case Java.Lang.Integer x:
-                return x.IntValue();
-            case Java.Lang.Double x:
-                return x.DoubleValue();
-            case Java.Lang.Float x:
-                return x.FloatValue();
-            case Java.Lang.Long x:
-                return x.LongValue();
             // Firestore reads return Timestamp, never java.util.Date. The case stays because ToObject is a public
             // extension method, and callers can pass it a Date directly.
             case Date x:

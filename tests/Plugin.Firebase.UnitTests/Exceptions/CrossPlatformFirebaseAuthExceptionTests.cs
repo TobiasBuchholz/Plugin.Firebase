@@ -93,11 +93,13 @@ public class CrossPlatformFirebaseAuthExceptionTests
         Assert.Equal(expectedFailure, failure);
     }
 
-    [Fact]
-    public void TryClassify_UnknownFailure_ReturnsNull()
+    [Theory]
+    [InlineData("com.google.firebase.auth.SomeNewException")]
+    [InlineData("java.lang.IllegalArgumentException")]
+    public void TryClassify_UnknownFailure_ReturnsNull(string nativeExceptionTypeName)
     {
         var ex = new CrossPlatformFirebaseAuthException(
-            "com.google.firebase.auth.SomeNewException",
+            nativeExceptionTypeName,
             "message",
             new Exception("inner")
         );

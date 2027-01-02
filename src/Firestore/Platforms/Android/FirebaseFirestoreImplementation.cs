@@ -19,17 +19,17 @@ public sealed class FirebaseFirestoreImplementation : DisposableBase, IFirebaseF
 
     public IQuery GetCollectionGroup(string collectionId)
     {
-        return new QueryWrapper(_firestore.CollectionGroup(collectionId));
+        return FirestoreExceptionFactory.WrapCall(() => new QueryWrapper(_firestore.CollectionGroup(collectionId)));
     }
 
     public ICollectionReference GetCollection(string collectionPath)
     {
-        return new CollectionReferenceWrapper(_firestore.Collection(collectionPath));
+        return FirestoreExceptionFactory.WrapCall(() => new CollectionReferenceWrapper(_firestore.Collection(collectionPath)));
     }
 
     public IDocumentReference GetDocument(string documentPath)
     {
-        return new DocumentReferenceWrapper(_firestore.Document(documentPath));
+        return FirestoreExceptionFactory.WrapCall(() => new DocumentReferenceWrapper(_firestore.Document(documentPath)));
     }
 
     public async Task<TResult?> RunTransactionAsync<TResult>(Func<ITransaction, TResult> updateFunc)
@@ -59,7 +59,7 @@ public sealed class FirebaseFirestoreImplementation : DisposableBase, IFirebaseF
 
     public IWriteBatch CreateBatch()
     {
-        return _firestore.Batch().ToAbstract();
+        return FirestoreExceptionFactory.WrapCall(() => _firestore.Batch().ToAbstract());
     }
 
     public Task WaitForPendingWritesAsync()
@@ -89,16 +89,16 @@ public sealed class FirebaseFirestoreImplementation : DisposableBase, IFirebaseF
 
     public void Restart()
     {
-        _firestore = FirebaseFirestore.Instance;
+        _firestore = FirestoreExceptionFactory.WrapCall(() => FirebaseFirestore.Instance);
     }
 
     public void UseEmulator(string host, int port)
     {
-        _firestore.UseEmulator(host, port);
+        FirestoreExceptionFactory.WrapCall(() => _firestore.UseEmulator(host, port));
     }
 
     public FirestoreSettings Settings {
         get => _firestore.FirestoreSettings.ToAbstract();
-        set => _firestore.FirestoreSettings = value.ToNative();
+        set => FirestoreExceptionFactory.WrapCall(() => { _firestore.FirestoreSettings = value.ToNative(); });
     }
 }

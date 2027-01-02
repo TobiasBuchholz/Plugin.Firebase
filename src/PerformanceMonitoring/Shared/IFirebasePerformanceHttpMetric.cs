@@ -41,8 +41,8 @@ public interface IFirebasePerformanceHttpMetric
     /// <summary>
     /// Sets the response content type.
     /// </summary>
-    /// <param name="contentType">The response content type.</param>
-    void SetResponseContentType(string contentType);
+    /// <param name="contentType">The response content type, or <c>null</c> for no content type.</param>
+    void SetResponseContentType(string? contentType);
 
     /// <summary>
     /// Sets an HTTP metric attribute value.

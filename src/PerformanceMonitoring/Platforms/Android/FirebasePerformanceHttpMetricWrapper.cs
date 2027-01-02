@@ -45,7 +45,7 @@ public sealed class FirebasePerformanceHttpMetricWrapper : IFirebasePerformanceH
         _httpMetric.SetResponsePayloadSize(bytes);
     }
 
-    public void SetResponseContentType(string contentType)
+    public void SetResponseContentType(string? contentType)
     {
         _httpMetric.SetResponseContentType(contentType);
     }

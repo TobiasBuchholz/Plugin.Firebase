@@ -1,26 +1,31 @@
 # CI/CD Guidance
 
 This repo targets multiple TFMs (`net10.0`, `net10.0-android`, `net10.0-ios` and the matching `net11.0`
-frameworks). CI can be kept lightweight by building `net10.0` only, and optionally adding Android/iOS
-builds on macOS.
+frameworks). The repository runs the shared unit tests on both .NET 10 and .NET 11 in one Linux job.
 
 ## Suggested CI stages
-1) **Restore + build (net10.0 only)**
+1) **Restore + build (net10.0 and net11.0)**
    Fast validation on Linux/Windows runners.
 
-2) **Unit tests (net10.0)**
-   Run lightweight unit tests for core mappings and helpers.
+2) **Unit tests (net10.0 and net11.0)**
+   Test each runtime with its matching plugin assemblies.
 
 3) **Android build (optional)**  
    Requires Android SDK, JDK 21, and `dotnet workload restore`.
 
-4) **iOS build (optional, macOS)**  
-   Requires Xcode + iOS workload.
+4) **iOS build (optional)**\
+   Class libraries compile on Windows or macOS with the iOS workload. Building or running an app requires macOS and
+   Xcode.
 
 5) **Integration tests (manual/device)**  
    Run on real devices using local Firebase configs.
 
 ## Example GitHub Actions steps (snippet)
+This lightweight example intentionally runs only `net10.0`. Set `TargetFrameworks` on both restore and test
+to limit the referenced plugin projects to the same framework and avoid requiring mobile workloads.
+The standalone Auth commands also disable workload resolution so they can run without the workload set pinned in the root `global.json`.
+Keep workload resolution enabled for Android and iOS builds.
+
 ```
 - uses: actions/setup-dotnet@v5
   with:
@@ -28,10 +33,10 @@ builds on macOS.
     dotnet-version: |
       10.x
       11.x
-- run: dotnet restore tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj
-- run: dotnet restore src/Auth/Auth.csproj -p:TargetFrameworks=net10.0
-- run: dotnet build src/Auth/Auth.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0 --no-restore
-- run: dotnet test tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj -c Release --no-restore
+- run: dotnet restore tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj -p:TargetFrameworks=net10.0
+- run: dotnet restore src/Auth/Auth.csproj -p:TargetFrameworks=net10.0 -p:MSBuildEnableWorkloadResolver=false
+- run: dotnet build src/Auth/Auth.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0 -p:MSBuildEnableWorkloadResolver=false --no-restore
+- run: dotnet test tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0 --no-restore
 ```
 
 ## Publishing
@@ -61,6 +66,13 @@ npm audit fix --package-lock-only
 Then run `npm ci` and `npm run build` in the same folder before committing.
 
 ## Repository workflows
-- CI (build + unit tests): `.github/workflows/ci.yml`
+- CI (`.github/workflows/ci.yml`) runs on pull requests, on pushes to `master` and `development` (including merges), and on demand.
+  - `build` (Windows): all packages for every target framework, and the shared implementation check
+  - `test` (Linux): unit tests on .NET 10 and .NET 11, CloudMessaging trimming and Crashlytics compatibility
 - Emulator integration tests (pull requests and manual): `.github/workflows/integration-emulators.yml`
 - Sample app builds (manual): `.github/workflows/sample-android.yml`, `.github/workflows/sample-ios.yml`
+
+To validate the tip of `development` manually, run `gh workflow run ci.yml --ref development`.
+For a release, replace `development` with the branch or tag pointing to the release commit.
+Run `integration-emulators.yml` separately with the same `--ref` for device coverage.
+Check that each run's commit SHA matches the intended commit.

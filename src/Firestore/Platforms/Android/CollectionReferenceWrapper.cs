@@ -16,12 +16,12 @@ public sealed class CollectionReferenceWrapper : QueryWrapper, ICollectionRefere
 
     public IDocumentReference GetDocument(string documentPath)
     {
-        return new DocumentReferenceWrapper(_wrapped.Document(documentPath));
+        return FirestoreExceptionFactory.WrapCall(() => new DocumentReferenceWrapper(_wrapped.Document(documentPath)));
     }
 
     public IDocumentReference CreateDocument()
     {
-        return new DocumentReferenceWrapper(_wrapped.Document());
+        return FirestoreExceptionFactory.WrapCall(() => new DocumentReferenceWrapper(_wrapped.Document()));
     }
 
     public async Task<IDocumentReference> AddDocumentAsync(object data)

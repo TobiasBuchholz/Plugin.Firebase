@@ -5,8 +5,8 @@ This repo builds Firebase iOS/Android libraries and NuGet packages using .NET.
 ## Prerequisites
 
 - .NET 11 SDK (see `global.json`; the packages target both `net10.0` and `net11.0`, and the sample and integration test app target `net11.0`)
-- .NET 10 runtime (for the `net10.0` unit tests; the .NET 11 SDK does not include it)
-- Xcode (for iOS components)
+- .NET 10 runtime alongside the .NET 11 runtime included with the SDK. Unit tests run on both.
+- Xcode (for iOS components on macOS, and for building or running iOS apps)
 - Android SDK (for Android components)
 
 ## Restore workloads and packages
@@ -18,7 +18,9 @@ dotnet workload restore Plugin.Firebase.sln
 dotnet restore
 ```
 
-The workload set pinned in `global.json` builds the sample and integration test apps with the iOS 27.3 SDK pack, which requires Xcode 27.3. The library projects build with the iOS 26.0 SDK pack for `net10.0-ios` and the iOS 27.2 SDK pack for `net11.0-ios`. CI builds the libraries with Xcode 27.3 as well.
+The workload set pinned in `global.json` builds the sample and integration test apps with the iOS 27.3 SDK pack, which requires Xcode 27.3. The library projects build with the iOS 26.0 SDK pack for `net10.0-ios` and the iOS 27.2 SDK pack for `net11.0-ios`.
+
+CI builds the libraries for `net10.0-ios` and `net11.0-ios` on Windows, which needs the iOS workload but not Xcode. The macOS simulator job builds the integration test app for `net11.0-ios` with Xcode 27.3.
 
 ### Configure GitHub Packages feed (for fork contributors)
 
@@ -100,7 +102,8 @@ dotnet build Plugin.Firebase.sln
 
 ## Run tests
 
-Unit tests:
+The unit tests run on `net10.0` and `net11.0` by default. Each run uses the matching plugin assemblies.
+Append `-f net10.0` or `-f net11.0` to run just one target.
 
 ```sh
 dotnet test tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj
@@ -133,13 +136,17 @@ dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTe
   --results-directory artifacts/test-results/android
 ```
 
-The emulator wrapper installs the Firebase CLI, seeds Auth, and runs those commands inside `firebase emulators:exec`:
+Install the Firebase CLI, then use the emulator wrapper to seed Auth and run the tests inside `firebase emulators:exec`. The wrapper requires Ruby with the `rexml` gem to validate the results.
 
 ```sh
 scripts/install-integration-test-tools.sh
 scripts/run-integration-emulators.sh android
 DEVICE_ID=<simulator-udid> scripts/run-integration-emulators.sh ios
 ```
+
+Each invocation writes to a new `run.*` directory under `artifacts/test-results/<platform>/`. Set `ANDROID_TEST_RESULTS_DIR` or `IOS_TEST_RESULTS_DIR` to override the parent directory. The wrapper resolves relative paths from `tests/cloud-functions/` and prints the absolute path to the run directory.
+
+The wrapper fails if that run's `test-results.trx` is missing, unreadable, or reports no passing tests. Run `scripts/tests/run-integration-emulators.sh` to check this behavior without a device.
 
 Use `xcrun simctl list devices available` to discover simulator UDIDs and `adb devices` to verify the Android emulator is online. Set `ANDROID_DEVICE_ID=<adb-serial>` for the wrapper when more than one Android target is connected; direct commands use both `-p:Device=<adb-serial>` and `-p:DeviceRunnersDevice=<adb-serial>`. The iOS wrapper maps `DEVICE_ID` to the `DeviceRunnersDevice` property. Keep the explicit `TargetFrameworks` override even with `-f`; it constrains implicit restore to the installed platform workload. The preflight checks required CLIs, Functions build output, emulator ports, and target availability. Set `SKIP_INTEGRATION_PREFLIGHT=1` only when another step already guarantees those conditions.
 

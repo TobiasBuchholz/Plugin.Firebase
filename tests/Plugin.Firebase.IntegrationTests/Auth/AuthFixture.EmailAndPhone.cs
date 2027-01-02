@@ -3,6 +3,9 @@ using Plugin.Firebase.Auth;
 using Plugin.Firebase.Core.Exceptions;
 using Plugin.Firebase.Functions;
 using Plugin.Firebase.IntegrationTests.Functions;
+#if ANDROID
+using CoreCrossFirebase = Plugin.Firebase.Core.Platforms.Android.CrossFirebase;
+#endif
 
 namespace Plugin.Firebase.IntegrationTests.Auth
 {
@@ -27,6 +30,44 @@ namespace Plugin.Firebase.IntegrationTests.Auth
             Assert.Equal(email, sut.CurrentUser!.Email);
         }
 
+
+#if ANDROID
+        [AndroidFact]
+        public async Task preserves_android_activity_locator_exception()
+        {
+            var sut = CrossFirebaseAuth.Current;
+            var original = CoreCrossFirebase.ActivityLocator;
+            Assert.NotNull(original);
+            var failure = new Java.Lang.IllegalStateException("No activity");
+            try {
+                CoreCrossFirebase.RegisterActivityLocator(() => {
+                    Assert.True(MainThread.IsMainThread);
+                    throw failure;
+                });
+                var exception = await Assert.ThrowsAsync<Java.Lang.IllegalStateException>(
+                    () => sut.VerifyPhoneNumberAsync("not-a-phone-number").WaitForTestAsync(
+                        IntegrationTestTimeouts.Callback,
+                        "Android activity lookup")
+                );
+                Assert.Same(failure, exception);
+            }
+            finally {
+                CoreCrossFirebase.RegisterActivityLocator(original);
+            }
+        }
+
+        [AndroidFact]
+        public async Task wraps_java_argument_exception_for_empty_phone_number()
+        {
+            // The native options builder rejects the number before sending any SMS.
+            var exception = await Assert.ThrowsAsync<CrossPlatformFirebaseAuthException>(
+                () => CrossFirebaseAuth.Current.VerifyPhoneNumberAsync("").WaitForTestAsync(
+                    IntegrationTestTimeouts.Callback,
+                    "Android phone number validation")
+            );
+            NativeExceptionAssertions.JavaIllegalArgument(exception);
+        }
+#endif
 
         [OptInFact(
             IntegrationTestOptions.RunPhoneAuthTestsEnvironmentVariableName,

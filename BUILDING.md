@@ -2,7 +2,7 @@
 
 ## Prerequisites
 - .NET 11 SDK version matching `global.json` (the packages target both `net10.0` and `net11.0`; the sample and integration test app target `net11.0`)
-- .NET 10 runtime (for the `net10.0` unit tests; the .NET 11 SDK does not include it)
+- .NET 10 runtime alongside the .NET 11 runtime included with the SDK. Unit tests run on both.
 - Android workload (for `net10.0-android` and `net11.0-android`)
 - iOS workload + Xcode (for `net10.0-ios` and `net11.0-ios`, macOS only)
 
@@ -24,7 +24,15 @@ uses emulator-safe dummy Firebase options by default.
 ### Build without mobile workloads
 If you want to validate core code without Android/iOS toolchains:
 ```
-dotnet build src/Auth/Auth.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0
+dotnet build src/Auth/Auth.csproj -c Release -f net10.0 -p:TargetFrameworks=net10.0 -p:MSBuildEnableWorkloadResolver=false
+```
+
+## Unit tests
+
+Run the shared unit tests on both `net10.0` and `net11.0` with the matching plugin assemblies.
+
+```sh
+dotnet test tests/Plugin.Firebase.UnitTests/Plugin.Firebase.UnitTests.csproj
 ```
 
 ## Tests (integration)
@@ -118,6 +126,8 @@ dotnet test tests/Plugin.Firebase.IntegrationTests/Plugin.Firebase.IntegrationTe
 
 The emulator wrapper runs those commands inside `firebase emulators:exec` and seeds Auth. It allows 120 seconds for Functions discovery by default (override with `FUNCTIONS_DISCOVERY_TIMEOUT`) and uses ten-minute DeviceRunners connection and data timeouts.
 
+The wrapper prints a fresh results directory under `artifacts/test-results/<platform>/` for each run. It uses Ruby with the `rexml` gem to read that run's `test-results.trx`. If the file is missing, invalid, or shows zero passing tests, the wrapper fails even when `dotnet test` exits successfully.
+
 ```
 scripts/run-integration-emulators.sh android
 DEVICE_ID=<simulator-udid> scripts/run-integration-emulators.sh ios
@@ -150,8 +160,4 @@ Harness notes:
 If you have multiple Xcode versions installed, make sure the selected Xcode matches the installed .NET iOS workload. The workload set pinned in `global.json` builds the sample and integration test apps with the iOS 27.3 SDK pack, which requires Xcode 27.3. You can either switch globally with `xcode-select --switch ...` or scope a single command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 
 ## Formatting
-```
-dotnet format Plugin.Firebase.sln
-```
-
-For more options (e.g., formatting only modified files), see [CONTRIBUTING.md / Formatting modified files](CONTRIBUTING.md#formatting-modified-files).
+Follow [Formatting modified files](CONTRIBUTING.md#formatting-modified-files) to run `dotnet format` on the files changed relative to the PR target.

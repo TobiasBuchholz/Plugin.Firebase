@@ -48,8 +48,9 @@ public partial interface IFirebaseAuth : IDisposable
     /// <para>
     /// Android delivers the verification callbacks on the main thread, and the plugin starts the native verification
     /// there too. A call from another thread returns its task right away and the verification starts once the main
-    /// thread is free, with the activity that is current then. If a later call for a different number starts first, the
-    /// task of the waiting call is canceled. Await the task instead of blocking the UI thread on it
+    /// thread is free, with the activity that is current then. Exceptions from the app's activity locator propagate
+    /// unchanged. If a later call for a different number starts first, the waiting call is canceled.
+    /// Await the task instead of blocking the UI thread on it
     /// (for example with <c>Wait()</c> or <c>Result</c>), which deadlocks.
     /// </para>
     /// </remarks>
@@ -62,6 +63,11 @@ public partial interface IFirebaseAuth : IDisposable
     /// <param name="email">The user’s email address.</param>
     /// <param name="password">The user’s password.</param>
     /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
+    /// <exception cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseAuthException">
+    /// Android rejects an empty email or password before sending a request and the plugin wraps the
+    /// <c>Java.Lang.IllegalArgumentException</c> as the inner exception. On iOS the plugin wraps errors
+    /// reported by Firebase as <c>NSError</c>.
+    /// </exception>
     Task<IFirebaseUser> CreateUserAsync(string email, string password);
 
     /// <summary>
@@ -91,6 +97,11 @@ public partial interface IFirebaseAuth : IDisposable
     /// <param name="email">The user’s email address.</param>
     /// <param name="password">The user’s password.</param>
     /// <returns>The signed in <c>IFirebaseUser</c> object.</returns>
+    /// <exception cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseAuthException">
+    /// Android rejects an empty email or password before sending a request and the plugin wraps the
+    /// <c>Java.Lang.IllegalArgumentException</c> as the inner exception. On iOS the plugin wraps errors
+    /// reported by Firebase as <c>NSError</c>.
+    /// </exception>
     Task<IFirebaseUser> SignInWithEmailAndPasswordAsync(string email, string password);
 
     /// <summary>
@@ -157,6 +168,11 @@ public partial interface IFirebaseAuth : IDisposable
     /// Sends registered user an email with a link to reset his password.
     /// </summary>
     /// <param name="email">The registered user email.</param>
+    /// <exception cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseAuthException">
+    /// Android rejects an empty email before sending a request and the plugin wraps the
+    /// <c>Java.Lang.IllegalArgumentException</c> as the inner exception. On iOS the plugin wraps errors
+    /// reported by Firebase as <c>NSError</c>.
+    /// </exception>
     Task SendPasswordResetEmailAsync(string email);
 
     /// <summary>

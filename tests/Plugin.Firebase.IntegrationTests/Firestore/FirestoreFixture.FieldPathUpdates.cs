@@ -1,3 +1,4 @@
+using Plugin.Firebase.Core.Exceptions;
 using Plugin.Firebase.Firestore;
 
 namespace Plugin.Firebase.IntegrationTests.Firestore;
@@ -83,6 +84,55 @@ public sealed partial class FirestoreFixture
         AssertScores(
             await mixed.GetDocumentSnapshotAsync<Dictionary<string, Dictionary<string, object?>>>(),
             (DottedField, 5L), ("added", 7L), ("null.field", null), ("total", 3L), ("untouched", 1L));
+    }
+
+    [AndroidFact]
+    public async Task wraps_java_argument_exception_for_invalid_field_path()
+    {
+        var document = GetTestingDocument(CrossFirebaseFirestore.Current, "field-path-invalid");
+
+        var exception = await Assert.ThrowsAsync<CrossPlatformFirebaseFirestoreException>(
+            () => document.UpdateDataAsync(("scores..total", 1L)));
+
+        NativeExceptionAssertions.JavaIllegalArgument(exception);
+    }
+
+    [AndroidFact]
+    public void wraps_java_argument_exception_for_invalid_field_path_in_synchronous_members()
+    {
+        var sut = CrossFirebaseFirestore.Current;
+        var document = GetTestingDocument(sut, "field-path-invalid");
+
+        NativeExceptionAssertions.JavaIllegalArgument(Assert.Throws<CrossPlatformFirebaseFirestoreException>(
+            () => GetTestingCollection(sut).WhereEqualsTo("scores..total", 1L)));
+        NativeExceptionAssertions.JavaIllegalArgument(Assert.Throws<CrossPlatformFirebaseFirestoreException>(
+            () => sut.CreateBatch().UpdateData(document, ("scores..total", 1L))));
+    }
+
+    [AndroidFact]
+    public async Task run_transaction_throws_wrapped_java_argument_exception_unchanged()
+    {
+        var sut = CrossFirebaseFirestore.Current;
+        var document = GetTestingDocument(sut, "field-path-invalid");
+
+        // Not a FirebaseFirestoreException, so the native SDK doesn't retry the transaction.
+        Exception? writeException = null;
+        var attempts = 0;
+        var exception = await Record.ExceptionAsync(() => sut.RunTransactionAsync<object?>(transaction => {
+            attempts++;
+            try {
+                transaction.UpdateData(document, ("scores..total", 1L));
+            } catch(Exception e) {
+                writeException = e;
+                throw;
+            }
+            return null;
+        }));
+
+        Assert.Equal(1, attempts);
+        Assert.Same(writeException, exception);
+        NativeExceptionAssertions.JavaIllegalArgument(
+            Assert.IsType<CrossPlatformFirebaseFirestoreException>(exception));
     }
 
     private static Dictionary<object, object?> CreateDottedScores()

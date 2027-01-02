@@ -5,11 +5,12 @@ namespace Plugin.Firebase.Storage;
 /// as get/set object metadata, and delete an object at the path.
 /// </summary>
 /// <remarks>
-/// Every failure that the native Storage SDK reports as a Firebase exception (Android) or an <c>NSError</c> (iOS) surfaces
-/// as a <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException"/> that keeps the native exception
+/// Every Java exception (Android) or <c>NSError</c> (iOS) that the native Storage SDK throws or reports from these calls
+/// surfaces as a <see cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException"/> that keeps the native exception
 /// as <see cref="Exception.InnerException"/> and passes the native error code through. That covers the tasks returned by
-/// this interface, <see cref="IStorageTransferTask.AwaitAsync"/>, and <see cref="IStorageTaskSnapshot.Error"/>. Argument
-/// validation and managed exceptions propagate unchanged.
+/// this interface, <see cref="IStorageTransferTask.AwaitAsync"/>, and <see cref="IStorageTaskSnapshot.Error"/>. On Android,
+/// what the native SDK throws from the synchronous members, for example when it rejects an argument, is included.
+/// Managed exceptions propagate unchanged.
 /// </remarks>
 public interface IStorageReference
 {
@@ -111,7 +112,8 @@ public interface IStorageReference
     /// synchronously, before the native SDK is called.
     /// </exception>
     /// <exception cref="Plugin.Firebase.Core.Exceptions.CrossPlatformFirebaseStorageException">
-    /// The native SDK failed the request.
+    /// The native SDK failed the request, or rejected <paramref name="maxResults"/> because it is outside the supported
+    /// page-size range.
     /// </exception>
     Task<IStorageListResult> ListAsync(long maxResults);
 

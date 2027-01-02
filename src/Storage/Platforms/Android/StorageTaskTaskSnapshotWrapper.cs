@@ -18,7 +18,7 @@ public sealed class StorageTaskTaskSnapshotWrapper : IStorageTaskSnapshot
     }
 
     /// <summary>
-    /// Creates a failure snapshot. A native Firebase exception, such as the <c>StorageException</c> that a failed
+    /// Creates a failure snapshot. A native exception, such as the <c>StorageException</c> that a failed
     /// transfer reports, is wrapped in <see cref="CrossPlatformFirebaseStorageException"/>; any other exception is kept
     /// as it is.
     /// </summary>

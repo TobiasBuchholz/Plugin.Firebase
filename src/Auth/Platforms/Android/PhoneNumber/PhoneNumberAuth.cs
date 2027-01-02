@@ -13,7 +13,8 @@ public sealed class PhoneNumberAuth
 
     public Task VerifyPhoneNumberAsync(Activity activity, string phoneNumber)
     {
-        return VerifyPhoneNumberAsync(() => activity, phoneNumber);
+        var callOrder = _verifications.NextCallOrder();
+        return StartOnMainThread(() => Start(activity, phoneNumber, callOrder));
     }
 
     /// <summary>
@@ -26,9 +27,15 @@ public sealed class PhoneNumberAuth
     internal Task VerifyPhoneNumberAsync(Func<Activity> getActivity, string phoneNumber)
     {
         var callOrder = _verifications.NextCallOrder();
-        return StartOnMainThread(
-            () => _verifications.GetTaskIfSuperseded(phoneNumber, callOrder) ?? Start(getActivity(), phoneNumber, callOrder)
-        );
+        return StartOnMainThread(() => {
+            if(_verifications.GetTaskIfSuperseded(phoneNumber, callOrder) is { } superseded) {
+                return superseded;
+            }
+
+            // The app supplies the locator. Only Firebase failures belong in the Auth exception wrapper.
+            var activity = getActivity();
+            return FirebaseAuthExceptionFactory.WrapCall(() => Start(activity, phoneNumber, callOrder));
+        });
     }
 
     /// <summary>

@@ -6,6 +6,8 @@ Use this file as the checklist when adding or changing public mobile APIs: every
 
 Run `scripts/check-integration-coverage.rb` after adding or renaming fixtures. The script verifies that every fixture is annotated with `IntegrationTestFixture` metadata and maps to a package listed in the table below. Harness-only fixtures must opt out with `IntegrationTestCoverageIgnore` and a reason.
 
+The Core initialization fixture checks `IsSupported` on Android and iOS for all 11 feature packages. The shared implementation check also reads `CrossFirebaseAuth.IsSupported` from both mobile assemblies without a native Firebase runtime. The Functions region tests use `Current` to create the service before changing regions.
+
 | Package | Default emulator gate | Real backend | Opt-in/manual | Notes |
 |---|---:|---:|---:|---|
 | Analytics | No | Yes | No | Verifies SDK acceptance and observable local state; Firebase Console ingestion is not asserted. |

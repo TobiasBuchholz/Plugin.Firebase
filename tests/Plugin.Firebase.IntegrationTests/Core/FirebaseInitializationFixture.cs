@@ -19,6 +19,22 @@ namespace Plugin.Firebase.IntegrationTests.Core
     public sealed class FirebaseInitializationFixture
     {
         [Fact]
+        public void all_feature_packages_support_the_mobile_platform()
+        {
+            Assert.True(CrossFirebaseAnalytics.IsSupported);
+            Assert.True(CrossFirebaseAppCheck.IsSupported);
+            Assert.True(CrossFirebaseAuth.IsSupported);
+            Assert.True(CrossFirebaseCloudMessaging.IsSupported);
+            Assert.True(CrossFirebaseCrashlytics.IsSupported);
+            Assert.True(CrossFirebaseFirestore.IsSupported);
+            Assert.True(CrossFirebaseFunctions.IsSupported);
+            Assert.True(CrossFirebaseInstallations.IsSupported);
+            Assert.True(CrossFirebasePerformanceMonitoring.IsSupported);
+            Assert.True(CrossFirebaseRemoteConfig.IsSupported);
+            Assert.True(CrossFirebaseStorage.IsSupported);
+        }
+
+        [Fact]
         public void active_services_are_available_after_initialization()
         {
             Assert.NotNull(CrossFirebaseAnalytics.Current);

@@ -20,17 +20,16 @@ public class MustPassFixture
     [Fact]
     public void must_pass()
     {
-        Assert.True(true);
-        Assert.True(CrossFirebaseAnalytics.IsSupported);
-        Assert.True(CrossFirebaseAuth.IsSupported);
-        Assert.True(CrossFirebaseCloudMessaging.IsSupported);
-        Assert.True(CrossFirebaseFirestore.IsSupported);
-        Assert.True(CrossFirebaseFunctions.IsSupported);
-        Assert.True(CrossFirebaseInstallations.IsSupported);
-        Assert.True(CrossFirebasePerformanceMonitoring.IsSupported);
-        Assert.True(CrossFirebaseStorage.IsSupported);
-        Assert.True(CrossFirebaseRemoteConfig.IsSupported);
-        Assert.True(CrossFirebaseAppCheck.IsSupported);
+        Assert.NotNull(CrossFirebaseAnalytics.Current);
+        Assert.NotNull(CrossFirebaseAuth.Current);
+        Assert.NotNull(CrossFirebaseCloudMessaging.Current);
+        Assert.NotNull(CrossFirebaseFirestore.Current);
+        Assert.NotNull(CrossFirebaseFunctions.Current);
+        Assert.NotNull(CrossFirebaseInstallations.Current);
+        Assert.NotNull(CrossFirebasePerformanceMonitoring.Current);
+        Assert.NotNull(CrossFirebaseStorage.Current);
+        Assert.NotNull(CrossFirebaseRemoteConfig.Current);
+        Assert.NotNull(CrossFirebaseAppCheck.Current);
 
         if(OperatingSystem.IsAndroid()) {
             Assert.Throws<NotSupportedException>(() => CrossFirebaseAppCheck.Configure(AppCheckOptions.DeviceCheck));

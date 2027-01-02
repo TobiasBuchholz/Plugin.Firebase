@@ -28,13 +28,14 @@ public sealed partial class FunctionsFixture
 
 
     [EmulatorBackendFact]
-    public async Task uses_configured_region_after_is_supported_was_checked()
+    public async Task uses_configured_region_after_current_was_created()
     {
         try {
             ResetFunctionsToDefaultRegion();
-            Assert.True(CrossFirebaseFunctions.IsSupported);
+            var original = CrossFirebaseFunctions.Current;
 
             CrossFirebaseFunctions.Initialize(RegionalFunctionsRegion);
+            Assert.NotSame(original, CrossFirebaseFunctions.Current);
             ConfigureFunctionsEmulator();
 
             var response = await CrossFirebaseFunctions.Current

@@ -21,9 +21,6 @@ public sealed class FirebaseAuthImplementation : DisposableBase, IFirebaseAuth
         _firebaseAuth = FirebaseAuth.Instance;
         _emailAuth = new EmailAuth();
         _phoneNumberAuth = new PhoneNumberAuth();
-
-        // apply the default app language for sending emails 
-        _firebaseAuth.UseAppLanguage();
     }
 
     public async Task VerifyPhoneNumberAsync(string phoneNumber)

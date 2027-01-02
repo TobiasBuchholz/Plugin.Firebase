@@ -12,7 +12,6 @@ internal static class IntegrationTestUsers
     public const string UpdatePasswordEmail = "to-update-pw@test.com";
     public const string VerificationEmail = "verification-email@test.com";
     public const string ReloadCurrentUserEmail = "reload-current-user@test.com";
-    public const string SetLanguageCodeEmail = "set-language-code@test.com";
     public const string DeleteUserEmail = "to-delete@test.com";
     public const string CustomClaimsEmail = "custom-claims@test.com";
 }

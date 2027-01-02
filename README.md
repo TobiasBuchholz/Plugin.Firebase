@@ -23,6 +23,8 @@ View the [v4.0 pull request](https://github.com/TobiasBuchholz/Plugin.Firebase/p
 
 The guides on `development` include changes for the next release, including the .NET 10 and 11 package targets. Check the README of the NuGet version you installed for its supported APIs.
 
+Creating the Auth plugin leaves the native language setting unchanged. If you rely on automatic app-language selection for emails or SMS, see the [Auth migration notes](docs/auth.md#next-release-migration-notes).
+
 | Feature                                                                         | Plugin                                                                                                                       | Version                                                                                                                                                               |
 |---------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [Analytics](https://firebase.google.com/docs/analytics)                         | [Plugin.Firebase.Analytics](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/development/docs/analytics.md)            | [![NuGet](https://img.shields.io/nuget/v/plugin.firebase.analytics.svg?maxAge=86400&style=flat)](https://www.nuget.org/packages/Plugin.Firebase.Analytics/)           |

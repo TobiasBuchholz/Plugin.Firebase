@@ -17,9 +17,6 @@ public static class DictionaryExtensions
             case bool x:
                 @this.PutBoolean(key, x);
                 break;
-            case char x:
-                @this.PutChar(key, x);
-                break;
             case double x:
                 @this.PutDouble(key, x);
                 break;

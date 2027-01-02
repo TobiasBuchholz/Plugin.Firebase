@@ -67,6 +67,22 @@ Since code should be documenting itself you can also take a look at the followin
 - [src/.../IFirebaseAnalytics.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/src/Analytics/Shared/IFirebaseAnalytics.cs)
 - [tests/.../AnalyticsFixture.cs](https://github.com/TobiasBuchholz/Plugin.Firebase/blob/master/tests/Plugin.Firebase.IntegrationTests/Analytics/AnalyticsFixture.cs)
 
+### Event parameter types
+
+For both `LogEvent` and `SetDefaultEventParameters`, use `string`, `long` or `double` for portable scalar values.
+The plugin also converts `int`, `short`, `float` and `bool`, but the native SDK may ignore these values, particularly
+for default parameters on Android.
+
+Both platforms throw `ArgumentException` for enum and `char` values, including values in nested dictionaries.
+Convert them explicitly before passing them to Analytics:
+
+```c#
+CrossFirebaseAnalytics.Current.LogEvent("open", new Dictionary<string, object> {
+    { "source", (long) MyEnum.Push },
+    { "grade", 'A'.ToString() }
+});
+```
+
 ### Default event parameters
 
 Default event parameters are included with every subsequent event. Event-specific parameters take precedence when they use the
@@ -86,6 +102,21 @@ analytics.SetDefaultEventParameters((IDictionary<string, object>) null);
 ```
 
 Passing a typed null to the dictionary overload clears all default event parameters.
+
+## Next-release migration notes
+
+`LogEvent` and `SetDefaultEventParameters` now throw `ArgumentException` for enum and `char` parameter values on both platforms, including values in nested dictionaries. Previously iOS logged an enum as a number and Android accepted a `char`, while the other platform threw. The compiler doesn't report this change, so check the values you pass for events and default parameters (#957).
+
+- Cast an enum to `long`. This is the number iOS logged before.
+- Call `ToString()` on a `char`.
+
+```c#
+// Before
+analytics.LogEvent("open", new Dictionary<string, object> { ["source"] = MyEnum.Push, ["grade"] = 'A' });
+
+// After
+analytics.LogEvent("open", new Dictionary<string, object> { ["source"] = (long) MyEnum.Push, ["grade"] = 'A'.ToString() });
+```
 
 ## Release notes
 - Version 3.1.2

@@ -56,7 +56,7 @@ If you override the iOS application id for Firebase Auth, create the matching ig
 
 ### Emulator backend (default)
 
-The default backend is `emulator` (`PLUGIN_FIREBASE_TEST_BACKEND=emulator`, or Android system property `debug.pluginfirebase.backend=emulator`). It covers Auth, Firestore, Functions, and Storage. Analytics, Remote Config, and App Check token tests are skipped by default because Firebase does not provide local emulators for them.
+The default backend is `emulator` (`PLUGIN_FIREBASE_TEST_BACKEND=emulator`, or Android system property `debug.pluginfirebase.backend=emulator`). It covers Auth, Firestore, Functions, and Storage. Analytics SDK tests, Remote Config tests, and App Check token tests are skipped by default because Firebase does not provide local emulators for them. Analytics consent and event parameter converter tests run on both backends.
 
 Start the emulator suite from `tests/cloud-functions`:
 

@@ -26,11 +26,13 @@ public interface IFirebaseAnalytics : IDisposable
     /// </param>
     /// <param name="parameters">
     /// The dictionary of event parameters. Passing null indicates that the event has no parameters. Parameter names can be up to 40
-    /// characters long and must start with an alphabetic character and contain only alphanumeric characters and underscores. Only
-    /// NSString and NSNumber (signed 64-bit integer and 64-bit floating-point number) parameter types are supported. NSString
-    /// parameter values can be up to 100 characters long. The “firebase_”, “google_”, and “ga_” prefixes are reserved and should not
-    /// be used for parameter names.
+    /// characters long and must start with an alphabetic character and contain only alphanumeric characters and underscores.
+    /// The converter accepts <c>string</c>, <c>long</c>, <c>double</c>, <c>int</c>, <c>short</c>, <c>float</c> and
+    /// <c>bool</c> as scalar values. Use <c>string</c>, <c>long</c> or <c>double</c> for portable Firebase support.
+    /// String values can be up to 100 characters long. The “firebase_”, “google_” and “ga_” prefixes are reserved
+    /// and should not be used for parameter names.
     /// </param>
+    /// <exception cref="ArgumentException">A parameter has an unsupported type, including an enum or <c>char</c>.</exception>
     void LogEvent(string eventName, IDictionary<string, object>? parameters);
 
     /// <summary>
@@ -46,11 +48,13 @@ public interface IFirebaseAnalytics : IDisposable
     /// </param>
     /// <param name="parameters">
     /// The event parameters as tuples. Passing null indicates that the event has no parameters. Parameter names can be up to 40
-    /// characters long and must start with an alphabetic character and contain only alphanumeric characters and underscores. Only
-    /// NSString and NSNumber (signed 64-bit integer and 64-bit floating-point number) parameter types are supported. NSString
-    /// parameter values can be up to 100 characters long. The “firebase_”, “google_”, and “ga_” prefixes are reserved and should not
-    /// be used for parameter names.
+    /// characters long and must start with an alphabetic character and contain only alphanumeric characters and underscores.
+    /// The converter accepts <c>string</c>, <c>long</c>, <c>double</c>, <c>int</c>, <c>short</c>, <c>float</c> and
+    /// <c>bool</c> as scalar values. Use <c>string</c>, <c>long</c> or <c>double</c> for portable Firebase support.
+    /// String values can be up to 100 characters long. The “firebase_”, “google_” and “ga_” prefixes are reserved
+    /// and should not be used for parameter names.
     /// </param>
+    /// <exception cref="ArgumentException">A parameter has an unsupported type, including an enum or <c>char</c>.</exception>
     void LogEvent(string eventName, params (string parameterName, object parameterValue)[]? parameters);
 
     /// <summary>
@@ -59,10 +63,13 @@ public interface IFirebaseAnalytics : IDisposable
     /// </summary>
     /// <param name="parameters">
     /// The dictionary of default event parameters. Parameter names can be up to 40 characters long and must start with an
-    /// alphabetic character and contain only alphanumeric characters and underscores. Only NSString and NSNumber (signed 64-bit
-    /// integer and 64-bit floating-point number) parameter types are supported. NSString parameter values can be up to 100
-    /// characters long. The “firebase_”, “google_”, and “ga_” prefixes are reserved and should not be used for parameter names.
+    /// alphabetic character and contain only alphanumeric characters and underscores.
+    /// The converter accepts <c>string</c>, <c>long</c>, <c>double</c>, <c>int</c>, <c>short</c>, <c>float</c> and
+    /// <c>bool</c> as scalar values. Use <c>string</c>, <c>long</c> or <c>double</c> for portable Firebase support.
+    /// String values can be up to 100 characters long. The “firebase_”, “google_” and “ga_” prefixes are reserved
+    /// and should not be used for parameter names.
     /// </param>
+    /// <exception cref="ArgumentException">A parameter has an unsupported type, including an enum or <c>char</c>.</exception>
     void SetDefaultEventParameters(IDictionary<string, object>? parameters);
 
     /// <summary>
@@ -71,10 +78,13 @@ public interface IFirebaseAnalytics : IDisposable
     /// </summary>
     /// <param name="parameters">
     /// The default event parameters as tuples. Parameter names can be up to 40 characters long and must start with an alphabetic
-    /// character and contain only alphanumeric characters and underscores. Only NSString and NSNumber (signed 64-bit integer and
-    /// 64-bit floating-point number) parameter types are supported. NSString parameter values can be up to 100 characters long.
-    /// The “firebase_”, “google_”, and “ga_” prefixes are reserved and should not be used for parameter names.
+    /// character and contain only alphanumeric characters and underscores.
+    /// The converter accepts <c>string</c>, <c>long</c>, <c>double</c>, <c>int</c>, <c>short</c>, <c>float</c> and
+    /// <c>bool</c> as scalar values. Use <c>string</c>, <c>long</c> or <c>double</c> for portable Firebase support.
+    /// String values can be up to 100 characters long. The “firebase_”, “google_” and “ga_” prefixes are reserved
+    /// and should not be used for parameter names.
     /// </param>
+    /// <exception cref="ArgumentException">A parameter has an unsupported type, including an enum or <c>char</c>.</exception>
     void SetDefaultEventParameters(params (string parameterName, object parameterValue)[]? parameters);
 
     /// <summary>

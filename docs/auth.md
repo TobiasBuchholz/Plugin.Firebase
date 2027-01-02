@@ -127,7 +127,10 @@ Android differs from iOS in these ways:
 ## Language
 
 Set `LanguageCode = "fr"` (or any BCP-47 code) before invoking an Auth flow that triggers user-facing content such as password-reset emails, email-verification emails, or phone-auth SMS.
-Call `UseAppLanguage()` to reset to the app language.
+
+Creating the Auth wrapper leaves the native language setting unchanged, including when you access `CrossFirebaseAuth.Current` after `CrossFirebaseAuth.Dispose()`. Call `UseAppLanguage()` to select the app's current language explicitly.
+
+On iOS, assigning `null` clears the language selection. Android rejects both `null` and the empty string. On Android, `UseAppLanguage()` selects the app language but cannot restore the unset state.
 
 ## User reauthentication and reload
 
@@ -184,6 +187,20 @@ In v5:
 - `SignOutAsync()` now follows the same unified exception model when the underlying native Auth SDK reports a failure.
 
 ## Next-release migration notes
+
+### Breaking change in Auth language selection (#966)
+
+Auth 5.x automatically called `UseAppLanguage()` whenever it created the wrapper. Creating the wrapper now leaves the native setting unchanged, including an unset language. Existing code still compiles, but password-reset emails, verification emails and phone-auth SMS may arrive in a different language.
+
+To keep the previous behavior, call this during Auth initialization before starting those flows. Repeat it after recreating the wrapper if you want to reapply the app language.
+
+```csharp
+CrossFirebaseAuth.Current.UseAppLanguage();
+```
+
+If you already set a custom language on the native Auth instance, the plugin now preserves it.
+
+### Email and password sign-in
 
 `SignInWithEmailAndPasswordAsync(email, password)` no longer has a `createsUserAutomatically` parameter, and it no longer creates an account when sign-in fails. It only signs in, like the native call, and throws the native sign-in error (#764).
 
@@ -247,6 +264,7 @@ On iOS, read each claim as its JSON type and convert it in your own code if you 
 
 ## Release notes
 - Next
+  - **Breaking:** Creating Auth no longer selects the app language automatically. See the [migration notes](#next-release-migration-notes) to retain the previous behavior (#966).
   - **Breaking:** Remove the `createsUserAutomatically` parameter from `SignInWithEmailAndPasswordAsync`. It now only signs in; call `CreateUserAsync` to create accounts (#764).
   - Add email/password user reauthentication and user-level reload APIs.
   - Mark `ReloadCurrentUserAsync()` obsolete; use `CurrentUser.ReloadAsync()` after checking `CurrentUser` is not `null`.

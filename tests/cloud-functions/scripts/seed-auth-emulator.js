@@ -15,7 +15,6 @@ const knownEmails = [
   "to-update-profile@test.com",
   "verification-email@test.com",
   "reload-current-user@test.com",
-  "set-language-code@test.com",
   "to-delete@test.com",
   "custom-claims@test.com",
 ];

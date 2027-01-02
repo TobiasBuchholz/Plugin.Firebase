@@ -184,13 +184,16 @@ public partial interface IFirebaseAuth : IDisposable
 
     /// <summary>
     /// Sets the language used by Firebase Auth for user-facing flows such as Auth-generated emails/SMS (password reset, email verification, phone auth).
-    /// Call this before invoking an API that triggers the flow, then reset by calling <see cref="UseAppLanguage"/>.
+    /// Set this before starting the flow. Creating or recreating the plugin leaves the native language setting unchanged.
     /// </summary>
-    /// <param name="value">A BCP-47 language code (e.g. "fr", "en-GB"), or null to clear.</param>
+    /// <value>
+    /// A BCP-47 language code such as "fr" or "en-GB". On iOS, null clears the language selection.
+    /// Android rejects null and empty strings. Call <see cref="UseAppLanguage"/> to select the app language.
+    /// </value>
     string? LanguageCode { set; }
 
     /// <summary>
-    /// Uses the app language for Firebase Auth user-facing flows.
+    /// Replaces the current Firebase Auth language selection with the app's current language.
     /// </summary>
     void UseAppLanguage();
 

@@ -46,7 +46,10 @@ namespace Plugin.Firebase.CloudMessaging
         /// Unregisters the app instance's Firebase Installation ID from FCM. Requires opting into
         /// installation ID registration in the app's Android manifest or iOS Info.plist.
         /// </summary>
-        /// <remarks>Subscribe to <see cref="UnregistrationReceived"/> before calling this method to receive the unregistered ID.</remarks>
+        /// <remarks>
+        /// Subscribe to <see cref="UnregistrationReceived"/> before calling this method to receive the unregistered ID.
+        /// Firebase can register it again when auto-initialization is enabled.
+        /// </remarks>
         Task UnregisterAsync();
 
         /// <summary>
@@ -88,8 +91,13 @@ namespace Plugin.Firebase.CloudMessaging
         event EventHandler<FCMUnregistrationReceivedEventArgs> UnregistrationReceived;
 
         /// <summary>
-        /// Gets invoked when a new fcm notification was received.
+        /// Raised when a notification was received. On Android this includes data-only messages.
+        /// On iOS it is raised only for notifications presented in the foreground.
         /// </summary>
+        /// <remarks>
+        /// To raise it for a silent push on iOS, call <c>OnNotificationReceived(userInfo.ToFCMNotification())</c> from the app
+        /// delegate. Forward only payloads without <c>aps.alert</c>, or the event can be raised twice in the foreground.
+        /// </remarks>
         event EventHandler<FCMNotificationReceivedEventArgs> NotificationReceived;
 
         /// <summary>

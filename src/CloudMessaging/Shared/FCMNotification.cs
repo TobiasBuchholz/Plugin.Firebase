@@ -76,6 +76,8 @@ namespace Plugin.Firebase.CloudMessaging
         /// <remarks>
         /// This value is available only for Android notification messages. It is
         /// <see langword="null"/> when the sender did not specify a channel or on other platforms.
+        /// It is also null for a tap on a notification that Android displayed.
+        /// <see cref="Data"/> then also contains SDK intent extras.
         /// The value is not validated and does not include Firebase's default-channel fallback.
         /// </remarks>
         public string? ChannelId { get; init; }

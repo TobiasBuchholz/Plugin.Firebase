@@ -45,7 +45,8 @@ public sealed class CrossFirebasePerformanceMonitoring
         );
 
     /// <summary>
-    /// Dispose of everything.
+    /// Disposes the cached wrapper. The next access to <see cref="Current"/> creates a new one.
+    /// State held only by the wrapper is lost. Native Firebase services continue running.
     /// </summary>
     public static void Dispose()
     {

@@ -2,11 +2,9 @@
 
 Firebase [Performance Monitoring](https://firebase.google.com/docs/perf-mon) helps collect app performance data and supports custom code traces and custom HTTP network request metrics.
 
-## Installation
-### Nuget
-[![NuGet](https://img.shields.io/nuget/v/plugin.firebase.performancemonitoring.svg?maxAge=86400&style=flat)](https://www.nuget.org/packages/Plugin.Firebase.PerformanceMonitoring/)
+## Availability
 
-> Install-Package Plugin.Firebase.PerformanceMonitoring
+`Plugin.Firebase.PerformanceMonitoring` is in development. The examples below require a project reference or a local package built from this branch. The first NuGet release is pending.
 
 ## Setup
 
@@ -62,7 +60,4 @@ Since code should be documenting itself you can also take a look at the followin
 
 ## Release notes
 - Next
-  - Added `IsInstrumentationEnabled` to control the native automatic instrumentation on iOS.
-  - Breaking for custom implementations: `IFirebasePerformanceMonitoring` gained this member, so hand-written implementations (for example test fakes) have to add it.
-- Version 4.0.0
-  - Initial Firebase Performance Monitoring support for collection control, custom code traces, and custom HTTP metrics.
+  - Initial support for data collection, iOS instrumentation control, custom traces and HTTP metrics.

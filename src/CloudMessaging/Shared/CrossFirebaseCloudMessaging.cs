@@ -43,7 +43,11 @@ namespace Plugin.Firebase.CloudMessaging
             );
 
         /// <summary>
-        /// Dispose of everything
+        /// Disposes the cached wrapper. The next access to <see cref="Current"/> creates a new one.
+        /// State held only by the wrapper is lost. Native Firebase services continue running.
+        /// Subscribe to events on the new wrapper. On iOS call <c>FirebaseCloudMessagingImplementation.Initialize()</c>
+        /// again to attach the notification center and Messaging delegates. Requesting an APNs token alone
+        /// does not restore notification or token events.
         /// </summary>
         public static void Dispose()
         {

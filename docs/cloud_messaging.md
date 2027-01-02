@@ -24,6 +24,9 @@ Firebase Cloud Messaging offers a broad range of messaging options and capabilit
 ```
 
 ### iOS specifics
+
+After `CrossFirebaseCloudMessaging.Dispose()`, subscribe to events on the new `Current` and call `FirebaseCloudMessagingImplementation.Initialize()` again. This attaches the new instance as both the notification center delegate and the Messaging delegate. `RequestApnsDeviceToken()` alone does not restore notification or token events.
+
 - Go to [developers.apple.com](https://developer.apple.com/) -> Certificates, Identifiers & Profiles -> enable Push Notifications in your provisioning profile, download and double tap it
 - [Create and upload APNs authentication key](https://firebase.google.com/docs/cloud-messaging/ios/client#upload_your_apns_authentication_key) to your project in the [Firebase Console](https://console.firebase.google.com/)
 - Enable Push Notifications in your apps `Entitlements.plist`:
